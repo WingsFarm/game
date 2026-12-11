@@ -8,12 +8,18 @@ export type VisualDef =
   | { kind: 'ellipse'; w: number; h: number; color: number }
   | { kind: 'rect'; w: number; h: number; color: number }
   /** originY: fraction of the frame height where the feet are (1 = bottom row). */
-  | { kind: 'sprite'; key: string; frame: number; originY?: number };
+  | { kind: 'sprite'; key: string; frame: string | number; originY?: number };
 
-/** Spritesheets loaded in BootScene. Files live in public/assets/. */
-export const SPRITESHEETS = [
-  // 8x8 grid of 32x32 worker looks (PixelLab). Feet are on row 29 of each frame.
-  { key: 'workers', url: 'assets/workers.png', frameWidth: 32, frameHeight: 32 },
+/** Plain grid spritesheets loaded in BootScene. Files live in public/assets/. */
+export const SPRITESHEETS: { key: string; url: string; frameWidth: number; frameHeight: number }[] = [];
+
+/**
+ * Aseprite exports (PNG + JSON with tags) loaded in BootScene. Every tag becomes an animation
+ * with the same name. Regenerate with `npm run art` (see art/scripts/).
+ */
+export const ASEPRITE_SHEETS = [
+  // 64 worker looks x (idle, walk, carry, chop, mine), tags named w<look>_<action>. Feet on row 29 of 32.
+  { key: 'worker', png: 'assets/worker_anim.png', json: 'assets/worker_anim.json' },
 ];
 
 /** Node visuals per node type, per stage id (see config/nodes.ts). */
@@ -30,14 +36,16 @@ export const NODE_VISUALS: Record<string, Record<string, VisualDef>> = {
   },
 };
 
-/** Each worker gets one of these frames as its look, picked by worker id. */
+/** Each worker gets one of these looks, picked by worker id. */
 export const WORKER_VARIANTS = 64;
-export const workerVisual = (workerId: number): VisualDef => ({
-  kind: 'sprite',
-  key: 'workers',
-  frame: (workerId - 1) % WORKER_VARIANTS,
-  originY: 30 / 32,
-});
+export const workerLook = (workerId: number) => (workerId - 1) % WORKER_VARIANTS;
+/** Starting frame only; WorkerView immediately plays the right animation for the look. */
+export const workerVisual = (): VisualDef => ({ kind: 'sprite', key: 'worker', frame: '0', originY: 30 / 32 });
+export type WorkerAction = 'idle' | 'walk' | 'carry' | 'chop' | 'mine';
+/** Gather animation per node type. New node types fall back to 'chop'. */
+export const GATHER_ANIM: Record<string, WorkerAction> = { tree: 'chop', quarry: 'mine' };
+/** Animation key for a look + action (matches the Aseprite tag names). */
+export const workerAnim = (look: number, action: WorkerAction) => `w${look}_${action}`;
 /** Height of the worker art above the ground (for placing bars / carried items). */
 export const WORKER_HEIGHT = 27;
 export const CARRY_DOT_RADIUS = 2;

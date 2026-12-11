@@ -4,7 +4,7 @@ import { Simulation } from '../core/Simulation';
 import { installDevTools } from '../devtools';
 import { onAppBackground } from '../platform/lifecycle';
 import { SaveManager } from '../platform/SaveManager';
-import { SPRITESHEETS } from '../render/visuals';
+import { ASEPRITE_SHEETS, SPRITESHEETS } from '../render/visuals';
 
 /** Loads sprite sheets and the save, then starts the game. */
 export class BootScene extends Phaser.Scene {
@@ -14,9 +14,13 @@ export class BootScene extends Phaser.Scene {
 
   preload() {
     for (const s of SPRITESHEETS) this.load.spritesheet(s.key, s.url, { frameWidth: s.frameWidth, frameHeight: s.frameHeight });
+    for (const s of ASEPRITE_SHEETS) this.load.aseprite(s.key, s.png, s.json);
   }
 
   create() {
+    // Aseprite tags -> global animations (e.g. 'w12_walk').
+    for (const s of ASEPRITE_SHEETS) this.anims.createFromAseprite(s.key);
+
     const saves: SaveManager = this.registry.get('saves');
     saves.load().then((state) => {
       const ctx: GameContext = {
