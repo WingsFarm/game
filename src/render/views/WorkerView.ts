@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { GROUND_Y } from '../../config/layout';
 import { RESOURCE_BY_ID } from '../../config/resources';
 import { gatherProgress } from '../../core/systems/workerSystem';
 import { GameState, WorkerState, WorkerTask } from '../../core/types';
@@ -10,22 +11,29 @@ export class WorkerView {
   private body: VisualObject;
   private dot: Phaser.GameObjects.Arc;
   private bar: ProgressBar;
+  private lastX: number | null = null;
+  /** 1 = facing right, -1 = left. Derived from movement; sprites will use setFlipX(facing < 0). */
+  facing = 1;
 
   constructor(scene: Phaser.Scene) {
-    this.body = createVisual(scene, WORKER_VISUAL, 0, 0);
-    this.dot = scene.add.circle(0, 0, CARRY_DOT_RADIUS, 0xffffff).setVisible(false);
+    this.body = createVisual(scene, WORKER_VISUAL, 0, GROUND_Y).setDepth(2);
+    this.dot = scene.add.circle(0, 0, CARRY_DOT_RADIUS, 0xffffff).setVisible(false).setDepth(3);
     this.bar = new ProgressBar(scene, 10, 1, COLORS.gatherFill);
   }
 
   update(state: GameState, w: WorkerState) {
-    this.body.setPosition(w.x, w.y).setDepth(w.y + 0.5);
+    if (this.lastX !== null && w.x !== this.lastX) this.facing = w.x > this.lastX ? 1 : -1;
+    if (w.task === WorkerTask.GATHERING) this.facing = 1; // always stands left of the node
+    this.lastX = w.x;
+
+    this.body.setPosition(w.x, GROUND_Y);
     this.dot.setVisible(!!w.carrying);
     if (w.carrying) {
+      // Carried item held in front, on the facing side.
       this.dot.setFillStyle(RESOURCE_BY_ID[w.carrying.resource]?.color ?? 0xffffff);
-      this.dot.setPosition(w.x, w.y - 11).setDepth(w.y + 0.6);
+      this.dot.setPosition(w.x + this.facing * 4, GROUND_Y - 8);
     }
-    const gathering = w.task === WorkerTask.GATHERING;
-    this.bar.update(w.x, w.y - 14, gatherProgress(state, w), gathering, 1001);
+    this.bar.update(w.x, GROUND_Y - 18, gatherProgress(state, w), w.task === WorkerTask.GATHERING, 1001);
   }
 
   destroy() {

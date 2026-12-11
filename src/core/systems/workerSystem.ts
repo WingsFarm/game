@@ -1,7 +1,7 @@
 import { BALANCE } from '../../config/balance';
-import { BUILDING_DOOR, NODE_STAND_OFFSET_X } from '../../config/layout';
+import { BUILDING_DOOR_X, NODE_STAND_OFFSET_X } from '../../config/layout';
 import { NODE_TYPES } from '../../config/nodes';
-import { addResource, nodePosition } from '../GameState';
+import { addResource, nodeX } from '../GameState';
 import { carryCapacity, gatherSpeedMult, workerSpeed } from '../stats';
 import { GameState, NodeState, WorkerState, WorkerTask } from '../types';
 import { harvestNode, isReady } from './nodeSystem';
@@ -29,8 +29,7 @@ export function updateWorkers(state: GameState, dt: number) {
           resetToIdle(w);
           break;
         }
-        const p = nodePosition(node);
-        if (moveTowards(w, p.x + NODE_STAND_OFFSET_X, p.y, speed * dt)) {
+        if (moveTowards(w, nodeX(node) + NODE_STAND_OFFSET_X, speed * dt)) {
           w.task = WorkerTask.GATHERING;
           w.timer = 0;
         }
@@ -54,8 +53,7 @@ export function updateWorkers(state: GameState, dt: number) {
         break;
       }
       case WorkerTask.MOVING_TO_BUILDING: {
-        const door = doorSpot(w);
-        if (moveTowards(w, door.x, door.y, speed * dt)) {
+        if (moveTowards(w, doorX(w), speed * dt)) {
           w.task = WorkerTask.DEPOSITING;
           w.timer = 0;
         }
@@ -85,8 +83,7 @@ function findNearestAvailable(state: GameState, w: WorkerState): NodeState | nul
   let bestDist = Infinity;
   for (const node of state.nodes) {
     if (node.claimedBy !== null || !isReady(node)) continue;
-    const p = nodePosition(node);
-    const d = (p.x - w.x) ** 2 + (p.y - w.y) ** 2;
+    const d = Math.abs(nodeX(node) - w.x);
     if (d < bestDist) {
       bestDist = d;
       best = node;
@@ -106,22 +103,18 @@ function resetToIdle(w: WorkerState) {
   w.carrying = null;
 }
 
-/** Spread workers vertically at the door so they don't all stack on one pixel. */
-function doorSpot(w: WorkerState) {
-  return { x: BUILDING_DOOR.x, y: BUILDING_DOOR.y - (w.id % 5) * 8 };
+/** Spread workers a little at the door so they don't all stack on one pixel. */
+function doorX(w: WorkerState) {
+  return BUILDING_DOOR_X + (w.id % 4) * 3;
 }
 
-/** Moves the worker; returns true once it has arrived. */
-function moveTowards(w: WorkerState, tx: number, ty: number, maxDist: number): boolean {
+/** Moves the worker along the ground; returns true once it has arrived. */
+function moveTowards(w: WorkerState, tx: number, maxDist: number): boolean {
   const dx = tx - w.x;
-  const dy = ty - w.y;
-  const dist = Math.hypot(dx, dy);
-  if (dist <= maxDist) {
+  if (Math.abs(dx) <= maxDist) {
     w.x = tx;
-    w.y = ty;
     return true;
   }
-  w.x += (dx / dist) * maxDist;
-  w.y += (dy / dist) * maxDist;
+  w.x += Math.sign(dx) * maxDist;
   return false;
 }

@@ -24,8 +24,8 @@ export interface NodeState {
 export interface WorkerState {
   id: number;
   task: WorkerTask;
+  /** Side view: workers only move horizontally along the ground. */
   x: number;
-  y: number;
   targetNodeId: number | null;
   /** Progress timer for GATHERING / DEPOSITING (seconds). */
   timer: number;

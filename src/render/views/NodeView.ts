@@ -1,11 +1,15 @@
 import Phaser from 'phaser';
+import { GROUND_Y } from '../../config/layout';
 import { NODE_TYPES } from '../../config/nodes';
-import { nodePosition } from '../../core/GameState';
+import { nodeX } from '../../core/GameState';
 import { growthProgress, isReady } from '../../core/systems/nodeSystem';
 import { NodeState } from '../../core/types';
 import { createVisual, VisualObject } from '../shapes';
 import { NODE_VISUALS } from '../visuals';
 import { ProgressBar } from './ProgressBar';
+
+/** Fixed height for regrow bars so they line up in a row above the nodes. */
+const BAR_Y = GROUND_Y - 44;
 
 export class NodeView {
   private obj: VisualObject | null = null;
@@ -13,20 +17,19 @@ export class NodeView {
   private bar: ProgressBar;
 
   constructor(private scene: Phaser.Scene) {
-    this.bar = new ProgressBar(scene, 20, 2);
+    this.bar = new ProgressBar(scene, 16, 2);
   }
 
   update(node: NodeState) {
-    const p = nodePosition(node);
+    const x = nodeX(node);
     if (node.stage !== this.shownStage) {
       // Stage changed: rebuild the visual (later: just swap sprite frame).
       this.obj?.destroy();
       const stageId = NODE_TYPES[node.type].stages[node.stage];
-      this.obj = createVisual(this.scene, NODE_VISUALS[node.type][stageId], p.x, p.y);
-      this.obj.setDepth(p.y);
+      this.obj = createVisual(this.scene, NODE_VISUALS[node.type][stageId], x, GROUND_Y).setDepth(1);
       this.shownStage = node.stage;
     }
-    this.bar.update(p.x, p.y - 28, growthProgress(node), !isReady(node), 1000);
+    this.bar.update(x, BAR_Y, growthProgress(node), !isReady(node), 1000);
   }
 
   destroy() {

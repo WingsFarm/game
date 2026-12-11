@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { BALANCE } from '../config/balance';
-import { BUILDING, GAME_HEIGHT, TOP_BAR_HEIGHT } from '../config/layout';
+import { GAME_HEIGHT, GAME_WIDTH, GROUND_Y } from '../config/layout';
 import { GameContext, getContext } from '../GameContext';
 import { BuildingView } from '../render/views/BuildingView';
 import { NodeView } from '../render/views/NodeView';
@@ -22,9 +22,10 @@ export class GameScene extends Phaser.Scene {
     this.nodeViews.clear();
     this.workerViews.clear();
 
-    // Ground: storage yard on the left, production area on the right.
-    const yardW = BUILDING.x + BUILDING.w + 40;
-    this.add.rectangle(0, TOP_BAR_HEIGHT, yardW, GAME_HEIGHT - TOP_BAR_HEIGHT, COLORS.buildingYard).setOrigin(0, 0).setDepth(-1);
+    // Side view backdrop: sky, then a grass strip and dirt below the ground line.
+    this.cameras.main.setBackgroundColor(COLORS.sky);
+    this.add.rectangle(0, GROUND_Y, GAME_WIDTH, 4, COLORS.grass).setOrigin(0, 0);
+    this.add.rectangle(0, GROUND_Y + 4, GAME_WIDTH, GAME_HEIGHT - GROUND_Y - 4, COLORS.dirt).setOrigin(0, 0);
     new BuildingView(this);
 
     this.time.addEvent({ delay: BALANCE.autosaveInterval * 1000, loop: true, callback: () => this.ctx.save() });

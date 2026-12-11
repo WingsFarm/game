@@ -2,11 +2,11 @@ import { BALANCE } from '../config/balance';
 import { NODE_TYPES, readyStage } from '../config/nodes';
 import { RESOURCES } from '../config/resources';
 import { UPGRADES } from '../config/upgrades';
-import { BUILDING_DOOR, NODE_SLOTS } from '../config/layout';
+import { BUILDING_DOOR_X, NODE_SLOTS } from '../config/layout';
 import { GameState, NodeState, WorkerState, WorkerTask } from './types';
 
 /** Bump when the save format changes incompatibly (and add a migration in SaveManager). */
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 export function createInitialState(): GameState {
   const state: GameState = {
@@ -28,8 +28,7 @@ export function addWorker(state: GameState): WorkerState {
   const worker: WorkerState = {
     id: state.nextId++,
     task: WorkerTask.IDLE,
-    x: BUILDING_DOOR.x,
-    y: BUILDING_DOOR.y,
+    x: BUILDING_DOOR_X,
     targetNodeId: null,
     timer: 0,
     carrying: null,
@@ -54,7 +53,8 @@ export function addNode(state: GameState, nodeType: string, stage = NODE_TYPES[n
   return node;
 }
 
-export function nodePosition(node: NodeState) {
+/** x of a node on the ground line. */
+export function nodeX(node: NodeState): number {
   return NODE_SLOTS[node.type][node.slot];
 }
 

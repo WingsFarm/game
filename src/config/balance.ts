@@ -18,7 +18,7 @@ export const BALANCE = {
   },
 
   worker: {
-    baseSpeed: 60,
+    baseSpeed: 40,
     baseCapacity: 1,
     /** Seconds spent dropping resources at the building. */
     depositTime: 0.5,
@@ -38,7 +38,7 @@ export const BALANCE = {
     workerSpeed: { cost: { wood: 8 }, costScale: 1.5, maxLevel: 20, perLevel: 0.15 },
     carryCapacity: { cost: { wood: 15 }, costScale: 1.7, maxLevel: 10, perLevel: 1 },
     treeGrowth: { cost: { wood: 12 }, costScale: 1.5, maxLevel: 20, perLevel: 0.2 },
-    plantTree: { cost: { wood: 20 }, costScale: 1.8, maxLevel: 13 },
+    plantTree: { cost: { wood: 20 }, costScale: 1.8, maxLevel: 8 },
     unlockQuarry: { cost: { wood: 50 }, costScale: 1, maxLevel: 1 },
     extraQuarry: { cost: { wood: 40, stone: 20 }, costScale: 1.8, maxLevel: 2 },
     sharperTools: { cost: { stone: 15 }, costScale: 1.6, maxLevel: 10, perLevel: 0.2 },

@@ -1,5 +1,6 @@
 import { createInitialState, SAVE_VERSION } from '../core/GameState';
 import { NODE_TYPES } from '../config/nodes';
+import { NODE_SLOTS } from '../config/layout';
 import { GameState } from '../core/types';
 import { StorageAdapter } from './StorageAdapter';
 
@@ -40,13 +41,16 @@ export class SaveManager {
 function migrate(saved: Partial<GameState>): GameState {
   const fresh = createInitialState();
   if (typeof saved !== 'object' || saved === null) return fresh;
-  // Future: if ((saved.version ?? 0) < 2) { ...transform... }
+  // v1 was the top-down layout (2D positions, different slots): not convertible, start fresh.
+  if ((saved.version ?? 0) < 2) return fresh;
   return {
     version: SAVE_VERSION,
     resources: { ...fresh.resources, ...saved.resources },
     upgrades: { ...fresh.upgrades, ...saved.upgrades },
-    // Drop nodes whose type was removed from config.
-    nodes: Array.isArray(saved.nodes) ? saved.nodes.filter((n) => NODE_TYPES[n.type]) : fresh.nodes,
+    // Drop nodes whose type or slot no longer exists in config.
+    nodes: Array.isArray(saved.nodes)
+      ? saved.nodes.filter((n) => NODE_TYPES[n.type] && n.slot < (NODE_SLOTS[n.type]?.length ?? 0))
+      : fresh.nodes,
     workers: Array.isArray(saved.workers) ? saved.workers : fresh.workers,
     nextId: saved.nextId ?? fresh.nextId,
   };
