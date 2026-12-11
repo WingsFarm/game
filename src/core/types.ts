@@ -1,43 +1,117 @@
 /** Plain, JSON-serializable game state types. No Phaser imports allowed in core/. */
 
-export const WorkerTask = {
+/** Worker phases. chop/replant/operate/assemble: MOVING -> WORKING. haul: MOVING -> CARRYING -> DELIVERING. */
+export const Phase = {
   IDLE: 'IDLE',
-  MOVING_TO_NODE: 'MOVING_TO_NODE',
-  GATHERING: 'GATHERING',
-  MOVING_TO_BUILDING: 'MOVING_TO_BUILDING',
-  DEPOSITING: 'DEPOSITING',
+  MOVING: 'MOVING',
+  WORKING: 'WORKING',
+  CARRYING: 'CARRYING',
+  DELIVERING: 'DELIVERING',
 } as const;
-export type WorkerTask = (typeof WorkerTask)[keyof typeof WorkerTask];
+export type Phase = (typeof Phase)[keyof typeof Phase];
 
-export interface NodeState {
+export type TaskKind = 'chop' | 'replant' | 'haul' | 'operate' | 'assemble';
+
+/** Where hauled items are picked up: logs lying at a plot, or a building's dock. */
+export type Source = { kind: 'plot'; id: number } | { kind: 'dock'; id: string };
+
+export interface Task {
+  kind: TaskKind;
+  plotId?: number;
+  stationId?: string;
+  /** Haul only. */
+  from?: Source;
+  to?: string;
+  resource?: string;
+  /** Haul only: items reserved for this trip. */
+  amount?: number;
+}
+
+export interface PlotState {
   id: number;
-  type: string;
-  /** Index into NODE_SLOTS[type]. */
+  /** Index into PLOT_SLOTS. */
   slot: number;
+  tree: string;
+  /** 0..GROWN, or STUMP (-1) after felling until replanted. */
   stage: number;
-  /** Seconds accumulated in the current stage. */
-  stageTime: number;
-  /** Worker id that reserved this node, so two workers don't target the same one. */
+  /** Seconds accumulated in the current growth stage. */
+  growTime: number;
+  /** Chop effort applied to the grown tree. */
+  chop: number;
+  /** Replant progress 0..1 while a stump. */
+  replant: number;
+  /** Logs lying on the ground here, waiting to be hauled. */
+  logs: number;
+  /** Times this tree was felled (lets the renderer play the fall animation once per felling). */
+  falls: number;
+  /** Worker chopping / replanting it. */
   claimedBy: number | null;
+}
+
+export interface StationState {
+  /** `${building}:${slot}` */
+  id: string;
+  building: string;
+  /** Station type (stations.ts). */
+  type: string;
+  /** Index into the building's station slots (buildings.ts floors, flattened). */
+  slot: number;
+  /** Chosen recipe (choosable stations), or null = auto. */
+  recipe: string | null;
+  /** Batch in progress (inputs already taken from stock). */
+  job: { recipe: string; progress: number } | null;
+  /** Workers assigned (at most the type's slots). */
+  workers: number[];
+  /** Per-station upgrade level (speed). */
+  level: number;
+}
+
+export interface BuildingState {
+  id: string;
+  /** Finished items waiting for a hauler to take them to the warehouse. */
+  dock: Record<string, number>;
+}
+
+export interface TruckState {
+  /** Seconds since the last trip (sells when it reaches the interval and there are products). */
+  timer: number;
+  /** Trips made (renderer animates one departure per trip). */
+  trips: number;
+  /** Coins earned on the last trip. */
+  lastSale: number;
 }
 
 export interface WorkerState {
   id: number;
-  task: WorkerTask;
-  /** Side view: workers only move horizontally along the ground. */
+  /** Role id, or null for a generalist. Derived from GameState.roles (see applyRoles). */
+  role: string | null;
+  phase: Phase;
+  task: Task | null;
+  /** Position on the map strip; workers walk between building doors. */
   x: number;
-  targetNodeId: number | null;
-  /** Progress timer for GATHERING / DEPOSITING (seconds). */
+  /** Building the worker is inside, or null while walking on the map. */
+  at: string | null;
+  /** Progress timer for WORKING (replant) / pickup / DELIVERING (seconds). */
   timer: number;
   carrying: { resource: string; amount: number } | null;
 }
 
 export interface GameState {
   version: number;
-  resources: Record<string, number>;
+  /** Wall-clock ms of the last save (offline progress is measured from here). */
+  savedAt: number;
+  coins: number;
   /** Upgrade id -> purchased level. */
   upgrades: Record<string, number>;
-  nodes: NodeState[];
+  /** Role id -> number of workers assigned (the rest are generalists). */
+  roles: Record<string, number>;
+  plots: PlotState[];
+  buildings: Record<string, BuildingState>;
+  stations: StationState[];
+  /** Warehouse stock per resource (capped, see storage.ts). */
+  stock: Record<string, number>;
+  truck: TruckState;
   workers: WorkerState[];
   nextId: number;
+  stats: { sold: number; earned: number };
 }

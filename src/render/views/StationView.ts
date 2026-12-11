@@ -1,0 +1,93 @@
+import Phaser from 'phaser';
+import { RECIPE_BY_ID } from '../../config/recipes';
+import { RESOURCE_BY_ID } from '../../config/resources';
+import { STATION_TYPES } from '../../config/stations';
+import { currentRecipe, jobProgress, StationStatus, stationStatus } from '../../core/systems/stationSystem';
+import { GameState, StationState } from '../../core/types';
+import { createText } from '../text';
+import { onTap } from '../ui/input';
+import { COLORS, STATION_LOOK } from '../visuals';
+import { ProgressBar } from './ProgressBar';
+
+const resName = (id: string) => RESOURCE_BY_ID[id]?.name ?? id;
+
+/** Short status line under a station's recipe chip. */
+export function statusText(s: StationStatus, workers: number): { text: string; color: string } {
+  switch (s.kind) {
+    case 'working':
+      return { text: 'Working', color: COLORS.good };
+    case 'ready':
+      return workers ? { text: 'Starting', color: COLORS.good } : { text: 'Ready - tap or assign', color: '#f2c94c' };
+    case 'waiting':
+      return { text: `Waiting for ${resName(s.resource)}`, color: '#f2c94c' };
+    case 'full':
+      return { text: `Storage full: ${resName(s.resource)}`, color: COLORS.full };
+    case 'dockFull':
+      return { text: 'Dock full', color: COLORS.full };
+    case 'noRecipe':
+      return { text: 'Pick a recipe', color: '#f2c94c' };
+  }
+}
+
+/**
+ * One station in a cutaway floor: bench + tool, recipe chip (tap = open the station sheet),
+ * status line, progress bar, worker slot pips. Tap the bench to work it by hand.
+ */
+export class StationView {
+  private bench: Phaser.GameObjects.Container;
+  private chip: Phaser.GameObjects.Rectangle;
+  private chipText: Phaser.GameObjects.Text;
+  private status: Phaser.GameObjects.Text;
+  private bar: ProgressBar;
+  private pips: Phaser.GameObjects.Rectangle[] = [];
+
+  constructor(
+    private scene: Phaser.Scene,
+    private x: number,
+    private floorY: number,
+    station: StationState,
+    onWork: () => boolean,
+    onOpen: () => void,
+  ) {
+    const look = STATION_LOOK[station.type];
+    const parts: Phaser.GameObjects.GameObject[] = [
+      scene.add.rectangle(0, 0, 58, 14, look.bench).setOrigin(0.5, 1),
+      scene.add.rectangle(-24, 0, 4, 10, look.bench).setOrigin(0.5, 0).setScale(1, -1),
+    ];
+    if (station.type === 'saw') parts.push(scene.add.circle(0, -14, 9, look.tool).setStrokeStyle(2, 0x6d727c));
+    else if (station.type === 'part') parts.push(scene.add.rectangle(10, -14, 14, 8, look.tool).setOrigin(0.5, 1), scene.add.rectangle(-12, -14, 10, 4, 0xe0bd85).setOrigin(0.5, 1));
+    else parts.push(scene.add.rectangle(0, -14, 14, 3, look.tool).setOrigin(0.5, 1), scene.add.rectangle(-6, -17, 3, 12, look.tool).setOrigin(0.5, 1));
+    this.bench = scene.add.container(x, floorY, parts).setDepth(2).setSize(64, 34);
+    const hit = scene.add.zone(x, floorY - 22, 72, 44).setDepth(2);
+    onTap(hit, () => onWork() && this.shake());
+
+    const chipY = floorY - 112;
+    this.chip = scene.add.rectangle(x, chipY, 86, 18, COLORS.uiChip).setStrokeStyle(1, COLORS.uiPanelBorder).setDepth(4);
+    this.chipText = createText(scene, x, chipY, '').setOrigin(0.5, 0.5).setDepth(4);
+    onTap(this.chip, onOpen);
+    this.status = createText(scene, x, chipY + 12, '', undefined, 8).setOrigin(0.5, 0).setDepth(4);
+    this.bar = new ProgressBar(scene, 56, 3);
+    const slots = STATION_TYPES[station.type].slots;
+    for (let i = 0; i < slots; i++) {
+      this.pips.push(scene.add.rectangle(x - (slots - 1) * 4 + i * 8, floorY - 50, 5, 5, 0x333333).setStrokeStyle(1, 0x000000).setDepth(4));
+    }
+  }
+
+  update(state: GameState, st: StationState) {
+    const r = currentRecipe(state, st);
+    const choosable = STATION_TYPES[st.type].choosable;
+    const name = st.job ? RECIPE_BY_ID[st.job.recipe].name : r?.name ?? 'No recipe';
+    this.chipText.setText(`${choosable ? name : STATION_TYPES[st.type].name}${st.level ? ` L${st.level}` : ''} ▾`);
+    const s = stationStatus(state, st);
+    const { text, color } = statusText(s, st.workers.length);
+    this.status.setText(text).setColor(color);
+    this.bar.update(this.x, this.floorY - 62, jobProgress(st), st.job !== null, 4);
+    this.pips.forEach((p, i) => p.setFillStyle(i < st.workers.length ? 0x5fcf5f : 0x333333));
+  }
+
+  private shake() {
+    this.scene.tweens.killTweensOf(this.bench);
+    this.bench.x = this.x;
+    this.scene.tweens.add({ targets: this.bench, x: this.x + 2, duration: 40, yoyo: true, repeat: 1, onComplete: () => (this.bench.x = this.x) });
+  }
+}

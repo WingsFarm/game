@@ -1,6 +1,7 @@
 import { BALANCE } from '../config/balance';
+import { ROLE_BY_ID } from '../config/roles';
 import { UPGRADES, UpgradeEffect } from '../config/upgrades';
-import { GameState } from './types';
+import { GameState, StationState, TaskKind, WorkerState } from './types';
 
 /** Sum of level * perLevel over every upgrade whose effect matches. */
 function sumEffect(state: GameState, match: (e: UpgradeEffect) => boolean): number {
@@ -12,11 +13,32 @@ function sumEffect(state: GameState, match: (e: UpgradeEffect) => boolean): numb
   return total;
 }
 
-export const workerSpeed = (s: GameState) => BALANCE.worker.baseSpeed * (1 + sumEffect(s, (e) => e.type === 'workerSpeed'));
+/** Multiplier on chop effort, for taps and workers. */
+export const chopMult = (s: GameState) => 1 + sumEffect(s, (e) => e.type === 'chopSpeed');
 
-export const carryCapacity = (s: GameState) => BALANCE.worker.baseCapacity + sumEffect(s, (e) => e.type === 'carryCapacity');
+export const workerSpeed = (s: GameState) => BALANCE.worker.speed * (1 + sumEffect(s, (e) => e.type === 'workerSpeed'));
 
-export const gatherSpeedMult = (s: GameState) => 1 + sumEffect(s, (e) => e.type === 'gatherSpeed');
+export const carryCapacity = (s: GameState) => BALANCE.worker.capacity + sumEffect(s, (e) => e.type === 'carryCapacity');
 
-export const nodeSpeedMult = (s: GameState, nodeType: string) =>
-  1 + sumEffect(s, (e) => e.type === 'nodeSpeed' && e.nodeType === nodeType);
+export const growthMult = (s: GameState) => 1 + sumEffect(s, (e) => e.type === 'growthSpeed');
+
+export const buildingSpeedMult = (s: GameState, building: string) =>
+  1 + sumEffect(s, (e) => e.type === 'buildingSpeed' && e.building === building);
+
+/** Building upgrades x the station's own level. */
+export const stationSpeed = (s: GameState, st: StationState) =>
+  buildingSpeedMult(s, st.building) * (1 + st.level * BALANCE.stations.upgrade.perLevel);
+
+/** Warehouse level from the storage upgrades. */
+export const warehouseLevel = (s: GameState) => sumEffect(s, (e) => e.type === 'storage');
+
+export const truckLoad = (s: GameState) => BALANCE.truck.load + sumEffect(s, (e) => e.type === 'truckLoad');
+
+export const truckPriceMult = (s: GameState) => 1 + sumEffect(s, (e) => e.type === 'truckPrice');
+
+/** Specialists get the bonus on their own tasks; generalists work at 1x. */
+export const roleMult = (w: WorkerState, kind: TaskKind) =>
+  w.role && ROLE_BY_ID[w.role]?.tasks.includes(kind) ? BALANCE.specialistBonus : 1;
+
+/** Items a worker carries per trip. */
+export const tripCapacity = (s: GameState, w: WorkerState) => Math.floor(carryCapacity(s) * roleMult(w, 'haul'));

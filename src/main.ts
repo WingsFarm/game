@@ -1,12 +1,15 @@
 import Phaser from 'phaser';
-import { pickOrientation, SCREENS } from './config/screens';
+import { BUILDINGS } from './config/buildings';
+import { SCREEN } from './config/screens';
 import { LocalStorageAdapter } from './platform/localStorageAdapter';
 import { SaveManager } from './platform/SaveManager';
-import { BootScene } from './scenes/BootScene';
-import { GameScene } from './scenes/GameScene';
-import { UIScene } from './scenes/UIScene';
 import { COLORS } from './render/visuals';
-import { watchOrientation } from './screen';
+import { BootScene } from './scenes/BootScene';
+import { HudScene } from './scenes/HudScene';
+import { MapScene } from './scenes/MapScene';
+import { PlotsScene } from './scenes/PlotsScene';
+import { ProcessorScene } from './scenes/ProcessorScene';
+import { WarehouseScene } from './scenes/WarehouseScene';
 
 // Platform wiring: swap the adapter here for Steam Cloud / Capacitor builds.
 const storage = new LocalStorageAdapter();
@@ -20,15 +23,16 @@ if (params.has('reset')) {
 
 const saves = new SaveManager(storage);
 
-// Start in the layout matching the window shape; watchOrientation switches it later.
-const screen = SCREENS[pickOrientation(window.innerWidth, window.innerHeight)];
+/** One screen scene per building, picked by building kind; scene key = building id. */
+const buildingScenes = Object.values(BUILDINGS).map((b) =>
+  b.kind === 'plots' ? new PlotsScene(b.id) : b.kind === 'processor' ? new ProcessorScene(b.id) : new WarehouseScene(b.id),
+);
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
-  width: screen.width,
-  height: screen.height,
-  // Canvas color outside the world view (portrait UI area). The world camera paints the sky.
+  width: SCREEN.width,
+  height: SCREEN.height,
   backgroundColor: COLORS.uiPanel,
   pixelArt: true,
   roundPixels: true,
@@ -41,14 +45,10 @@ const game = new Phaser.Game({
     sdfShapes: false,
   },
   callbacks: {
-    preBoot: (g) => {
-      g.registry.set('saves', saves);
-      g.registry.set('screen', screen);
-    },
+    preBoot: (g) => g.registry.set('saves', saves),
   },
-  scene: [BootScene, GameScene, UIScene],
+  // Hud is last so it draws above whichever screen scene is running.
+  scene: [BootScene, new MapScene(), ...buildingScenes, HudScene],
 });
-
-watchOrientation(game);
 
 if (import.meta.env.DEV) (window as unknown as { __phaser: Phaser.Game }).__phaser = game;

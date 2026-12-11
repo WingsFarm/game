@@ -1,6 +1,7 @@
-import { createInitialState, SAVE_VERSION } from '../core/GameState';
-import { NODE_TYPES } from '../config/nodes';
-import { NODE_SLOTS } from '../config/layout';
+import { stationSlots } from '../config/buildings';
+import { PLOT_SLOTS } from '../config/layout';
+import { TREES } from '../config/trees';
+import { applyRoles, createInitialState, SAVE_VERSION } from '../core/GameState';
 import { GameState } from '../core/types';
 import { StorageAdapter } from './StorageAdapter';
 
@@ -25,6 +26,7 @@ export class SaveManager {
 
   async save(state: GameState): Promise<void> {
     if (this.disabled) return;
+    state.savedAt = Date.now();
     await this.storage.save(SAVE_KEY, JSON.stringify(state));
   }
 
@@ -35,23 +37,37 @@ export class SaveManager {
 }
 
 /**
- * Bring an older/partial save up to the current shape. Merging onto a fresh state means
- * newly added resources/upgrades in config just appear with default values.
+ * Bring a save up to the current shape. Merging onto a fresh state means newly added
+ * upgrades/roles/buildings in config just appear with default values.
  */
 function migrate(saved: Partial<GameState>): GameState {
   const fresh = createInitialState();
   if (typeof saved !== 'object' || saved === null) return fresh;
-  // v1 was the top-down layout (2D positions, different slots): not convertible, start fresh.
-  if ((saved.version ?? 0) < 2) return fresh;
-  return {
+  // v1-v2: gatherer prototype; v3: single-screen lumber game with a market. Different world model: start fresh.
+  if ((saved.version ?? 0) < SAVE_VERSION) {
+    console.info(`Save v${saved.version ?? 0} is from an older version of the game; starting fresh.`);
+    return fresh;
+  }
+  const buildings = { ...fresh.buildings };
+  for (const id of Object.keys(buildings)) if (saved.buildings?.[id]) buildings[id] = { ...buildings[id], ...saved.buildings[id], id };
+  const state: GameState = {
     version: SAVE_VERSION,
-    resources: { ...fresh.resources, ...saved.resources },
+    savedAt: saved.savedAt ?? fresh.savedAt,
+    coins: saved.coins ?? fresh.coins,
     upgrades: { ...fresh.upgrades, ...saved.upgrades },
-    // Drop nodes whose type or slot no longer exists in config.
-    nodes: Array.isArray(saved.nodes)
-      ? saved.nodes.filter((n) => NODE_TYPES[n.type] && n.slot < (NODE_SLOTS[n.type]?.length ?? 0))
-      : fresh.nodes,
+    roles: { ...fresh.roles, ...saved.roles },
+    // Drop entries whose tree type / slot / station slot no longer exists in config.
+    plots: Array.isArray(saved.plots) ? saved.plots.filter((p) => TREES[p.tree] && p.slot < PLOT_SLOTS.length) : fresh.plots,
+    buildings,
+    stations: Array.isArray(saved.stations)
+      ? saved.stations.filter((s) => buildings[s.building] && stationSlots(s.building)[s.slot]?.type === s.type)
+      : fresh.stations,
+    stock: { ...saved.stock },
+    truck: { ...fresh.truck, ...saved.truck },
     workers: Array.isArray(saved.workers) ? saved.workers : fresh.workers,
     nextId: saved.nextId ?? fresh.nextId,
+    stats: { ...fresh.stats, ...saved.stats },
   };
+  applyRoles(state);
+  return state;
 }

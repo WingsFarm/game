@@ -1,20 +1,29 @@
 import { BALANCE } from './balance';
 
-/** What buying one level does. Logic for each type lives in upgradeSystem / stats. */
+/** What buying one level does. Stat effects are read by core/stats.ts, builders by upgradeSystem. */
 export type UpgradeEffect =
   | { type: 'addWorker' }
-  | { type: 'addNode'; nodeType: string }
-  | { type: 'workerSpeed'; perLevel: number } // +x% move speed per level
-  | { type: 'carryCapacity'; perLevel: number } // +x units per trip per level
-  | { type: 'gatherSpeed'; perLevel: number } // +x% gather speed per level
-  | { type: 'nodeSpeed'; nodeType: string; perLevel: number }; // +x% grow/regrow speed per level
+  | { type: 'unlockRoles' }
+  | { type: 'addPlot'; tree: string }
+  | { type: 'addStation'; building: string } // build the next station slot
+  | { type: 'addFloor'; building: string } // build every slot of the next floor
+  | { type: 'chopSpeed'; perLevel: number } // +x chop power (taps and workers)
+  | { type: 'workerSpeed'; perLevel: number } // +x% move speed
+  | { type: 'carryCapacity'; perLevel: number } // +x items per trip
+  | { type: 'growthSpeed'; perLevel: number } // +x% tree growth speed
+  | { type: 'buildingSpeed'; building: string; perLevel: number } // +x% station speed in a building
+  | { type: 'storage'; perLevel: number } // warehouse level (capacity, see BALANCE.storage)
+  | { type: 'truckLoad'; perLevel: number } // +x products per truck trip
+  | { type: 'truckPrice'; perLevel: number }; // +x% sell price
 
 export interface UpgradeDef {
   id: string;
   name: string;
   desc: string;
-  /** Base cost per resource at level 0. */
-  cost: Record<string, number>;
+  /** Bottom sheet that lists it: a building id, or 'workers'. */
+  sheet: string;
+  /** Coins at level 0. */
+  cost: number;
   costScale: number;
   maxLevel: number;
   /** Hidden until another upgrade reaches a level. */
@@ -24,16 +33,28 @@ export interface UpgradeDef {
 
 const B = BALANCE.upgrades;
 
-/** Order here = order in the upgrade panel. */
+/** Order here = order in each sheet. */
 export const UPGRADES: UpgradeDef[] = [
-  { id: 'hireWorker', name: 'Hire Worker', desc: '+1 worker', ...B.hireWorker, effect: { type: 'addWorker' } },
-  { id: 'workerSpeed', name: 'Worker Speed', desc: 'Walk faster', ...B.workerSpeed, effect: { type: 'workerSpeed', perLevel: B.workerSpeed.perLevel } },
-  { id: 'carryCapacity', name: 'Carry Capacity', desc: '+1 per trip', ...B.carryCapacity, effect: { type: 'carryCapacity', perLevel: B.carryCapacity.perLevel } },
-  { id: 'treeGrowth', name: 'Tree Growth', desc: 'Trees regrow faster', ...B.treeGrowth, effect: { type: 'nodeSpeed', nodeType: 'tree', perLevel: B.treeGrowth.perLevel } },
-  { id: 'plantTree', name: 'Plant Tree', desc: '+1 tree', ...B.plantTree, effect: { type: 'addNode', nodeType: 'tree' } },
-  { id: 'unlockQuarry', name: 'Unlock Quarry', desc: 'Start mining stone', ...B.unlockQuarry, effect: { type: 'addNode', nodeType: 'quarry' } },
-  { id: 'extraQuarry', name: 'Extra Quarry', desc: '+1 quarry', ...B.extraQuarry, requires: { upgrade: 'unlockQuarry', level: 1 }, effect: { type: 'addNode', nodeType: 'quarry' } },
-  { id: 'sharperTools', name: 'Sharper Tools', desc: 'Gather faster', ...B.sharperTools, requires: { upgrade: 'unlockQuarry', level: 1 }, effect: { type: 'gatherSpeed', perLevel: B.sharperTools.perLevel } },
+  { id: 'hireWorker', name: 'Hire Worker', desc: '+1 worker', sheet: 'workers', ...B.hireWorker, effect: { type: 'addWorker' } },
+  { id: 'workerSpeed', name: 'Worker Speed', desc: 'Walk faster', sheet: 'workers', ...B.workerSpeed, effect: { type: 'workerSpeed', perLevel: B.workerSpeed.perLevel } },
+  { id: 'carryCapacity', name: 'Carry Capacity', desc: '+1 per trip', sheet: 'workers', ...B.carryCapacity, effect: { type: 'carryCapacity', perLevel: B.carryCapacity.perLevel } },
+  { id: 'specialization', name: 'Specialization', desc: 'Assign worker roles', sheet: 'workers', ...B.specialization, effect: { type: 'unlockRoles' } },
+
+  { id: 'chopSpeed', name: 'Better Axe', desc: 'Chop faster', sheet: 'forest', ...B.chopSpeed, effect: { type: 'chopSpeed', perLevel: B.chopSpeed.perLevel } },
+  { id: 'treeGrowth', name: 'Tree Growth', desc: 'Trees grow faster', sheet: 'forest', ...B.treeGrowth, effect: { type: 'growthSpeed', perLevel: B.treeGrowth.perLevel } },
+  { id: 'addPlot', name: 'Add Tree Plot', desc: '+1 pine plot', sheet: 'forest', ...B.addPlot, effect: { type: 'addPlot', tree: 'pine' } },
+  { id: 'unlockOak', name: 'Unlock Oak', desc: 'Plant an oak plot', sheet: 'forest', ...B.unlockOak, effect: { type: 'addPlot', tree: 'oak' } },
+  { id: 'addOakPlot', name: 'Add Oak Plot', desc: '+1 oak plot', sheet: 'forest', ...B.addOakPlot, requires: { upgrade: 'unlockOak', level: 1 }, effect: { type: 'addPlot', tree: 'oak' } },
+
+  { id: 'sawmillSpeed', name: 'Sharper Blades', desc: 'Saws work faster', sheet: 'sawmill', ...B.sawmillSpeed, effect: { type: 'buildingSpeed', building: 'sawmill', perLevel: B.sawmillSpeed.perLevel } },
+  { id: 'addSaw', name: 'Add Saw', desc: '+1 saw station', sheet: 'sawmill', ...B.addSaw, effect: { type: 'addStation', building: 'sawmill' } },
+
+  { id: 'workshopSpeed', name: 'Better Tools', desc: 'Stations work faster', sheet: 'workshop', ...B.workshopSpeed, effect: { type: 'buildingSpeed', building: 'workshop', perLevel: B.workshopSpeed.perLevel } },
+  { id: 'workshopFloor', name: 'Build Floor', desc: 'Next floor of stations', sheet: 'workshop', ...B.workshopFloor, effect: { type: 'addFloor', building: 'workshop' } },
+
+  { id: 'warehouseCapacity', name: 'Bigger Warehouse', desc: '+50% storage', sheet: 'warehouse', ...B.warehouseCapacity, effect: { type: 'storage', perLevel: B.warehouseCapacity.perLevel } },
+  { id: 'truckLoad', name: 'Truck Load', desc: '+1 per trip', sheet: 'warehouse', ...B.truckLoad, effect: { type: 'truckLoad', perLevel: B.truckLoad.perLevel } },
+  { id: 'truckPrice', name: 'Better Deals', desc: '+10% sell price', sheet: 'warehouse', ...B.truckPrice, effect: { type: 'truckPrice', perLevel: B.truckPrice.perLevel } },
 ];
 
 export const UPGRADE_BY_ID: Record<string, UpgradeDef> = Object.fromEntries(UPGRADES.map((u) => [u.id, u]));

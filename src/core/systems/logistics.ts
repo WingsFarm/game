@@ -1,0 +1,116 @@
+import { BALANCE } from '../../config/balance';
+import { BUILDINGS, STORAGE_ID } from '../../config/buildings';
+import { mapDoorX } from '../../config/layout';
+import { TREES } from '../../config/trees';
+import { addItems } from '../GameState';
+import { addStock, stockOf, storageCap } from '../storage';
+import { GameState, Phase, Source } from '../types';
+
+/**
+ * Hauling: everything produced (logs on the forest floor, items on a building's dock) is carried
+ * to the warehouse. Stations take their inputs straight from warehouse stock.
+ */
+export interface HaulOption {
+  from: Source;
+  resource: string;
+  to: string;
+  /** Items at the source not yet reserved by another worker. */
+  available: number;
+  /** Free warehouse room for this resource after counting loads already on the way. */
+  space: number;
+}
+
+const sameSource = (a: Source, b: Source) => a.kind === b.kind && a.id === b.id;
+
+/** Building a source belongs to (plots: the tree's building). */
+export function sourceBuilding(state: GameState, source: Source): string {
+  if (source.kind === 'dock') return source.id;
+  const plot = state.plots.find((p) => p.id === source.id);
+  return plot ? TREES[plot.tree].building : STORAGE_ID;
+}
+
+/** Items currently lying at a source. */
+export function sourceItems(state: GameState, source: Source): Record<string, number> {
+  if (source.kind === 'plot') {
+    const plot = state.plots.find((p) => p.id === source.id);
+    return plot && plot.logs > 0 ? { [TREES[plot.tree].log]: plot.logs } : {};
+  }
+  return state.buildings[source.id]?.dock ?? {};
+}
+
+/** Remove up to `amount` items from a source; returns how many were taken. */
+export function takeFrom(state: GameState, source: Source, resource: string, amount: number): number {
+  const have = sourceItems(state, source)[resource] ?? 0;
+  const n = Math.min(have, amount);
+  if (n <= 0) return 0;
+  if (source.kind === 'plot') state.plots.find((p) => p.id === source.id)!.logs -= n;
+  else addItems(state.buildings[source.id].dock, resource, -n);
+  return n;
+}
+
+export const sourceX = (state: GameState, source: Source) => mapDoorX(sourceBuilding(state, source));
+export const destinationX = (buildingId: string) => mapDoorX(buildingId);
+
+/** Items reserved at a source by workers walking there to pick them up. */
+function reservedAt(state: GameState, source: Source, resource: string): number {
+  let n = 0;
+  for (const w of state.workers) {
+    const t = w.task;
+    if (t?.kind === 'haul' && !w.carrying && t.from && t.resource === resource && sameSource(t.from, source)) n += t.amount ?? 0;
+  }
+  return n;
+}
+
+/** Warehouse room left for a resource, counting loads already on their way. */
+export function freeSpace(state: GameState, resource: string): number {
+  let incoming = 0;
+  for (const w of state.workers) {
+    if (w.task?.kind === 'haul' && w.task.resource === resource) incoming += w.carrying?.amount ?? w.task.amount ?? 0;
+  }
+  return storageCap(state, resource) - stockOf(state, resource) - incoming;
+}
+
+/** Every pile with something that can be hauled right now. */
+export function haulOptions(state: GameState): HaulOption[] {
+  const sources: Source[] = [
+    ...state.plots.filter((p) => p.logs > 0).map((p): Source => ({ kind: 'plot', id: p.id })),
+    ...Object.keys(state.buildings)
+      .filter((id) => BUILDINGS[id]?.kind === 'processor')
+      .map((id): Source => ({ kind: 'dock', id })),
+  ];
+  const out: HaulOption[] = [];
+  for (const from of sources) {
+    for (const [resource, count] of Object.entries(sourceItems(state, from))) {
+      const available = count - reservedAt(state, from, resource);
+      const space = freeSpace(state, resource);
+      if (available > 0 && space > 0) out.push({ from, resource, to: STORAGE_ID, available, space });
+    }
+  }
+  return out;
+}
+
+/** Drop items at a building. The storage building adds them to stock. */
+export function deliver(state: GameState, buildingId: string, resource: string, amount: number) {
+  if (BUILDINGS[buildingId]?.kind === 'storage') addStock(state, resource, amount);
+  else addItems(state.buildings[buildingId].dock, resource, amount);
+}
+
+/** Player tap on a pile: move items straight to the warehouse. Returns items moved. */
+export function instantHaul(state: GameState, from: Source): number {
+  let moved = 0;
+  for (const opt of haulOptions(state).filter((o) => sameSource(o.from, from))) {
+    const n = takeFrom(state, from, opt.resource, Math.min(BALANCE.click.haul, opt.available, opt.space));
+    if (n > 0) deliver(state, opt.to, opt.resource, n);
+    moved += n;
+  }
+  return moved;
+}
+
+/** Items on the ground / docks of a building (for alerts and haul backlog). */
+export function waitingAt(state: GameState, building: string): number {
+  if (BUILDINGS[building]?.kind === 'processor') return Object.values(state.buildings[building].dock).reduce((a, b) => a + b, 0);
+  return state.plots.filter((p) => TREES[p.tree].building === building).reduce((a, p) => a + p.logs, 0);
+}
+
+/** Phase helper used by views: is this worker walking with a load? */
+export const isCarrying = (phase: Phase) => phase === Phase.CARRYING || phase === Phase.DELIVERING;

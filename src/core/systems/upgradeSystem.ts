@@ -1,16 +1,12 @@
+import { BALANCE } from '../../config/balance';
 import { UPGRADE_BY_ID, UpgradeDef } from '../../config/upgrades';
-import { addNode, addWorker, canAfford, freeSlot, spend } from '../GameState';
-import { GameState } from '../types';
+import { addPlot, addWorker, applyRoles, buildNextFloor, buildNextStation, findStation, freePlotSlot, unbuiltSlots } from '../GameState';
+import { GameState, StationState } from '../types';
 
 export const getLevel = (state: GameState, id: string) => state.upgrades[id] ?? 0;
 
-/** Cost of the NEXT level. */
-export function getCost(state: GameState, def: UpgradeDef): Record<string, number> {
-  const level = getLevel(state, def.id);
-  const out: Record<string, number> = {};
-  for (const [r, base] of Object.entries(def.cost)) out[r] = Math.ceil(base * def.costScale ** level);
-  return out;
-}
+/** Coins for the NEXT level. */
+export const getCost = (state: GameState, def: UpgradeDef) => Math.ceil(def.cost * def.costScale ** getLevel(state, def.id));
 
 export const isMaxed = (state: GameState, def: UpgradeDef) => getLevel(state, def.id) >= def.maxLevel;
 
@@ -18,22 +14,43 @@ export const isMaxed = (state: GameState, def: UpgradeDef) => getLevel(state, de
 export const isVisible = (state: GameState, def: UpgradeDef) =>
   !def.requires || getLevel(state, def.requires.upgrade) >= def.requires.level;
 
-/** False when the upgrade can't apply even if affordable (e.g. no free slot for a node). */
-export function hasRoom(state: GameState, def: UpgradeDef) {
-  return def.effect.type !== 'addNode' || freeSlot(state, def.effect.nodeType) >= 0;
+/** False when the upgrade can't apply even if affordable (no free plot / station slot). */
+export function hasRoom(state: GameState, def: UpgradeDef): boolean {
+  const e = def.effect;
+  if (e.type === 'addPlot') return freePlotSlot(state) >= 0;
+  if (e.type === 'addStation' || e.type === 'addFloor') return unbuiltSlots(state, e.building) > 0;
+  return true;
 }
 
-export function canBuy(state: GameState, def: UpgradeDef) {
-  return isVisible(state, def) && !isMaxed(state, def) && hasRoom(state, def) && canAfford(state, getCost(state, def));
-}
+export const canBuy = (state: GameState, def: UpgradeDef) =>
+  isVisible(state, def) && !isMaxed(state, def) && hasRoom(state, def) && state.coins >= getCost(state, def);
 
 export function buyUpgrade(state: GameState, id: string): boolean {
   const def = UPGRADE_BY_ID[id];
   if (!def || !canBuy(state, def)) return false;
-  spend(state, getCost(state, def));
+  state.coins -= getCost(state, def);
   state.upgrades[id] = getLevel(state, id) + 1;
-  // Stat upgrades (speed, capacity, ...) are read from levels by stats.ts; only spawners act here.
-  if (def.effect.type === 'addWorker') addWorker(state);
-  if (def.effect.type === 'addNode') addNode(state, def.effect.nodeType);
+  // Stat upgrades are read from levels by stats.ts; only builders / unlocks act here.
+  const e = def.effect;
+  if (e.type === 'addWorker') addWorker(state);
+  if (e.type === 'addPlot') addPlot(state, e.tree);
+  if (e.type === 'addStation') buildNextStation(state, e.building);
+  if (e.type === 'addFloor') buildNextFloor(state, e.building);
+  if (e.type === 'unlockRoles') applyRoles(state);
+  return true;
+}
+
+// --- Per-station upgrade (speed) ---------------------------------------------------------
+
+const SU = BALANCE.stations.upgrade;
+export const stationUpgradeCost = (st: StationState) => Math.ceil(SU.cost * SU.costScale ** st.level);
+export const stationMaxed = (st: StationState) => st.level >= SU.maxLevel;
+export const canBuyStation = (state: GameState, st: StationState) => !stationMaxed(st) && state.coins >= stationUpgradeCost(st);
+
+export function buyStationUpgrade(state: GameState, stationId: string): boolean {
+  const st = findStation(state, stationId);
+  if (!st || !canBuyStation(state, st)) return false;
+  state.coins -= stationUpgradeCost(st);
+  st.level++;
   return true;
 }

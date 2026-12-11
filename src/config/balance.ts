@@ -1,46 +1,123 @@
 /**
- * Every tuning number in the game lives here. Tweak freely.
- * Times are in seconds, speeds in base-resolution pixels per second.
- *
- * Upgrade cost formula (per resource): ceil(cost[r] * costScale ^ currentLevel)
+ * Every tuning number lives here. Times in seconds, speeds in map pixels per second,
+ * money in coins. Upgrade cost formula: ceil(cost * costScale ^ currentLevel).
  */
+type Items = Record<string, number>;
+const recipe = (input: Items, output: Items, time: number) => ({ input, output, time });
+
 export const BALANCE = {
   /** Simulation ticks per second (fixed timestep). */
   tickRate: 60,
-  /** Max simulation steps per rendered frame, so a long hitch can't freeze the game catching up. */
+  /** Max simulation steps per rendered frame (a long hitch can't freeze the game catching up). */
   maxStepsPerFrame: 10,
   /** Seconds between autosaves. */
   autosaveInterval: 5,
 
+  offline: {
+    /** Longest absence that still earns progress (8 hours). */
+    maxSeconds: 8 * 60 * 60,
+    /** Absences shorter than this are skipped (no popup). */
+    minSeconds: 30,
+    /** Coarse step used to fast-forward the simulation while away. */
+    step: 1,
+  },
+
   start: {
-    workers: 1,
-    resources: { wood: 0, stone: 0 } as Record<string, number>,
+    coins: 0,
+    /** Initial plots in slot order. stage: 0 sapling, 1 young, 2 grown. */
+    plots: [
+      { tree: 'pine', stage: 2 },
+      { tree: 'pine', stage: 2 },
+      { tree: 'pine', stage: 0 },
+    ],
+  },
+
+  /** What one player tap does. */
+  click: {
+    /** Chop effort per tap on a grown tree (before Better Axe). */
+    chop: 1,
+    /** Seconds of station work per tap. */
+    process: 1,
+    /** Max items moved per tap on logs / a dock. */
+    haul: 10,
+    /** Fraction of a replant per tap on a stump. */
+    replant: 0.5,
   },
 
   worker: {
-    baseSpeed: 40,
-    baseCapacity: 1,
-    /** Seconds spent dropping resources at the building. */
-    depositTime: 0.5,
+    speed: 48,
+    /** Items per trip before Carry Capacity upgrades. */
+    capacity: 2,
+    /** Chop effort per second. */
+    chopRate: 1,
+    /** Seconds to replant a stump. */
+    replantTime: 3,
+    /** Seconds to pick up a load / drop it at the warehouse. */
+    pickupTime: 0.4,
+    depositTime: 0.4,
   },
 
-  /**
-   * Per node type. `stageDurations[i]` = seconds to go from stage i to stage i+1
-   * (so it has one entry fewer than the node's stage list in nodes.ts).
-   */
-  nodes: {
-    tree: { stageDurations: [6, 4, 4], gatherTime: 2, startCount: 2 },
-    quarry: { stageDurations: [10], gatherTime: 3, startCount: 0 },
-  } as Record<string, { stageDurations: number[]; gatherTime: number; startCount: number }>,
+  /** Specialists work this much faster at their role (haulers carry this much more). */
+  specialistBonus: 2,
 
+  /**
+   * Generalists pick the task with the highest score = backlog * weight.
+   * Backlog units: grown trees, stumps, batches a station can run (max 5), items waiting to be hauled.
+   */
+  taskWeights: { chop: 3, replant: 2, operate: 2.5, assemble: 3, haul: 1 },
+
+  /** growTimes: seconds sapling->young, young->grown. chopEffort: taps (or effort) to fell. */
+  trees: {
+    pine: { growTimes: [8, 8] as [number, number], chopEffort: 5, logs: 2 },
+    oak: { growTimes: [20, 20] as [number, number], chopEffort: 12, logs: 3 },
+  },
+
+  /** Warehouse capacity per resource kind at level 0; each Warehouse level adds perLevel x base. */
+  storage: { base: { log: 12, material: 20, part: 16, product: 6 } as Record<string, number>, perLevel: 0.5 },
+
+  /** Items a building's dock holds before its stations pause (haulers empty it into the warehouse). */
+  dockCapacity: { sawmill: 12, workshop: 16 } as Record<string, number>,
+
+  /** Worker slots per station type; per-station upgrade adds speed. */
+  stations: {
+    slots: { saw: 1, part: 2, assembly: 2 } as Record<string, number>,
+    upgrade: { cost: 30, costScale: 1.7, maxLevel: 10, perLevel: 0.25 },
+  },
+
+  recipes: {
+    pinePlank: recipe({ pineLog: 1 }, { plank: 3 }, 2),
+    oakPlank: recipe({ oakLog: 1 }, { plank: 6 }, 3),
+    leg: recipe({ plank: 1 }, { leg: 2 }, 1.5),
+    seat: recipe({ plank: 1 }, { seat: 1 }, 2),
+    backrest: recipe({ plank: 1 }, { backrest: 1 }, 2),
+    chair: recipe({ leg: 4, seat: 1, backrest: 1 }, { chair: 1 }, 3),
+    stool: recipe({ leg: 3, seat: 1 }, { stool: 1 }, 2.5),
+    table: recipe({ leg: 4, plank: 3 }, { table: 1 }, 5),
+  },
+
+  /** Coins per unit when the truck sells it. */
+  products: { chair: { price: 16 }, stool: { price: 10 }, table: { price: 28 } },
+
+  /** The delivery truck sells up to `load` products from the warehouse every `interval` seconds. */
+  truck: { interval: 8, load: 2 },
+
+  /** cost in coins at level 0. */
   upgrades: {
-    hireWorker: { cost: { wood: 10 }, costScale: 1.6, maxLevel: 20 },
-    workerSpeed: { cost: { wood: 8 }, costScale: 1.5, maxLevel: 20, perLevel: 0.15 },
-    carryCapacity: { cost: { wood: 15 }, costScale: 1.7, maxLevel: 10, perLevel: 1 },
-    treeGrowth: { cost: { wood: 12 }, costScale: 1.5, maxLevel: 20, perLevel: 0.2 },
-    plantTree: { cost: { wood: 20 }, costScale: 1.8, maxLevel: 8 },
-    unlockQuarry: { cost: { wood: 50 }, costScale: 1, maxLevel: 1 },
-    extraQuarry: { cost: { wood: 40, stone: 20 }, costScale: 1.8, maxLevel: 2 },
-    sharperTools: { cost: { stone: 15 }, costScale: 1.6, maxLevel: 10, perLevel: 0.2 },
+    hireWorker: { cost: 15, costScale: 1.6, maxLevel: 40 },
+    specialization: { cost: 150, costScale: 1, maxLevel: 1 },
+    workerSpeed: { cost: 30, costScale: 1.55, maxLevel: 20, perLevel: 0.15 },
+    carryCapacity: { cost: 50, costScale: 1.75, maxLevel: 10, perLevel: 1 },
+    chopSpeed: { cost: 20, costScale: 1.65, maxLevel: 20, perLevel: 0.3 },
+    treeGrowth: { cost: 25, costScale: 1.55, maxLevel: 20, perLevel: 0.25 },
+    addPlot: { cost: 40, costScale: 1.5, maxLevel: 9 },
+    unlockOak: { cost: 400, costScale: 1, maxLevel: 1 },
+    addOakPlot: { cost: 200, costScale: 1.6, maxLevel: 4 },
+    sawmillSpeed: { cost: 40, costScale: 1.6, maxLevel: 20, perLevel: 0.25 },
+    addSaw: { cost: 120, costScale: 2.5, maxLevel: 2 },
+    workshopSpeed: { cost: 45, costScale: 1.6, maxLevel: 20, perLevel: 0.25 },
+    workshopFloor: { cost: 40, costScale: 4, maxLevel: 3 },
+    warehouseCapacity: { cost: 50, costScale: 1.7, maxLevel: 20, perLevel: 1 },
+    truckLoad: { cost: 45, costScale: 1.7, maxLevel: 15, perLevel: 1 },
+    truckPrice: { cost: 80, costScale: 1.8, maxLevel: 15, perLevel: 0.1 },
   },
 };

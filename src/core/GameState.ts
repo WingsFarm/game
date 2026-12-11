@@ -1,71 +1,143 @@
 import { BALANCE } from '../config/balance';
-import { NODE_TYPES, readyStage } from '../config/nodes';
-import { RESOURCES } from '../config/resources';
+import { BUILDINGS, stationSlots, STORAGE_ID } from '../config/buildings';
+import { mapDoorX, PLOT_SLOTS } from '../config/layout';
+import { ROLES } from '../config/roles';
+import { STATION_TYPES } from '../config/stations';
 import { UPGRADES } from '../config/upgrades';
-import { BUILDING_DOOR_X, NODE_SLOTS } from '../config/layout';
-import { GameState, NodeState, WorkerState, WorkerTask } from './types';
+import { GameState, Phase, PlotState, StationState, WorkerState } from './types';
 
-/** Bump when the save format changes incompatibly (and add a migration in SaveManager). */
-export const SAVE_VERSION = 2;
+/** Bump when the save format changes incompatibly (and handle it in SaveManager). */
+export const SAVE_VERSION = 4;
 
-export function createInitialState(): GameState {
+export function createInitialState(now = Date.now()): GameState {
   const state: GameState = {
     version: SAVE_VERSION,
-    resources: Object.fromEntries(RESOURCES.map((r) => [r.id, BALANCE.start.resources[r.id] ?? 0])),
+    savedAt: now,
+    coins: BALANCE.start.coins,
     upgrades: Object.fromEntries(UPGRADES.map((u) => [u.id, 0])),
-    nodes: [],
+    roles: Object.fromEntries(ROLES.map((r) => [r.id, 0])),
+    plots: [],
+    buildings: Object.fromEntries(Object.keys(BUILDINGS).map((id) => [id, { id, dock: {} }])),
+    stations: [],
+    stock: {},
+    truck: { timer: 0, trips: 0, lastSale: 0 },
     workers: [],
     nextId: 1,
+    stats: { sold: 0, earned: 0 },
   };
-  for (const type of Object.values(NODE_TYPES)) {
-    for (let i = 0; i < type.startCount; i++) addNode(state, type.id, readyStage(type));
-  }
-  for (let i = 0; i < BALANCE.start.workers; i++) addWorker(state);
+  for (const p of BALANCE.start.plots) addPlot(state, p.tree, p.stage);
+  for (const b of Object.values(BUILDINGS)) for (let i = 0; i < (b.startStations ?? 0); i++) buildNextStation(state, b.id);
   return state;
 }
 
 export function addWorker(state: GameState): WorkerState {
   const worker: WorkerState = {
     id: state.nextId++,
-    task: WorkerTask.IDLE,
-    x: BUILDING_DOOR_X,
-    targetNodeId: null,
+    role: null,
+    phase: Phase.IDLE,
+    task: null,
+    x: mapDoorX(STORAGE_ID),
+    at: STORAGE_ID,
     timer: 0,
     carrying: null,
   };
   state.workers.push(worker);
+  applyRoles(state);
   return worker;
 }
 
-/** First unused slot for a node type, or -1 when the area is full. */
-export function freeSlot(state: GameState, nodeType: string): number {
-  const used = new Set(state.nodes.filter((n) => n.type === nodeType).map((n) => n.slot));
-  const slots = NODE_SLOTS[nodeType] ?? [];
-  for (let i = 0; i < slots.length; i++) if (!used.has(i)) return i;
+// --- Plots ----------------------------------------------------------------------------
+
+/** First unused plot slot, or -1 when the forest is full. */
+export function freePlotSlot(state: GameState): number {
+  const used = new Set(state.plots.map((p) => p.slot));
+  for (let i = 0; i < PLOT_SLOTS.length; i++) if (!used.has(i)) return i;
   return -1;
 }
 
-export function addNode(state: GameState, nodeType: string, stage = NODE_TYPES[nodeType].spawnStage): NodeState | null {
-  const slot = freeSlot(state, nodeType);
+export function addPlot(state: GameState, tree: string, stage = 0): PlotState | null {
+  const slot = freePlotSlot(state);
   if (slot < 0) return null;
-  const node: NodeState = { id: state.nextId++, type: nodeType, slot, stage, stageTime: 0, claimedBy: null };
-  state.nodes.push(node);
-  return node;
+  const plot: PlotState = { id: state.nextId++, slot, tree, stage, growTime: 0, chop: 0, replant: 0, logs: 0, falls: 0, claimedBy: null };
+  state.plots.push(plot);
+  return plot;
 }
 
-/** x of a node on the ground line. */
-export function nodeX(node: NodeState): number {
-  return NODE_SLOTS[node.type][node.slot];
+// --- Stations ---------------------------------------------------------------------------
+
+export const stationsIn = (state: GameState, building: string) => state.stations.filter((s) => s.building === building);
+export const findStation = (state: GameState, id: string) => state.stations.find((s) => s.id === id);
+
+/** Station slots of a building not built yet. */
+export const unbuiltSlots = (state: GameState, building: string) => stationSlots(building).length - stationsIn(state, building).length;
+
+/** Build the next station slot of a building (slot order). */
+export function buildNextStation(state: GameState, building: string): StationState | null {
+  const slots = stationSlots(building);
+  const slot = stationsIn(state, building).length;
+  if (slot >= slots.length) return null;
+  const type = slots[slot].type;
+  const station: StationState = {
+    id: `${building}:${slot}`,
+    building,
+    type,
+    slot,
+    recipe: STATION_TYPES[type].defaultRecipe ?? null,
+    job: null,
+    workers: [],
+    level: 0,
+  };
+  state.stations.push(station);
+  return station;
 }
 
-export function addResource(state: GameState, resource: string, amount: number) {
-  state.resources[resource] = (state.resources[resource] ?? 0) + amount;
+/** Build every remaining slot up to the end of the next floor. */
+export function buildNextFloor(state: GameState, building: string) {
+  const slots = stationSlots(building);
+  const next = stationsIn(state, building).length;
+  if (next >= slots.length) return;
+  const floor = slots[next].floor;
+  while (stationsIn(state, building).length < slots.length && slots[stationsIn(state, building).length].floor === floor) {
+    buildNextStation(state, building);
+  }
 }
 
-export function canAfford(state: GameState, cost: Record<string, number>) {
-  return Object.entries(cost).every(([r, n]) => (state.resources[r] ?? 0) >= n);
+/** Floors with at least one station built (the rest show "under construction"). */
+export const builtFloors = (state: GameState, building: string) => {
+  const slots = stationSlots(building);
+  const n = stationsIn(state, building).length;
+  return n === 0 ? 0 : slots[n - 1].floor + 1;
+};
+
+// --- Roles ------------------------------------------------------------------------------
+
+export const rolesUnlocked = (state: GameState) => (state.upgrades.specialization ?? 0) > 0;
+
+/**
+ * Give each worker its role from the role counts: the first N workers (by id) become the first role,
+ * and so on; the rest are generalists. Workers keep their current task until it ends.
+ */
+export function applyRoles(state: GameState) {
+  const queue: (string | null)[] = [];
+  if (rolesUnlocked(state)) for (const r of ROLES) for (let i = 0; i < (state.roles[r.id] ?? 0); i++) queue.push(r.id);
+  state.workers.forEach((w, i) => (w.role = queue[i] ?? null));
 }
 
-export function spend(state: GameState, cost: Record<string, number>) {
-  for (const [r, n] of Object.entries(cost)) state.resources[r] -= n;
+/** Change a role count by delta, keeping the total within the number of workers. */
+export function changeRole(state: GameState, role: string, delta: number): boolean {
+  const assigned = Object.values(state.roles).reduce((a, b) => a + b, 0);
+  const next = (state.roles[role] ?? 0) + delta;
+  if (next < 0 || (delta > 0 && assigned >= state.workers.length)) return false;
+  state.roles[role] = next;
+  applyRoles(state);
+  return true;
+}
+
+// --- Item bags ----------------------------------------------------------------------------
+
+export const sumItems = (items: Record<string, number>) => Object.values(items).reduce((a, b) => a + b, 0);
+
+export function addItems(items: Record<string, number>, resource: string, amount: number) {
+  items[resource] = (items[resource] ?? 0) + amount;
+  if (items[resource] <= 0) delete items[resource];
 }

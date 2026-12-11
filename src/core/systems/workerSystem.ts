@@ -1,69 +1,71 @@
 import { BALANCE } from '../../config/balance';
-import { BUILDING_DOOR_X, NODE_STAND_OFFSET_X } from '../../config/layout';
-import { NODE_TYPES } from '../../config/nodes';
-import { addResource, nodeX } from '../GameState';
-import { carryCapacity, gatherSpeedMult, workerSpeed } from '../stats';
-import { GameState, NodeState, WorkerState, WorkerTask } from '../types';
-import { harvestNode, isReady } from './nodeSystem';
+import { mapDoorX } from '../../config/layout';
+import { GROWN, STUMP } from '../../config/trees';
+import { findStation } from '../GameState';
+import { chopMult, roleMult, workerSpeed } from '../stats';
+import { GameState, Phase, WorkerState } from '../types';
+import { deliver, takeFrom } from './logistics';
+import { canRun } from './stationSystem';
+import { chooseTask, releaseTask, taskBuilding } from './taskSystem';
+import { chopPlot, replantPlot } from './treeSystem';
 
 /**
- * Worker state machine:
- * IDLE -> MOVING_TO_NODE -> GATHERING -> MOVING_TO_BUILDING -> DEPOSITING -> IDLE
+ * Worker state machine, per task:
+ *   chop / replant / operate / assemble: IDLE -> MOVING -> WORKING -> IDLE
+ *   haul:                                IDLE -> MOVING -> CARRYING -> DELIVERING -> IDLE
+ * Walking happens on the map strip between building doors (`at` = null); arriving enters the building.
  */
 export function updateWorkers(state: GameState, dt: number) {
   const speed = workerSpeed(state);
   for (const w of state.workers) {
-    switch (w.task) {
-      case WorkerTask.IDLE: {
-        const node = findNearestAvailable(state, w);
-        if (node) {
-          node.claimedBy = w.id;
-          w.targetNodeId = node.id;
-          w.task = WorkerTask.MOVING_TO_NODE;
-        }
+    switch (w.phase) {
+      case Phase.IDLE: {
+        w.task = chooseTask(state, w);
+        if (w.task) w.phase = Phase.MOVING;
         break;
       }
-      case WorkerTask.MOVING_TO_NODE: {
-        const node = targetNode(state, w);
-        if (!node) {
-          resetToIdle(w);
+      case Phase.MOVING: {
+        if (!taskStillValid(state, w)) {
+          finish(state, w);
           break;
         }
-        if (moveTowards(w, nodeX(node) + NODE_STAND_OFFSET_X, speed * dt)) {
-          w.task = WorkerTask.GATHERING;
+        if (!walkTo(w, taskBuilding(state, w)!, speed * dt)) break;
+        if (w.task!.kind === 'haul') {
+          const t = w.task!;
+          const n = takeFrom(state, t.from!, t.resource!, t.amount ?? 0);
+          if (n <= 0) {
+            finish(state, w);
+            break;
+          }
+          w.carrying = { resource: t.resource!, amount: n };
+          w.phase = Phase.CARRYING;
+          w.timer = BALANCE.worker.pickupTime; // stays at the pile for a moment, then walks
+        } else {
+          w.phase = Phase.WORKING;
           w.timer = 0;
         }
         break;
       }
-      case WorkerTask.GATHERING: {
-        const node = targetNode(state, w);
-        if (!node || !isReady(node)) {
-          if (node) node.claimedBy = null;
-          resetToIdle(w);
+      case Phase.WORKING:
+        work(state, w, dt);
+        break;
+      case Phase.CARRYING: {
+        if (w.timer > 0) {
+          w.timer -= dt;
           break;
         }
-        w.timer += dt * gatherSpeedMult(state);
-        if (w.timer >= NODE_TYPES[node.type].gatherTime) {
-          w.carrying = { resource: NODE_TYPES[node.type].resource, amount: carryCapacity(state) };
-          harvestNode(node);
-          w.targetNodeId = null;
-          w.timer = 0;
-          w.task = WorkerTask.MOVING_TO_BUILDING;
-        }
-        break;
-      }
-      case WorkerTask.MOVING_TO_BUILDING: {
-        if (moveTowards(w, doorX(w), speed * dt)) {
-          w.task = WorkerTask.DEPOSITING;
+        if (walkTo(w, w.task!.to!, speed * dt)) {
+          w.phase = Phase.DELIVERING;
           w.timer = 0;
         }
         break;
       }
-      case WorkerTask.DEPOSITING: {
+      case Phase.DELIVERING: {
         w.timer += dt;
         if (w.timer >= BALANCE.worker.depositTime) {
-          if (w.carrying) addResource(state, w.carrying.resource, w.carrying.amount);
-          resetToIdle(w);
+          if (w.carrying) deliver(state, w.task!.to!, w.carrying.resource, w.carrying.amount);
+          w.carrying = null;
+          finish(state, w);
         }
         break;
       }
@@ -71,48 +73,51 @@ export function updateWorkers(state: GameState, dt: number) {
   }
 }
 
-/** Gather progress 0..1 for rendering a worker's action bar. */
-export function gatherProgress(state: GameState, w: WorkerState): number {
-  const node = targetNode(state, w);
-  if (w.task !== WorkerTask.GATHERING || !node) return 0;
-  return Math.min(1, w.timer / NODE_TYPES[node.type].gatherTime);
-}
-
-function findNearestAvailable(state: GameState, w: WorkerState): NodeState | null {
-  let best: NodeState | null = null;
-  let bestDist = Infinity;
-  for (const node of state.nodes) {
-    if (node.claimedBy !== null || !isReady(node)) continue;
-    const d = Math.abs(nodeX(node) - w.x);
-    if (d < bestDist) {
-      bestDist = d;
-      best = node;
-    }
+function work(state: GameState, w: WorkerState, dt: number) {
+  const t = w.task!;
+  if (!taskStillValid(state, w)) {
+    finish(state, w);
+    return;
   }
-  return best;
+  if (t.kind === 'chop') {
+    const plot = state.plots.find((p) => p.id === t.plotId)!;
+    if (chopPlot(plot, BALANCE.worker.chopRate * chopMult(state) * roleMult(w, 'chop') * dt)) finish(state, w);
+  } else if (t.kind === 'replant') {
+    const plot = state.plots.find((p) => p.id === t.plotId)!;
+    if (replantPlot(plot, (dt / BALANCE.worker.replantTime) * roleMult(w, 'replant'))) finish(state, w);
+  }
+  // operate / assemble: the station system does the work while this worker is WORKING there.
 }
 
-function targetNode(state: GameState, w: WorkerState) {
-  return w.targetNodeId === null ? undefined : state.nodes.find((n) => n.id === w.targetNodeId);
+/** The target may have changed under the worker (a tap felled the tree, a station ran dry...). */
+function taskStillValid(state: GameState, w: WorkerState): boolean {
+  const t = w.task;
+  if (!t) return false;
+  if (t.kind === 'chop') return state.plots.some((p) => p.id === t.plotId && p.stage === GROWN);
+  if (t.kind === 'replant') return state.plots.some((p) => p.id === t.plotId && p.stage === STUMP);
+  if (t.stationId) {
+    const st = findStation(state, t.stationId);
+    return !!st && canRun(state, st);
+  }
+  return true;
 }
 
-function resetToIdle(w: WorkerState) {
-  w.task = WorkerTask.IDLE;
-  w.targetNodeId = null;
+function finish(state: GameState, w: WorkerState) {
+  releaseTask(state, w);
+  w.task = null;
+  w.phase = Phase.IDLE;
   w.timer = 0;
-  w.carrying = null;
 }
 
-/** Spread workers a little at the door so they don't all stack on one pixel. */
-function doorX(w: WorkerState) {
-  return BUILDING_DOOR_X + (w.id % 4) * 3;
-}
-
-/** Moves the worker along the ground; returns true once it has arrived. */
-function moveTowards(w: WorkerState, tx: number, maxDist: number): boolean {
+/** Leave the current building and walk along the map to another's door. Returns true once inside. */
+function walkTo(w: WorkerState, building: string, maxDist: number): boolean {
+  if (w.at === building) return true;
+  w.at = null;
+  const tx = mapDoorX(building);
   const dx = tx - w.x;
   if (Math.abs(dx) <= maxDist) {
     w.x = tx;
+    w.at = building;
     return true;
   }
   w.x += Math.sign(dx) * maxDist;

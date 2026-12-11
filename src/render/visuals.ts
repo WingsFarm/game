@@ -1,14 +1,18 @@
 /**
- * Look of every entity: placeholder shapes or sprites from a sheet loaded in BootScene.
- * Swap a shape for a sprite here — views and game logic stay untouched.
- * Side view: all visuals are drawn bottom-centered on the ground line (feet / base).
+ * Look of every entity: placeholder shapes or sprites from sheets loaded in BootScene.
+ * One perspective everywhere: side view / cutaway. Swap shapes for sprites here —
+ * views and game logic stay untouched. Visuals are bottom-centered on their ground line;
+ * dx/dy offset a part from that anchor (multi-part visuals become a Container, see shapes.ts).
  */
+import { TaskKind } from '../core/types';
+
+type Offset = { dx?: number; dy?: number };
 export type VisualDef =
-  | { kind: 'circle'; radius: number; color: number }
-  | { kind: 'ellipse'; w: number; h: number; color: number }
-  | { kind: 'rect'; w: number; h: number; color: number }
+  | ({ kind: 'circle'; radius: number; color: number } & Offset)
+  | ({ kind: 'ellipse'; w: number; h: number; color: number } & Offset)
+  | ({ kind: 'rect'; w: number; h: number; color: number } & Offset)
   /** originY: fraction of the frame height where the feet are (1 = bottom row). */
-  | { kind: 'sprite'; key: string; frame: string | number; originY?: number };
+  | ({ kind: 'sprite'; key: string; frame: string | number; originY?: number } & Offset);
 
 /** Plain grid spritesheets loaded in BootScene. Files live in public/assets/. */
 export const SPRITESHEETS: { key: string; url: string; frameWidth: number; frameHeight: number }[] = [];
@@ -22,19 +26,60 @@ export const ASEPRITE_SHEETS = [
   { key: 'worker', png: 'assets/worker_anim.png', json: 'assets/worker_anim.json' },
 ];
 
-/** Node visuals per node type, per stage id (see config/nodes.ts). */
-export const NODE_VISUALS: Record<string, Record<string, VisualDef>> = {
-  tree: {
-    stump: { kind: 'rect', w: 8, h: 5, color: 0x7a4a22 },
-    sapling: { kind: 'ellipse', w: 6, h: 12, color: 0x8fd96a },
-    young: { kind: 'ellipse', w: 14, h: 28, color: 0x4fb544 },
-    grown: { kind: 'ellipse', w: 22, h: 44, color: 0x237a2f },
+// --- Trees (drawn at TREE_SCALE in the forest, smaller on the map) ---------------------------
+
+const trunk = (w: number, h: number, color = 0x7a4a22): VisualDef => ({ kind: 'rect', w, h, color });
+const crown = (radius: number, trunkH: number, color: number): VisualDef => ({ kind: 'circle', radius, color, dy: -trunkH + 2 });
+
+/** Tree look per tree type, per stage name (config/trees.ts TREE_STAGES): trunk + crown sized by growth. */
+export const TREE_VISUALS: Record<string, Record<string, VisualDef[]>> = {
+  pine: {
+    sapling: [trunk(2, 3), crown(3, 3, 0x7fcf6a)],
+    young: [trunk(3, 6), crown(6, 6, 0x3f9e45)],
+    grown: [trunk(4, 10), crown(10, 10, 0x22703a)],
   },
-  quarry: {
-    rubble: { kind: 'rect', w: 22, h: 8, color: 0x5e5e66 },
-    ready: { kind: 'rect', w: 24, h: 18, color: 0x8e9099 },
+  oak: {
+    sapling: [trunk(2, 3), crown(4, 3, 0x9ad66a)],
+    young: [trunk(4, 7), crown(8, 7, 0x5aa83c)],
+    grown: [trunk(5, 12), crown(13, 12, 0x3e8a2c)],
   },
 };
+export const STUMP_VISUAL: VisualDef[] = [{ kind: 'rect', w: 6, h: 4, color: 0x7a4a22 }];
+/** Felled trunk lying on the ground (shown briefly after the fall animation). */
+export const FALLEN_VISUAL: VisualDef[] = [{ kind: 'rect', w: 22, h: 4, color: 0x8a5a2b, dx: 11 }];
+
+// --- Buildings ----------------------------------------------------------------------------
+
+/** Map facades and interior colors per building id. */
+export const BUILDING_LOOK: Record<string, { wall: number; roof: number; inside: number }> = {
+  warehouse: { wall: 0x8a7a5a, roof: 0x5a4a3a, inside: 0x4a4038 },
+  workshop: { wall: 0x9a6b4a, roof: 0x6b3b2a, inside: 0x5b4636 },
+  sawmill: { wall: 0x7d8189, roof: 0x5a5d63, inside: 0x4a4e56 },
+};
+export const INTERIOR_COLORS = {
+  frame: 0x2e2622,
+  slab: 0x3a2a1e,
+  locked: 0x15171c,
+  stairs: 0x6b4a2e,
+  door: 0x2a1d14,
+};
+
+/** Station looks per station type: bench + a part that says what it does. */
+export const STATION_LOOK: Record<string, { bench: number; tool: number }> = {
+  saw: { bench: 0x8a8f99, tool: 0xd8dce4 },
+  part: { bench: 0x9a6b3a, tool: 0x6d727c },
+  assembly: { bench: 0x7a5230, tool: 0xa8552f },
+};
+
+/** Stacked-rectangle piles (docks, logs on the ground). */
+export const PILE = { cols: 3, itemW: 4, itemH: 2, gap: 1, maxShown: 24 };
+
+export const TRUCK_LOOK = { body: 0xc94f3d, cab: 0xe0e4ea, window: 0x6fa8d6, wheel: 0x222222 };
+
+/** Map status icons. */
+export const ICON_COLORS = { idle: 0xf2c94c, full: 0xe0533d, upgrade: 0x5fcf5f };
+
+// --- Workers ---------------------------------------------------------------------------------
 
 /** Each worker gets one of these looks, picked by worker id. */
 export const WORKER_VARIANTS = 64;
@@ -42,32 +87,46 @@ export const workerLook = (workerId: number) => (workerId - 1) % WORKER_VARIANTS
 /** Starting frame only; WorkerView immediately plays the right animation for the look. */
 export const workerVisual = (): VisualDef => ({ kind: 'sprite', key: 'worker', frame: '0', originY: 30 / 32 });
 export type WorkerAction = 'idle' | 'walk' | 'carry' | 'chop' | 'mine';
-/** Gather animation per node type. New node types fall back to 'chop'. */
-export const GATHER_ANIM: Record<string, WorkerAction> = { tree: 'chop', quarry: 'mine' };
 /** Animation key for a look + action (matches the Aseprite tag names). */
 export const workerAnim = (look: number, action: WorkerAction) => `w${look}_${action}`;
-/** Height of the worker art above the ground (for placing bars / carried items). */
+/** Animation while WORKING on each task. */
+export const TASK_ANIM: Record<TaskKind, WorkerAction> = { chop: 'chop', replant: 'mine', operate: 'chop', assemble: 'mine', haul: 'carry' };
+/** Height of the worker art above the ground at scale 1 (for placing the carried item). */
 export const WORKER_HEIGHT = 27;
-export const CARRY_DOT_RADIUS = 2;
+
+// --- Colors & text -----------------------------------------------------------------------------
 
 export const COLORS = {
   sky: 0x8ec5e8,
+  skyLow: 0xb9dcf0,
+  hill: 0x7fae6a,
+  meadow: 0x6f9e58,
   grass: 0x5a9a3c,
   dirt: 0x6b4a2e,
-  building: 0x777b82,
-  buildingRoof: 0x5a5d63,
+  road: 0x8a7458,
+  outline: 0x2a1a10,
   barBg: 0x1a1a1a,
-  barFill: 0xe8d44d,
-  gatherFill: 0xffffff,
+  growFill: 0x7ed957,
+  chopFill: 0xf2994a,
+  replantFill: 0xc9e66b,
+  workFill: 0xe8d44d,
+  coin: 0xf2c94c,
+  full: '#ff7b6b',
+  muted: '#9aa0aa',
+  good: '#d8e6a0',
+  bad: '#e07a6a',
   uiPanel: 0x1c1f26,
   uiPanelBorder: 0x3a3f4b,
   uiButton: 0x3c7a3c,
   uiButtonHover: 0x4c9a4c,
   uiButtonDisabled: 0x444850,
+  uiTab: 0x2a2e38,
+  uiTabActive: 0x3a4152,
+  uiChip: 0x2a2e38,
 };
 
 /**
- * Text placeholder. `resolution` keeps it readable when the 640x360 canvas is scaled up;
+ * Text placeholder. `resolution` keeps it readable when the canvas is scaled up;
  * replace with a BitmapText pixel font when art lands (see render/text.ts).
  */
 export const TEXT_STYLE = {

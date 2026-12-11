@@ -1,0 +1,281 @@
+import Phaser from 'phaser';
+import { BALANCE } from '../config/balance';
+import { BUILDINGS, stationSlots } from '../config/buildings';
+import { RESOURCE_GROUPS, RESOURCES } from '../config/resources';
+import { ROLES } from '../config/roles';
+import { NAV, SCREEN } from '../config/screens';
+import { STATION_TYPES } from '../config/stations';
+import { UPGRADES } from '../config/upgrades';
+import { buildingAlerts } from '../core/alerts';
+import { changeRole, findStation, rolesUnlocked } from '../core/GameState';
+import { applyOfflineProgress, OfflineReport } from '../core/offline';
+import { StockSampler } from '../core/storage';
+import { setRecipe, stationStatus } from '../core/systems/stationSystem';
+import { buyStationUpgrade, buyUpgrade, isMaxed, isVisible } from '../core/systems/upgradeSystem';
+import { GameState } from '../core/types';
+import { GameContext, getContext } from '../GameContext';
+import { createText } from '../render/text';
+import { Button, makeButton } from '../render/ui/Button';
+import { recipeRow, roleRow, Row, stationUpgradeRow, textRow, upgradeRow } from '../render/ui/rows';
+import { statusText } from '../render/views/StationView';
+import { COLORS } from '../render/visuals';
+
+type SheetSpec = { kind: 'upgrades'; building: string } | { kind: 'workers' } | { kind: 'station'; id: string };
+
+const W = SCREEN.width;
+const PAD = SCREEN.sheet.pad;
+const HEADER_H = 30;
+
+/** Upgrades listed in a sheet: prerequisites met, one-time unlocks disappear once bought. */
+const sheetUpgrades = (state: GameState, sheet: string) =>
+  UPGRADES.filter((u) => u.sheet === sheet && isVisible(state, u) && !(u.maxLevel === 1 && isMaxed(state, u)));
+
+const formatDuration = (s: number) => {
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  return h > 0 ? `${h}h ${m}m` : m > 0 ? `${m}m ${Math.floor(s % 60)}s` : `${Math.floor(s)}s`;
+};
+
+/**
+ * Always-running overlay: runs the simulation (so every building keeps working whatever screen
+ * is open), autosave and offline catch-up, and draws the shared UI — top resource bar, bottom nav,
+ * bottom sheets (upgrades per building, workers, station) and the "While you were away" popup.
+ */
+export class HudScene extends Phaser.Scene {
+  private ctx!: GameContext;
+  private screenId = 'map';
+  private coinText!: Phaser.GameObjects.Text;
+  private groups: { kind: string; label: string; icon: Phaser.GameObjects.Rectangle; text: Phaser.GameObjects.Text }[] = [];
+  private navButtons: Record<string, Button> = {};
+  private upgradesButton!: Button;
+  private sheet: { spec: SheetSpec; key: string; container: Phaser.GameObjects.Container; rows: Row[]; top: number } | null = null;
+  private popup: Phaser.GameObjects.Container | null = null;
+  private sampler = new StockSampler();
+  private nextSample = 0;
+  private lastCoins = 0;
+
+  constructor() {
+    super('Hud');
+  }
+
+  create() {
+    this.ctx = getContext(this);
+    this.lastCoins = this.ctx.state.coins;
+    this.registry.set('sampler', this.sampler);
+    this.buildTopBar();
+    this.buildNav();
+    this.upgradesButton = makeButton(this, W - 88, SCREEN.view.y + 6, 82, 22, 'Upgrades', () => this.toggleSheet({ kind: 'upgrades', building: this.screenId }));
+
+    this.registry.set('uiBlocks', (x: number, y: number) => {
+      if (this.popup) return true;
+      if (y < SCREEN.topBarH || y >= SCREEN.nav.y) return true;
+      if (this.sheet && y >= this.sheet.top) return true;
+      const b = this.upgradesButton.bg;
+      return b.visible && x >= b.x && x < b.x + b.width && y >= b.y && y < b.y + b.height;
+    });
+
+    this.time.addEvent({ delay: BALANCE.autosaveInterval * 1000, loop: true, callback: () => this.ctx.save() });
+    // Back from the background (tab hidden / app paused): catch up like an offline session.
+    const onResume = (_game: Phaser.Game, pausedMs: number) => {
+      const report = applyOfflineProgress(this.ctx.state, pausedMs / 1000);
+      if (report) this.showPopup(report);
+    };
+    const onGoto = (id: string) => this.goTo(id);
+    const onStation = (id: string) => this.openSheet({ kind: 'station', id });
+    this.game.events.on(Phaser.Core.Events.RESUME, onResume);
+    this.game.events.on('ui:goto', onGoto);
+    this.game.events.on('ui:station', onStation);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.game.events.off(Phaser.Core.Events.RESUME, onResume);
+      this.game.events.off('ui:goto', onGoto);
+      this.game.events.off('ui:station', onStation);
+    });
+
+    this.scene.launch(this.screenId);
+    const report = this.registry.get('offlineReport') as OfflineReport | null;
+    if (report) this.showPopup(report);
+  }
+
+  update(_time: number, deltaMs: number) {
+    const { state, sim } = this.ctx;
+    sim.update(deltaMs / 1000);
+    if (sim.time >= this.nextSample) {
+      this.sampler.push(sim.time, state.stock);
+      this.nextSample = sim.time + 1;
+    }
+    this.updateTopBar(state);
+    for (const n of NAV) this.navButtons[n.id].setColor(n.id === this.screenId ? COLORS.uiTabActive : COLORS.uiTab);
+    this.navButtons.workers.setColor(this.sheet?.spec.kind === 'workers' ? COLORS.uiTabActive : COLORS.uiTab);
+    const inBuilding = this.screenId !== 'map';
+    this.upgradesButton.setVisible(inBuilding);
+    if (inBuilding) this.upgradesButton.setColor(buildingAlerts(state, this.screenId).upgrade ? COLORS.uiButton : COLORS.uiTab);
+    if (this.sheet) {
+      const key = this.sheetKey(this.sheet.spec);
+      if (key !== this.sheet.key) this.openSheet(this.sheet.spec, false);
+      this.sheet?.rows.forEach((r) => r.update(state));
+    }
+    this.coinPop(state);
+  }
+
+  // --- Screens ---------------------------------------------------------------------------
+
+  private goTo(id: string) {
+    if (id === this.screenId) return;
+    this.closeSheet();
+    this.scene.stop(this.screenId);
+    this.screenId = id;
+    this.scene.launch(id);
+  }
+
+  // --- Top bar & nav ---------------------------------------------------------------------
+
+  private buildTopBar() {
+    const h = SCREEN.topBarH;
+    this.add.rectangle(0, 0, W, h, COLORS.uiPanel).setOrigin(0, 0);
+    this.add.circle(10, h / 2, 5, COLORS.coin);
+    this.coinText = createText(this, 18, h / 2, '').setOrigin(0, 0.5);
+    this.groups = RESOURCE_GROUPS.map((g) => ({
+      kind: g.kind,
+      label: g.label,
+      icon: this.add.rectangle(0, h / 2, 7, 7, RESOURCES.find((r) => r.kind === g.kind)!.color),
+      text: createText(this, 0, h / 2, '', undefined, 9).setOrigin(0, 0.5),
+    }));
+  }
+
+  private updateTopBar(state: GameState) {
+    this.coinText.setText(String(Math.floor(state.coins)));
+    let x = Math.max(62, this.coinText.x + this.coinText.width + 10);
+    const kindOf = Object.fromEntries(RESOURCES.map((r) => [r.id, r.kind]));
+    const totals: Record<string, number> = {};
+    for (const [res, n] of Object.entries(state.stock)) totals[kindOf[res]] = (totals[kindOf[res]] ?? 0) + n;
+    for (const g of this.groups) {
+      g.icon.setPosition(x + 3, SCREEN.topBarH / 2);
+      g.text.setPosition(x + 9, SCREEN.topBarH / 2).setText(`${g.label} ${totals[g.kind] ?? 0}`);
+      x += g.text.width + 17;
+    }
+    this.navButtons.workers.label.setText(state.workers.length ? `Crew ${state.workers.length}` : 'Workers');
+  }
+
+  private buildNav() {
+    const { y, h } = SCREEN.nav;
+    this.add.rectangle(0, y, W, h, COLORS.uiPanel).setOrigin(0, 0).setStrokeStyle(1, COLORS.uiPanelBorder);
+    const items = [...NAV, { id: 'workers', label: 'Workers' }];
+    const bw = W / items.length;
+    items.forEach((n, i) => {
+      const onPress = n.id === 'workers' ? () => this.toggleSheet({ kind: 'workers' }) : () => this.goTo(n.id);
+      this.navButtons[n.id] = makeButton(this, Math.round(i * bw) + 1, y + 4, Math.round(bw) - 2, h - 8, n.label, onPress).setColor(COLORS.uiTab);
+    });
+  }
+
+  // --- Bottom sheets ---------------------------------------------------------------------
+
+  private toggleSheet(spec: SheetSpec) {
+    if (this.sheet && this.sheetKey(this.sheet.spec) === this.sheetKey(spec)) this.closeSheet();
+    else this.openSheet(spec);
+  }
+
+  /** Rebuild when what the sheet lists changes (new upgrades visible, roles unlocked...). */
+  private sheetKey(spec: SheetSpec): string {
+    const { state } = this.ctx;
+    if (spec.kind === 'upgrades') return `u:${spec.building}:` + sheetUpgrades(state, spec.building).map((u) => u.id).join(',');
+    if (spec.kind === 'workers') return `w:${rolesUnlocked(state)}:` + sheetUpgrades(state, 'workers').map((u) => u.id).join(',');
+    return `s:${spec.id}`;
+  }
+
+  private openSheet(spec: SheetSpec, animate = true) {
+    const { state } = this.ctx;
+    this.sheet?.container.destroy();
+    this.sheet = null;
+    const rows: Row[] = [];
+    let y = HEADER_H;
+    const add = (row: Row) => {
+      rows.push(row);
+      y += row.height;
+    };
+    let title = '';
+    if (spec.kind === 'upgrades') {
+      title = `${BUILDINGS[spec.building].name} upgrades`;
+      for (const def of sheetUpgrades(state, spec.building)) add(upgradeRow(this, y, W, def, () => this.buy(def.id)));
+      if (BUILDINGS[spec.building].kind === 'processor') add(textRow(this, y, () => 'Tap a station name to pick its recipe and upgrade it.'));
+    } else if (spec.kind === 'workers') {
+      title = 'Workers';
+      add(textRow(this, y, (s) => {
+        const gen = s.workers.filter((w) => !w.role).length;
+        if (!s.workers.length) return 'No workers yet. Hire one below.';
+        return rolesUnlocked(s) ? `Workers ${s.workers.length} · generalists ${gen}` : `Workers ${s.workers.length} (generalists do the most needed job)`;
+      }));
+      for (const def of sheetUpgrades(state, 'workers')) add(upgradeRow(this, y, W, def, () => this.buy(def.id)));
+      if (rolesUnlocked(state)) for (const role of ROLES) add(roleRow(this, y, W, role.id, (d) => this.changeRole(role.id, d)));
+    } else {
+      const st = findStation(state, spec.id);
+      if (!st) return;
+      const type = STATION_TYPES[st.type];
+      title = `${type.name} · ${BUILDINGS[st.building].name} F${stationSlots(st.building)[st.slot].floor + 1}`;
+      add(textRow(this, y, (s) => {
+        const cur = findStation(s, spec.id)!;
+        return `${statusText(stationStatus(s, cur), cur.workers.length).text} · workers ${cur.workers.length}/${type.slots}`;
+      }));
+      if (type.choosable) add(recipeRow(this, y, W, st.id, st.type, (r) => setRecipe(this.ctx.state, st.id, r) && this.ctx.save()));
+      else add(textRow(this, y, () => 'Runs whatever it has logs for.'));
+      add(stationUpgradeRow(this, y, W, st.id, () => buyStationUpgrade(this.ctx.state, st.id) && this.ctx.save()));
+    }
+
+    const h = Math.min(SCREEN.sheet.maxH, y + PAD);
+    const top = SCREEN.nav.y - h;
+    const bg = this.add.rectangle(0, 0, W, h, COLORS.uiPanel).setOrigin(0, 0).setStrokeStyle(1, COLORS.uiPanelBorder).setInteractive();
+    const grab = this.add.rectangle(W / 2, 4, 36, 3, COLORS.uiPanelBorder).setOrigin(0.5, 0);
+    const titleText = createText(this, PAD + 2, 9, title);
+    const close = makeButton(this, W - PAD - 26, 5, 26, 20, 'X', () => this.closeSheet());
+    const container = this.add.container(0, animate ? SCREEN.nav.y : top, [bg, grab, titleText, close.bg, close.label, ...rows.flatMap((r) => r.objects)]).setDepth(100);
+    if (animate) this.tweens.add({ targets: container, y: top, duration: 160, ease: 'Quad.easeOut' });
+    this.sheet = { spec, key: this.sheetKey(spec), container, rows, top };
+    rows.forEach((r) => r.update(state));
+  }
+
+  private closeSheet() {
+    if (!this.sheet) return;
+    const c = this.sheet.container;
+    this.sheet = null;
+    this.tweens.add({ targets: c, y: SCREEN.nav.y, duration: 120, ease: 'Quad.easeIn', onComplete: () => c.destroy() });
+  }
+
+  private buy(id: string) {
+    if (!this.popup && buyUpgrade(this.ctx.state, id)) this.ctx.save();
+  }
+
+  private changeRole(id: string, delta: number) {
+    if (!this.popup && changeRole(this.ctx.state, id, delta)) this.ctx.save();
+  }
+
+  // --- Feedback ---------------------------------------------------------------------------
+
+  /** "+N" floating up from the coin counter whenever coins are earned. */
+  private coinPop(state: GameState) {
+    const gained = state.coins - this.lastCoins;
+    this.lastCoins = state.coins;
+    if (gained <= 0) return;
+    const t = createText(this, this.coinText.x + 4, SCREEN.topBarH + 2, `+${Math.round(gained)}`, '#f2c94c').setDepth(200);
+    this.tweens.add({ targets: t, y: t.y + 14, alpha: 0, duration: 1000, ease: 'Quad.easeOut', onComplete: () => t.destroy() });
+  }
+
+  private showPopup(report: OfflineReport) {
+    this.popup?.destroy();
+    this.sampler = new StockSampler(); // the jump in stock isn't a real rate
+    this.registry.set('sampler', this.sampler);
+    const w = 260;
+    const h = 108;
+    const cy = SCREEN.height / 2;
+    const dim = this.add.rectangle(0, 0, W, SCREEN.height, 0x000000, 0.55).setOrigin(0, 0).setInteractive();
+    const box = this.add.rectangle(W / 2, cy, w, h, COLORS.uiPanel).setStrokeStyle(1, COLORS.uiPanelBorder);
+    const top = cy - h / 2;
+    const title = createText(this, W / 2, top + 10, 'While you were away').setOrigin(0.5, 0);
+    const away = createText(this, W / 2, top + 28, `Away ${formatDuration(report.seconds)}`, COLORS.muted).setOrigin(0.5, 0);
+    const gains = createText(this, W / 2, top + 44, `+${Math.floor(report.coins)} coins  ·  ${report.sold} sold`, '#f2c94c').setOrigin(0.5, 0);
+    const ok = makeButton(this, W / 2 - 34, top + h - 32, 68, 24, 'Collect', () => {
+      this.popup?.destroy();
+      this.popup = null;
+      this.registry.set('offlineReport', null);
+    });
+    this.popup = this.add.container(0, 0, [dim, box, title, away, gains, ok.bg, ok.label]).setDepth(1000);
+  }
+}

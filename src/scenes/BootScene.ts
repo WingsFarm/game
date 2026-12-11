@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { GameContext } from '../GameContext';
 import { Simulation } from '../core/Simulation';
 import { installDevTools } from '../devtools';
+import { applyOfflineProgress } from '../core/offline';
 import { onAppBackground } from '../platform/lifecycle';
 import { SaveManager } from '../platform/SaveManager';
 import { ASEPRITE_SHEETS, SPRITESHEETS } from '../render/visuals';
@@ -23,6 +24,9 @@ export class BootScene extends Phaser.Scene {
 
     const saves: SaveManager = this.registry.get('saves');
     saves.load().then((state) => {
+      // Catch up on time spent away; HudScene shows the "While you were away" popup.
+      const report = applyOfflineProgress(state, (Date.now() - state.savedAt) / 1000);
+      this.registry.set('offlineReport', report);
       const ctx: GameContext = {
         state,
         sim: new Simulation(state),
@@ -32,7 +36,7 @@ export class BootScene extends Phaser.Scene {
       this.registry.set('ctx', ctx);
       onAppBackground(ctx.save);
       if (import.meta.env.DEV) installDevTools(ctx);
-      this.scene.start('Game');
+      this.scene.start('Hud');
     });
   }
 }

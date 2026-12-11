@@ -1,34 +1,57 @@
 /**
- * WORLD layout in world pixels, side view: everything stands on one ground line
- * and workers only move along x. The world is the same in every screen orientation
- * (the simulation depends on it); config/screens.ts decides how it's shown.
- * Positions only — no balance numbers.
+ * Positions only, no balance numbers. Side view / cutaway everywhere.
+ * Each screen scene has its own world coordinates (360 wide, see screens.ts).
+ * The MAP strip is also where the simulation moves workers between building doors.
  */
 
-export const WORLD_WIDTH = 640;
-export const WORLD_HEIGHT = 360;
-
-/** y of the ground surface. Everything's feet / base sits here. */
-export const GROUND_Y = 300;
-
-/** Main building (left side), standing on the ground. x = left edge. */
-export const BUILDING = { x: 24, w: 120, h: 150 };
-
-/** x where workers spawn and drop off resources: just right of the building. */
-export const BUILDING_DOOR_X = BUILDING.x + BUILDING.w + 8;
-
-/** Workers stand this far left of a node while gathering (facing right). */
-export const NODE_STAND_OFFSET_X = -14;
-
-function row(x0: number, count: number, dx: number): number[] {
-  return Array.from({ length: count }, (_, i) => x0 + i * dx);
-}
-
-/**
- * Slot x-positions per node type, nearest to the building first.
- * Slot count = max nodes of that type.
- */
-export const NODE_SLOTS: Record<string, number[]> = {
-  tree: row(200, 10, 26),
-  quarry: row(480, 3, 50),
+// --- Map strip (core movement uses mapDoorX) --------------------------------------
+export const MAP_GROUND_Y = 430;
+/** Buildings on the map, left -> right (flow reads right -> left: Forest -> Sawmill -> Workshop -> Warehouse). */
+export const MAP_BUILDINGS: Record<string, { x: number; w: number; h: number }> = {
+  warehouse: { x: 8, w: 76, h: 54 },
+  workshop: { x: 98, w: 62, h: 104 },
+  sawmill: { x: 176, w: 72, h: 60 },
+  forest: { x: 262, w: 92, h: 64 },
 };
+/** Workers walk between building doors along the map ground. */
+export const mapDoorX = (id: string) => MAP_BUILDINGS[id].x + MAP_BUILDINGS[id].w / 2;
+
+// --- Forest (plots) -------------------------------------------------------------------
+/** Plot positions (tree base): two terraces of 6. Slot count = max plots. */
+export const PLOT_SLOTS: { x: number; y: number }[] = [300, 500].flatMap((y) =>
+  Array.from({ length: 6 }, (_, i) => ({ x: 40 + i * 56, y })),
+);
+/** Trees and logs are drawn at this scale in the forest. */
+export const TREE_SCALE = 3;
+
+// --- Processor interiors (cutaway, floors stacked upward) ---------------------------------
+export const INTERIOR = {
+  /** Width of the dock area by the ground-floor door (left). */
+  dockW: 60,
+  /** Wall thickness / outer margin. */
+  margin: 8,
+  roofH: 26,
+  /** Ground strip under the building. */
+  groundH: 36,
+  /** Columns of station slots per floor. */
+  cols: 3,
+};
+/** Floor height per processor building (taller floors when there's only one). */
+export const FLOOR_HEIGHT: Record<string, number> = { sawmill: 230, workshop: 150 };
+
+// --- Warehouse ----------------------------------------------------------------------------
+export const WAREHOUSE = {
+  /** Shelf grid inside the cutaway. */
+  shelfCols: 2,
+  shelfW: 160,
+  shelfH: 64,
+  shelfTop: 64,
+  /** Crates per full shelf (fill = stock / capacity). */
+  crates: 20,
+  /** Loading bay floor and truck parking spot. */
+  bayY: 500,
+  truckX: 70,
+};
+
+/** Workers and dock crates are drawn at this scale inside buildings. */
+export const INSIDE_SCALE = 2;

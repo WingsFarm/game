@@ -1,7 +1,17 @@
 import { BALANCE } from '../config/balance';
-import { GameState } from './types';
-import { updateNodes } from './systems/nodeSystem';
+import { updateStations } from './systems/stationSystem';
+import { updateTrees } from './systems/treeSystem';
+import { updateTruck } from './systems/truckSystem';
 import { updateWorkers } from './systems/workerSystem';
+import { GameState } from './types';
+
+/** One step of game logic. Used by the live fixed-timestep loop, offline catch-up and the dev bot. */
+export function stepWorld(state: GameState, dt: number) {
+  updateTrees(state, dt);
+  updateStations(state, dt);
+  updateWorkers(state, dt);
+  updateTruck(state, dt);
+}
 
 /**
  * Fixed-timestep driver: the render loop feeds real elapsed time, logic always
@@ -11,6 +21,8 @@ export class Simulation {
   readonly step = 1 / BALANCE.tickRate;
   /** Debug fast-forward multiplier. */
   timeScale = 1;
+  /** Game seconds simulated so far this session (for rate sampling). */
+  time = 0;
   private accumulator = 0;
 
   constructor(public state: GameState) {}
@@ -21,16 +33,12 @@ export class Simulation {
     const maxSteps = BALANCE.maxStepsPerFrame * Math.max(1, Math.ceil(this.timeScale));
     let steps = 0;
     while (this.accumulator >= this.step && steps < maxSteps) {
-      this.tick(this.step);
+      stepWorld(this.state, this.step);
+      this.time += this.step;
       this.accumulator -= this.step;
       steps++;
     }
-    // Dropped behind (hitch / background tab): discard the backlog instead of spiralling.
+    // Dropped behind (hitch): discard the backlog instead of spiralling. Long absences use offline catch-up.
     if (steps === maxSteps) this.accumulator = 0;
-  }
-
-  private tick(dt: number) {
-    updateNodes(this.state, dt);
-    updateWorkers(this.state, dt);
   }
 }
