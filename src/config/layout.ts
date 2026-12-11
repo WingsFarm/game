@@ -1,12 +1,12 @@
 /**
- * World layout in base-resolution pixels (640x360), side view:
- * everything stands on one ground line and workers only move along x.
+ * WORLD layout in world pixels, side view: everything stands on one ground line
+ * and workers only move along x. The world is the same in every screen orientation
+ * (the simulation depends on it); config/screens.ts decides how it's shown.
  * Positions only — no balance numbers.
  */
 
-export const GAME_WIDTH = 640;
-export const GAME_HEIGHT = 360;
-export const TOP_BAR_HEIGHT = 20;
+export const WORLD_WIDTH = 640;
+export const WORLD_HEIGHT = 360;
 
 /** y of the ground surface. Everything's feet / base sits here. */
 export const GROUND_Y = 300;

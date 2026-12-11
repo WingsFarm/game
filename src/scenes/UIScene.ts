@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { GAME_WIDTH, TOP_BAR_HEIGHT } from '../config/layout';
+import { ScreenLayout } from '../config/screens';
 import { NODE_TYPES } from '../config/nodes';
 import { RESOURCES, RESOURCE_BY_ID } from '../config/resources';
 import { UPGRADES, UpgradeDef } from '../config/upgrades';
@@ -9,19 +9,25 @@ import { GameState } from '../core/types';
 import { GameContext, getContext } from '../GameContext';
 import { createText } from '../render/text';
 import { COLORS } from '../render/visuals';
+import { getScreen } from '../screen';
 
-const PANEL = { x: 4, y: TOP_BAR_HEIGHT + 4, w: 244, rowH: 30, pad: 4 };
-const BUTTON = { w: 44, h: 22 };
+const PAD = 4;
 
-/** Overlay: resource bar on top + toggleable upgrade panel. Pointer events work for mouse and touch. */
+/**
+ * Overlay: resource bar on top + upgrade panel (toggle overlay in landscape, docked in portrait).
+ * Rebuilt from scratch when the screen layout changes. Pointer events cover mouse and touch.
+ */
 export class UIScene extends Phaser.Scene {
   private ctx!: GameContext;
+  private screen!: ScreenLayout;
   private resourceLabels: { id: string; icon: Phaser.GameObjects.Rectangle; text: Phaser.GameObjects.Text }[] = [];
   private workerLabel!: Phaser.GameObjects.Text;
   private panel!: Phaser.GameObjects.Container;
   private panelBg!: Phaser.GameObjects.Rectangle;
   private rows: UpgradeRow[] = [];
   private rowsKey = '';
+  /** Landscape toggle state; survives relayouts (instance fields persist across scene restarts). */
+  private panelOpen = false;
 
   constructor() {
     super('UI');
@@ -29,24 +35,35 @@ export class UIScene extends Phaser.Scene {
 
   create() {
     this.ctx = getContext(this);
+    this.screen = getScreen(this);
     this.rows = [];
     this.rowsKey = '';
+    const { width, topBarHeight } = this.screen;
+    const { docked } = this.screen.panel;
 
-    this.add.rectangle(0, 0, GAME_WIDTH, TOP_BAR_HEIGHT, COLORS.uiPanel).setOrigin(0, 0);
-
-    makeButton(this, 2, 2, 62, TOP_BAR_HEIGHT - 4, 'Upgrades', () => this.togglePanel());
+    this.add.rectangle(0, 0, width, topBarHeight, COLORS.uiPanel).setOrigin(0, 0);
+    if (!docked) makeButton(this, 2, 2, 62, topBarHeight - 4, 'Upgrades', () => this.togglePanel());
 
     this.resourceLabels = RESOURCES.map((r) => ({
       id: r.id,
-      icon: this.add.rectangle(0, TOP_BAR_HEIGHT / 2, 8, 8, r.color),
+      icon: this.add.rectangle(0, topBarHeight / 2, 8, 8, r.color),
       text: createText(this, 0, 4, ''),
     }));
-    this.workerLabel = createText(this, GAME_WIDTH - 4, 4, '').setOrigin(1, 0);
+    this.workerLabel = createText(this, width - PAD, 4, '').setOrigin(1, 0);
 
-    this.panelBg = this.add.rectangle(0, 0, PANEL.w, 10, COLORS.uiPanel, 0.94).setOrigin(0, 0).setStrokeStyle(1, COLORS.uiPanelBorder);
-    this.panel = this.add.container(PANEL.x, PANEL.y, [this.panelBg]).setVisible(false);
+    const { panel } = this.screen;
+    this.panelBg = this.add.rectangle(0, 0, panel.w, 10, COLORS.uiPanel, 0.94).setOrigin(0, 0).setStrokeStyle(1, COLORS.uiPanelBorder);
+    this.panel = this.add.container(panel.x, panel.y, [this.panelBg]).setVisible(docked || this.panelOpen);
 
-    this.input.keyboard?.on('keydown-U', () => this.togglePanel());
+    if (!docked) this.input.keyboard?.on('keydown-U', () => this.togglePanel());
+
+    // Orientation switched: rebuild the whole overlay for the new layout.
+    const onScreen = () => this.scene.restart();
+    this.registry.events.on('changedata-screen', onScreen);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.registry.events.off('changedata-screen', onScreen);
+      this.input.keyboard?.off('keydown-U');
+    });
   }
 
   update() {
@@ -56,11 +73,13 @@ export class UIScene extends Phaser.Scene {
   }
 
   private togglePanel() {
-    this.panel.setVisible(!this.panel.visible);
+    this.panelOpen = !this.panelOpen;
+    this.panel.setVisible(this.panelOpen);
   }
 
   private updateResourceBar(state: GameState) {
-    let x = 74;
+    const mid = this.screen.topBarHeight / 2;
+    let x = this.screen.panel.docked ? PAD : 74;
     for (const label of this.resourceLabels) {
       const amount = Math.floor(state.resources[label.id] ?? 0);
       // Show a resource once the player has any, or owns a node that produces it.
@@ -68,7 +87,7 @@ export class UIScene extends Phaser.Scene {
       label.icon.setVisible(shown);
       label.text.setVisible(shown);
       if (!shown) continue;
-      label.icon.setPosition(x + 4, TOP_BAR_HEIGHT / 2);
+      label.icon.setPosition(x + 4, mid);
       label.text.setPosition(x + 11, 4).setText(`${RESOURCE_BY_ID[label.id].name} ${amount}`);
       x += label.text.width + 24;
     }
@@ -80,9 +99,12 @@ export class UIScene extends Phaser.Scene {
     const key = visible.map((u) => u.id).join(',');
     if (key !== this.rowsKey) {
       // Set of unlocked upgrades changed: rebuild rows.
+      const { rowH } = this.screen.panel;
       this.rows.forEach((r) => r.destroy());
-      this.rows = visible.map((def, i) => new UpgradeRow(this, this.panel, def, PANEL.pad + i * PANEL.rowH, () => this.panel.visible && this.buy(def.id)));
-      this.panelBg.setSize(PANEL.w, PANEL.pad * 2 + visible.length * PANEL.rowH);
+      this.rows = visible.map(
+        (def, i) => new UpgradeRow(this, this.panel, this.screen, def, PAD + i * rowH, () => this.panel.visible && this.buy(def.id)),
+      );
+      this.panelBg.setSize(this.screen.panel.w, PAD * 2 + visible.length * rowH);
       this.rowsKey = key;
     }
     this.rows.forEach((r) => r.update(state));
@@ -98,10 +120,13 @@ class UpgradeRow {
   private cost: Phaser.GameObjects.Text;
   private button: ReturnType<typeof makeButton>;
 
-  constructor(scene: Phaser.Scene, panel: Phaser.GameObjects.Container, private def: UpgradeDef, y: number, onBuy: () => void) {
-    this.title = createText(scene, PANEL.pad + 2, y + 2, '');
-    this.cost = createText(scene, PANEL.pad + 2, y + 15, '');
-    this.button = makeButton(scene, PANEL.w - PANEL.pad - BUTTON.w, y + 3, BUTTON.w, BUTTON.h, 'BUY', onBuy);
+  constructor(scene: Phaser.Scene, panel: Phaser.GameObjects.Container, screen: ScreenLayout, private def: UpgradeDef, y: number, onBuy: () => void) {
+    const { w: bw, h: bh } = screen.button;
+    const top = y + Math.floor((screen.panel.rowH - bh) / 2);
+    const textTop = y + Math.floor((screen.panel.rowH - 26) / 2); // two text lines, ~26px tall
+    this.title = createText(scene, PAD + 2, textTop, '');
+    this.cost = createText(scene, PAD + 2, textTop + 13, '');
+    this.button = makeButton(scene, screen.panel.w - PAD - bw, top, bw, bh, 'BUY', onBuy);
     panel.add([this.title, this.cost, this.button.bg, this.button.label]);
   }
 

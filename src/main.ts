@@ -1,11 +1,12 @@
 import Phaser from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH } from './config/layout';
+import { pickOrientation, SCREENS } from './config/screens';
 import { LocalStorageAdapter } from './platform/localStorageAdapter';
 import { SaveManager } from './platform/SaveManager';
 import { BootScene } from './scenes/BootScene';
 import { GameScene } from './scenes/GameScene';
 import { UIScene } from './scenes/UIScene';
 import { COLORS } from './render/visuals';
+import { watchOrientation } from './screen';
 
 // Platform wiring: swap the adapter here for Steam Cloud / Capacitor builds.
 const storage = new LocalStorageAdapter();
@@ -19,12 +20,16 @@ if (params.has('reset')) {
 
 const saves = new SaveManager(storage);
 
-new Phaser.Game({
+// Start in the layout matching the window shape; watchOrientation switches it later.
+const screen = SCREENS[pickOrientation(window.innerWidth, window.innerHeight)];
+
+const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
-  width: GAME_WIDTH,
-  height: GAME_HEIGHT,
-  backgroundColor: COLORS.sky,
+  width: screen.width,
+  height: screen.height,
+  // Canvas color outside the world view (portrait UI area). The world camera paints the sky.
+  backgroundColor: COLORS.uiPanel,
   pixelArt: true,
   roundPixels: true,
   scale: {
@@ -36,7 +41,14 @@ new Phaser.Game({
     sdfShapes: false,
   },
   callbacks: {
-    preBoot: (game) => game.registry.set('saves', saves),
+    preBoot: (g) => {
+      g.registry.set('saves', saves);
+      g.registry.set('screen', screen);
+    },
   },
   scene: [BootScene, GameScene, UIScene],
 });
+
+watchOrientation(game);
+
+if (import.meta.env.DEV) (window as unknown as { __phaser: Phaser.Game }).__phaser = game;
