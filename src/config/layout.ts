@@ -18,7 +18,7 @@ export const BUILDING = { x: 24, w: 120, h: 150 };
 export const BUILDING_DOOR_X = BUILDING.x + BUILDING.w + 8;
 
 /** Workers stand this far left of a node while gathering (facing right). */
-export const NODE_STAND_OFFSET_X = -10;
+export const NODE_STAND_OFFSET_X = -14;
 
 function row(x0: number, count: number, dx: number): number[] {
   return Array.from({ length: count }, (_, i) => x0 + i * dx);

@@ -79,21 +79,21 @@ export class GameScene extends Phaser.Scene {
   private syncViews() {
     const { state } = this.ctx;
     sync(state.nodes, this.nodeViews, () => new NodeView(this), (v, n) => v.update(n));
-    sync(state.workers, this.workerViews, () => new WorkerView(this), (v, w) => v.update(state, w));
+    sync(state.workers, this.workerViews, (w) => new WorkerView(this, w.id), (v, w) => v.update(state, w));
   }
 }
 
 function sync<T extends { id: number }, V extends { destroy(): void }>(
   items: T[],
   views: Map<number, V>,
-  create: () => V,
+  create: (item: T) => V,
   update: (view: V, item: T) => void,
 ) {
   const alive = new Set<number>();
   for (const item of items) {
     alive.add(item.id);
     let view = views.get(item.id);
-    if (!view) views.set(item.id, (view = create()));
+    if (!view) views.set(item.id, (view = create(item)));
     update(view, item);
   }
   for (const [id, view] of views) {

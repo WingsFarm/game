@@ -9,7 +9,7 @@ import { NODE_VISUALS } from '../visuals';
 import { ProgressBar } from './ProgressBar';
 
 /** Fixed height for regrow bars so they line up in a row above the nodes. */
-const BAR_Y = GROUND_Y - 44;
+const BAR_Y = GROUND_Y - 52;
 
 export class NodeView {
   private obj: VisualObject | null = null;

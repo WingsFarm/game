@@ -4,15 +4,16 @@ import { Simulation } from '../core/Simulation';
 import { installDevTools } from '../devtools';
 import { onAppBackground } from '../platform/lifecycle';
 import { SaveManager } from '../platform/SaveManager';
+import { SPRITESHEETS } from '../render/visuals';
 
-/** Loads assets (none yet — sprites/spritesheets go in preload) and the save, then starts the game. */
+/** Loads sprite sheets and the save, then starts the game. */
 export class BootScene extends Phaser.Scene {
   constructor() {
     super('Boot');
   }
 
   preload() {
-    // Later: this.load.spritesheet('worker', 'assets/worker.png', { frameWidth: 16, frameHeight: 16 });
+    for (const s of SPRITESHEETS) this.load.spritesheet(s.key, s.url, { frameWidth: s.frameWidth, frameHeight: s.frameHeight });
   }
 
   create() {

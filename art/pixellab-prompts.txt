@@ -1,0 +1,101 @@
+WORKER (32x32)
+pixel art side view small lumberjack worker standing, facing right, full body, brown cap, blue shirt, brown trousers, boots, feet on bottom edge, clean dark outline, simple shading, transparent background
+
+WORKER WALK (32x32)
+pixel art side view small lumberjack worker walking to the right, brown cap, blue shirt, brown trousers, boots, clean dark outline, simple shading, transparent background
+
+WORKER CARRYING WOOD (32x32)
+pixel art side view small lumberjack worker walking to the right carrying a wooden log on his shoulder, brown cap, blue shirt, clean dark outline, simple shading, transparent background
+
+WORKER CARRYING STONE (32x32)
+pixel art side view small lumberjack worker walking to the right carrying a grey stone chunk in both arms, brown cap, blue shirt, clean dark outline, simple shading, transparent background
+
+WORKER CHOPPING (32x32)
+pixel art side view small lumberjack worker facing right swinging an axe forward, chopping, brown cap, blue shirt, clean dark outline, simple shading, transparent background
+
+WORKER MINING (32x32)
+pixel art side view small lumberjack worker facing right swinging a pickaxe down, mining, brown cap, blue shirt, clean dark outline, simple shading, transparent background
+
+TREE STUMP (32x48)
+pixel art side view small cut tree stump with tree rings on top and short roots, on bottom edge, clean dark outline, simple shading, transparent background
+
+TREE SAPLING (32x48)
+pixel art side view tiny sapling, thin stem with three small light green leaves, on bottom edge, clean dark outline, simple shading, transparent background
+
+TREE YOUNG (32x48)
+pixel art side view young small tree, thin brown trunk, small round green crown, on bottom edge, clean dark outline, simple shading, transparent background
+
+TREE GROWN (32x48)
+pixel art side view full grown oak tree, sturdy brown trunk, big round dark green crown, fills the canvas, trunk on bottom edge, clean dark outline, simple shading, transparent background
+
+QUARRY DEPLETED (48x32)
+pixel art side view low pile of small grey pebbles and gravel, depleted rock quarry, on bottom edge, clean dark outline, simple shading, transparent background
+
+QUARRY READY (48x32)
+pixel art side view big grey boulder outcrop with cracks and light stone chunks, ready to mine, on bottom edge, clean dark outline, simple shading, transparent background
+
+STORAGE BUILDING (128x160)
+pixel art side view cozy wooden storage warehouse, stone foundation, plank walls, sloped dark shingle roof, big wooden door on the right side, stacked logs by the wall, flat front view, clean dark outline, simple shading, transparent background
+
+GROUND TILE (32x32)
+pixel art seamless tileable ground tile, side view, bright grass layer on top, brown soil below with small pebbles
+
+DIRT TILE (32x32)
+pixel art seamless tileable brown soil texture with small stones and roots
+
+HILLS BACKGROUND (320x120)
+pixel art side view distant soft blue green rolling hills, low contrast, seamless left and right edges, transparent sky above
+
+CLOUDS (64x32)
+pixel art three small fluffy white clouds, simple shading, transparent background
+
+ICON WOOD (32x32)
+pixel art game icon, single chopped wooden log with rings on the end, centered, clean dark outline, transparent background
+
+ICON STONE (32x32)
+pixel art game icon, single chunky grey stone block, centered, clean dark outline, transparent background
+
+ICON WORKER (32x32)
+pixel art game icon, small worker head with brown cap, centered, clean dark outline, transparent background
+
+UI PANEL (48x48)
+pixel art game UI panel, dark wooden board with lighter wood border and small iron corner rivets, plain dark center, flat front view, no text
+
+BUTTON (64x32)
+pixel art game UI button, rounded green wooden plaque with light top highlight and darker bottom edge, flat front view, empty center, no text, transparent background
+
+BUTTON PRESSED (64x32)
+pixel art game UI button pressed down, rounded darker green wooden plaque, highlight on the bottom, flat front view, empty center, no text, transparent background
+
+BUTTON DISABLED (64x32)
+pixel art game UI button, rounded grey desaturated wooden plaque, flat, inactive, flat front view, empty center, no text, transparent background
+
+ICON UPGRADES (32x32)
+pixel art game icon, hammer with a small green up arrow, upgrade symbol, centered, clean dark outline, transparent background
+
+ICON HIRE WORKER (32x32)
+pixel art game icon, worker head with brown cap and a small green plus sign, centered, clean dark outline, transparent background
+
+ICON WORKER SPEED (32x32)
+pixel art game icon, brown leather boot with motion lines, centered, clean dark outline, transparent background
+
+ICON CARRY CAPACITY (32x32)
+pixel art game icon, stuffed backpack with a log sticking out, centered, clean dark outline, transparent background
+
+ICON TREE GROWTH (32x32)
+pixel art game icon, green sapling with a sparkle and a small up arrow, centered, clean dark outline, transparent background
+
+ICON PLANT TREE (32x32)
+pixel art game icon, small shovel next to a seed in soil, centered, clean dark outline, transparent background
+
+ICON UNLOCK QUARRY (32x32)
+pixel art game icon, pickaxe over a grey rock, centered, clean dark outline, transparent background
+
+ICON EXTRA QUARRY (32x32)
+pixel art game icon, grey rock with a small green plus sign, centered, clean dark outline, transparent background
+
+ICON SHARPER TOOLS (32x32)
+pixel art game icon, steel axe with a bright shine on the blade, centered, clean dark outline, transparent background
+
+APP ICON (128x128)
+pixel art app icon, cheerful lumberjack worker holding an axe in front of a big oak tree, warm sunset sky background, bold readable shapes, centered, no text

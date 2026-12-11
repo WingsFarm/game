@@ -1,20 +1,28 @@
 /**
- * Placeholder look of every entity. To switch to pixel art, add a { kind: 'sprite' } variant
- * here and handle it in shapes.ts — views and game logic stay untouched.
+ * Look of every entity: placeholder shapes or sprites from a sheet loaded in BootScene.
+ * Swap a shape for a sprite here — views and game logic stay untouched.
  * Side view: all visuals are drawn bottom-centered on the ground line (feet / base).
  */
 export type VisualDef =
   | { kind: 'circle'; radius: number; color: number }
   | { kind: 'ellipse'; w: number; h: number; color: number }
-  | { kind: 'rect'; w: number; h: number; color: number };
+  | { kind: 'rect'; w: number; h: number; color: number }
+  /** originY: fraction of the frame height where the feet are (1 = bottom row). */
+  | { kind: 'sprite'; key: string; frame: number; originY?: number };
+
+/** Spritesheets loaded in BootScene. Files live in public/assets/. */
+export const SPRITESHEETS = [
+  // 8x8 grid of 32x32 worker looks (PixelLab). Feet are on row 29 of each frame.
+  { key: 'workers', url: 'assets/workers.png', frameWidth: 32, frameHeight: 32 },
+];
 
 /** Node visuals per node type, per stage id (see config/nodes.ts). */
 export const NODE_VISUALS: Record<string, Record<string, VisualDef>> = {
   tree: {
     stump: { kind: 'rect', w: 8, h: 5, color: 0x7a4a22 },
-    sapling: { kind: 'ellipse', w: 6, h: 10, color: 0x8fd96a },
-    young: { kind: 'ellipse', w: 12, h: 22, color: 0x4fb544 },
-    grown: { kind: 'ellipse', w: 18, h: 34, color: 0x237a2f },
+    sapling: { kind: 'ellipse', w: 6, h: 12, color: 0x8fd96a },
+    young: { kind: 'ellipse', w: 14, h: 28, color: 0x4fb544 },
+    grown: { kind: 'ellipse', w: 22, h: 44, color: 0x237a2f },
   },
   quarry: {
     rubble: { kind: 'rect', w: 22, h: 8, color: 0x5e5e66 },
@@ -22,7 +30,16 @@ export const NODE_VISUALS: Record<string, Record<string, VisualDef>> = {
   },
 };
 
-export const WORKER_VISUAL: VisualDef = { kind: 'rect', w: 6, h: 12, color: 0x3d7bd9 };
+/** Each worker gets one of these frames as its look, picked by worker id. */
+export const WORKER_VARIANTS = 64;
+export const workerVisual = (workerId: number): VisualDef => ({
+  kind: 'sprite',
+  key: 'workers',
+  frame: (workerId - 1) % WORKER_VARIANTS,
+  originY: 30 / 32,
+});
+/** Height of the worker art above the ground (for placing bars / carried items). */
+export const WORKER_HEIGHT = 27;
 export const CARRY_DOT_RADIUS = 2;
 
 export const COLORS = {
