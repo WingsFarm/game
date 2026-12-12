@@ -5,7 +5,7 @@ import { SCREEN } from '../config/screens';
 import { tapDock, tapStation } from '../core/actions';
 import { builtFloors, findStation, stationsIn } from '../core/GameState';
 import { WorkerState } from '../core/types';
-import { createText } from '../render/text';
+import { createText, UIText } from '../render/text';
 import { onTap } from '../render/ui/input';
 import { PileView } from '../render/views/PileView';
 import { StationView } from '../render/views/StationView';
@@ -14,7 +14,7 @@ import { BUILDING_LOOK, COLORS, INTERIOR_COLORS } from '../render/visuals';
 import { ScreenScene } from './ScreenScene';
 
 const SLAB = 6;
-type Vis = Phaser.GameObjects.Rectangle | Phaser.GameObjects.Text;
+type Vis = Phaser.GameObjects.Rectangle | UIText;
 
 /**
  * Any processor building (sawmill, workshop, a future smelter): cutaway with floors stacked

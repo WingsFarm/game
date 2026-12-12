@@ -14,7 +14,7 @@ import { setRecipe, stationStatus } from '../core/systems/stationSystem';
 import { buyStationUpgrade, buyUpgrade, isMaxed, isVisible } from '../core/systems/upgradeSystem';
 import { GameState } from '../core/types';
 import { GameContext, getContext } from '../GameContext';
-import { createText } from '../render/text';
+import { createText, UIText } from '../render/text';
 import { Button, makeButton } from '../render/ui/Button';
 import { icon, PAPER_TEXT, panel, useArt } from '../render/ui/skin';
 import { recipeRow, roleRow, Row, stationUpgradeRow, textRow, upgradeRow } from '../render/ui/rows';
@@ -45,8 +45,8 @@ const formatDuration = (s: number) => {
 export class HudScene extends Phaser.Scene {
   private ctx!: GameContext;
   private screenId = 'map';
-  private coinText!: Phaser.GameObjects.Text;
-  private groups: { kind: string; label: string; icon: Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle; text: Phaser.GameObjects.Text }[] = [];
+  private coinText!: UIText;
+  private groups: { kind: string; label: string; icon: Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle; text: UIText }[] = [];
   private art = false;
   private navButtons: Record<string, Button> = {};
   private upgradesButton!: Button;

@@ -4,7 +4,7 @@ import { RESOURCE_BY_ID } from '../../config/resources';
 import { STATION_TYPES } from '../../config/stations';
 import { currentRecipe, jobProgress, StationStatus, stationStatus } from '../../core/systems/stationSystem';
 import { GameState, StationState } from '../../core/types';
-import { createText } from '../text';
+import { createText, UIText } from '../text';
 import { onTap } from '../ui/input';
 import { nine, Panel, useArt } from '../ui/skin';
 import { COLORS, STATION_LOOK } from '../visuals';
@@ -37,8 +37,8 @@ export function statusText(s: StationStatus, workers: number): { text: string; c
 export class StationView {
   private bench: Phaser.GameObjects.Container;
   private chip: Panel;
-  private chipText: Phaser.GameObjects.Text;
-  private status: Phaser.GameObjects.Text;
+  private chipText: UIText;
+  private status: UIText;
   private bar: ProgressBar;
   private pips: Phaser.GameObjects.Rectangle[] = [];
 

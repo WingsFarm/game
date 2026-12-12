@@ -6,6 +6,7 @@ import { applyOfflineProgress } from '../core/offline';
 import { onAppBackground } from '../platform/lifecycle';
 import { SaveManager } from '../platform/SaveManager';
 import { USE_PLACEHOLDERS } from '../config/art';
+import { PIXEL_FONT } from '../render/text';
 import { UI_ATLAS } from '../render/ui/skin';
 import { ASEPRITE_SHEETS, SPRITESHEETS } from '../render/visuals';
 
@@ -19,7 +20,10 @@ export class BootScene extends Phaser.Scene {
     for (const s of SPRITESHEETS) this.load.spritesheet(s.key, s.url, { frameWidth: s.frameWidth, frameHeight: s.frameHeight });
     for (const s of ASEPRITE_SHEETS) this.load.aseprite(s.key, s.png, s.json);
     // UI kit atlas (ART_UI.md). Skipped with placeholders; if it fails to load the UI falls back to shapes.
-    if (!USE_PLACEHOLDERS) this.load.atlas(UI_ATLAS.key, UI_ATLAS.png, UI_ATLAS.json);
+    if (!USE_PLACEHOLDERS) {
+      this.load.atlas(UI_ATLAS.key, UI_ATLAS.png, UI_ATLAS.json);
+      this.load.bitmapFont(PIXEL_FONT.key, PIXEL_FONT.png, PIXEL_FONT.fnt);
+    }
   }
 
   create() {

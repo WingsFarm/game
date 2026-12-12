@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { RESOURCE_BY_ID, RESOURCES } from '../../config/resources';
-import { createText } from '../text';
+import { createText, UIText } from '../text';
 import { COLORS, PILE } from '../visuals';
 
 /**
@@ -9,7 +9,7 @@ import { COLORS, PILE } from '../visuals';
  */
 export class PileView {
   private items: Phaser.GameObjects.Rectangle[] = [];
-  private label: Phaser.GameObjects.Text;
+  private label: UIText;
 
   constructor(scene: Phaser.Scene, private x: number, private baseY: number, private scale = 1) {
     for (let i = 0; i < PILE.maxShown; i++) {

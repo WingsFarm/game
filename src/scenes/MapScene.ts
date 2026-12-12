@@ -8,7 +8,7 @@ import { builtFloors } from '../core/GameState';
 import { formatClock, StockSampler, timeToFull } from '../core/storage';
 import { WorkerState } from '../core/types';
 import { createGroup } from '../render/shapes';
-import { createText } from '../render/text';
+import { createText, UIText } from '../render/text';
 import { onTap } from '../render/ui/input';
 import { icon as kitIcon, UI_ATLAS, useArt } from '../render/ui/skin';
 import { WorkerSpot } from '../render/views/WorkerView';
@@ -26,7 +26,7 @@ export class MapScene extends ScreenScene {
   private icons: Record<string, MapIcons> = {};
   /** Lit windows per floor on processor buildings (built floors light up). */
   private floorWindows = new Map<string, Phaser.GameObjects.Rectangle[]>();
-  private eta!: Phaser.GameObjects.Text;
+  private eta!: UIText;
 
   constructor() {
     super('map');

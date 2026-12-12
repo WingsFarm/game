@@ -19,6 +19,14 @@ To add an asset: add one `add(...)`/`icon(...)` line in `tools/aseprite/ui_asset
 To change 9-slice margins: edit the slice in Aseprite (Slice tool, 9-slices) and run `npm run art:ui:export`;
 the game reads margins from the atlas JSON, nothing to change in code.
 
+## Pixel font "Timber"
+
+`public/assets/ui/font.png` + `font.fnt` (BMFont XML), built from `tools/aseprite/font_glyphs.lua`: each glyph is
+ASCII art (`#` = pixel), so editing or adding a character is a text edit + `npm run art:ui`. Proportional, 7px caps,
+5px x-height, 2px descenders, 12px line; digits all 4px wide so counters don't jitter. Glyphs are white: the game
+tints them and adds a 1px ink shadow under light text. Specimen: `art/ui/font_specimen.png`.
+In code all text goes through `createText` (`src/render/text.ts`).
+
 In game: `src/render/ui/skin.ts` (panels, buttons, icons, bars). `USE_PLACEHOLDERS` in `src/config/art.ts`
 switches back to plain shapes.
 

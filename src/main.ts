@@ -3,6 +3,7 @@ import { BUILDINGS } from './config/buildings';
 import { SCREEN } from './config/screens';
 import { LocalStorageAdapter } from './platform/localStorageAdapter';
 import { SaveManager } from './platform/SaveManager';
+import { pixelPerfectZoom } from './render/pixelScale';
 import { COLORS } from './render/visuals';
 import { BootScene } from './scenes/BootScene';
 import { HudScene } from './scenes/HudScene';
@@ -28,6 +29,8 @@ const buildingScenes = Object.values(BUILDINGS).map((b) =>
   b.kind === 'plots' ? new PlotsScene(b.id) : b.kind === 'processor' ? new ProcessorScene(b.id) : new WarehouseScene(b.id),
 );
 
+const zoomForWindow = () => pixelPerfectZoom(SCREEN.width, SCREEN.height, window.innerWidth, window.innerHeight, window.devicePixelRatio || 1);
+
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
@@ -37,7 +40,9 @@ const game = new Phaser.Game({
   pixelArt: true,
   roundPixels: true,
   scale: {
-    mode: Phaser.Scale.FIT,
+    // Fixed 360x640 game, zoomed to whole device pixels where possible (see render/pixelScale.ts).
+    mode: Phaser.Scale.NONE,
+    zoom: zoomForWindow(),
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
   render: {
@@ -50,5 +55,7 @@ const game = new Phaser.Game({
   // Hud is last so it draws above whichever screen scene is running.
   scene: [BootScene, new MapScene(), ...buildingScenes, HudScene],
 });
+
+window.addEventListener('resize', () => game.scale.setZoom(zoomForWindow()));
 
 if (import.meta.env.DEV) (window as unknown as { __phaser: Phaser.Game }).__phaser = game;

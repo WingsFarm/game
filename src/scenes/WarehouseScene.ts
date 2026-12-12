@@ -7,7 +7,7 @@ import { truckLoad } from '../core/stats';
 import { formatClock, stockOf, StockSampler, storageCap, storedResources, timeToFull } from '../core/storage';
 import { truckProgress } from '../core/systems/truckSystem';
 import { Phase, WorkerState } from '../core/types';
-import { createText } from '../render/text';
+import { createText, UIText } from '../render/text';
 import { ProgressBar } from '../render/views/ProgressBar';
 import { WorkerSpot } from '../render/views/WorkerView';
 import { BUILDING_LOOK, COLORS, INTERIOR_COLORS, TRUCK_LOOK } from '../render/visuals';
@@ -15,7 +15,7 @@ import { ScreenScene } from './ScreenScene';
 
 interface Shelf {
   resource: string;
-  label: Phaser.GameObjects.Text;
+  label: UIText;
   crates: Phaser.GameObjects.Rectangle[];
   /** Capacity bar next to the label. */
   bar: ProgressBar;
@@ -30,8 +30,8 @@ const CRATE_H = 12;
 export class WarehouseScene extends ScreenScene {
   private shelves: Shelf[] = [];
   private truck!: Phaser.GameObjects.Container;
-  private truckText!: Phaser.GameObjects.Text;
-  private eta!: Phaser.GameObjects.Text;
+  private truckText!: UIText;
+  private eta!: UIText;
   private shownTrips = 0;
 
   constructor(private building: string) {

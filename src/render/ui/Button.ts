@@ -1,11 +1,11 @@
 import Phaser from 'phaser';
-import { createText } from '../text';
+import { createText, UIText } from '../text';
 import { COLORS } from '../visuals';
 import { BUTTON_DISABLED, BUTTON_FRAMES, ButtonStyle, icon as makeIcon, nine, PLACEHOLDER_BUTTON_COLORS, PRESS_OFFSET, useArt } from './skin';
 
 export interface Button {
   bg: Phaser.GameObjects.NineSlice | Phaser.GameObjects.Rectangle;
-  label: Phaser.GameObjects.Text;
+  label: UIText;
   icon: Phaser.GameObjects.Image | null;
   /** Everything to add to a container. */
   objects: Phaser.GameObjects.GameObject[];
