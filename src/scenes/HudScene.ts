@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
 import { BALANCE } from '../config/balance';
 import { BUILDINGS, stationSlots } from '../config/buildings';
-import { RecipeDef, recipesFor } from '../config/recipes';
-import { RESOURCE_BY_ID, RESOURCE_GROUPS, RESOURCES } from '../config/resources';
+import { recipesFor } from '../config/recipes';
+import { RESOURCE_GROUPS, RESOURCES } from '../config/resources';
 import { ROLES } from '../config/roles';
 import { NAV, RES, SCREEN } from '../config/screens';
 import { STATION_TYPES } from '../config/stations';
@@ -11,7 +11,7 @@ import { buildingAlerts } from '../core/alerts';
 import { changeRole, findStation, rolesUnlocked } from '../core/GameState';
 import { applyOfflineProgress, OfflineReport } from '../core/offline';
 import { StockSampler } from '../core/storage';
-import { currentRecipe, setRecipe, stationStatus } from '../core/systems/stationSystem';
+import { setRecipe, stationStatus } from '../core/systems/stationSystem';
 import { isRecipeLocked } from '../core/unlocks';
 import { buyStationUpgrade, buyUpgrade, isMaxed, isVisible } from '../core/systems/upgradeSystem';
 import { recipeUnlock } from '../core/unlocks';
@@ -20,7 +20,7 @@ import { GameContext, getContext } from '../GameContext';
 import { createText, UIText } from '../render/text';
 import { Button, makeButton } from '../render/ui/Button';
 import { icon, PAPER_TEXT, panel, useArt } from '../render/ui/skin';
-import { recipeListRow, recipeRow, roleRow, Row, stationUpgradeRow, textRow, upgradeRow } from '../render/ui/rows';
+import { currentRecipeRow, recipeListRow, recipeRow, roleRow, Row, stationUpgradeRow, textRow, upgradeRow } from '../render/ui/rows';
 import { statusText } from '../render/views/StationView';
 import { COLORS, KIND_ICONS, NAV_ICONS } from '../render/visuals';
 import { layoutCamera, layoutPoint } from '../render/resolution';
@@ -45,9 +45,6 @@ interface SheetScroll {
   scroll: number;
 }
 
-/** "1 Pine Log -> 1 Cut Board, 2s" (ASCII: the pixel font has no arrows). */
-const items = (bag: Record<string, number>) => Object.entries(bag).map(([id, n]) => `${n} ${RESOURCE_BY_ID[id]?.name ?? id}`).join(' + ');
-const recipeLine = (r: RecipeDef) => `${items(r.input)} -> ${items(r.output)}, ${r.time}s`;
 
 /** Upgrades listed in a sheet: prerequisites met, one-time unlocks disappear once bought, slot buttons live in the building. */
 const sheetUpgrades = (state: GameState, sheet: string) =>
@@ -275,10 +272,7 @@ export class HudScene extends Phaser.Scene {
         }
       } else if (type.choosable) {
         add(recipeRow(this, y, W, state, st.id, st.type, (r) => setRecipe(this.ctx.state, st.id, r) && this.ctx.save()));
-        add(textRow(this, y, (s) => {
-          const r = currentRecipe(s, findStation(s, spec.id)!);
-          return r ? recipeLine(r) : 'Pick a recipe';
-        }));
+        add(currentRecipeRow(this, y, st.id));
       } else add(textRow(this, y, () => 'Runs whatever it has inputs for.'));
       add(stationUpgradeRow(this, y, W, st.id, () => buyStationUpgrade(this.ctx.state, st.id) && this.ctx.save()));
     }

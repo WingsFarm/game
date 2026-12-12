@@ -61,20 +61,27 @@ return function(W)
     end
     c:px(11, 8, 'cream'); c:px(10, 9, 'cream'); c:px(9, 12, 'cream')
   end)
-  icon('icon', 'icon_log', 'Log (pine and oak)', function(c)
+  local function log(c, bark)
     for y = 6, 17 do
-      local col = y == 6 and 'oak' or y <= 8 and 'wood' or y <= 13 and 'wood_md' or y <= 16 and 'wood_dk' or 'plum'
+      local col = y == 6 and bark[1] or y <= 8 and bark[2] or y <= 13 and bark[3] or y <= 16 and bark[4] or 'plum'
       local inset = (y == 6 or y == 17) and 1 or 0
       c:hline(2 + inset, y, 16 - inset, col)
     end
     for _, d in ipairs({ { 4, 8, 5, 'wood_md' }, { 11, 7, 4, 'oak' }, { 8, 10, 6, 'wood_dk' }, { 3, 12, 3, 'wood_dk' }, { 10, 13, 5, 'wood_dk' }, { 5, 15, 4, 'plum' }, { 12, 16, 3, 'plum' } }) do
       c:hline(d[1], d[2], d[3], d[4])
     end
-    c:ellipse(18, 12, 4, 6, 'wood')
-    c:ellipse(18.3, 12, 3.1, 5, 'honey')
-    c:ellipse(18.3, 12, 2.1, 3.4, 'oak')
-    c:ellipse(18.3, 12, 1.2, 2, 'honey')
-    c:px(18, 11, 'wood'); c:px(18, 12, 'wood')
+    c:ellipse(18, 12, 4, 6, bark[5])
+    c:ellipse(18.3, 12, 3.1, 5, bark[6])
+    c:ellipse(18.3, 12, 2.1, 3.4, bark[7])
+    c:ellipse(18.3, 12, 1.2, 2, bark[6])
+    c:px(18, 11, bark[5]); c:px(18, 12, bark[5])
+  end
+  icon('icon', 'icon_log', 'Pine log (also the top bar icon for logs)', function(c)
+    log(c, { 'oak', 'wood', 'wood_md', 'wood_dk', 'wood', 'honey', 'oak' })
+  end)
+  icon('item', 'icon_oak_log', 'Oak log: darker bark and heartwood', function(c)
+    log(c, { 'wood', 'wood_md', 'wood_dk', 'plum', 'wood_md', 'oak', 'wood' })
+    c:hline(5, 9, 3, 'wood'); c:hline(11, 12, 4, 'wood_md')
   end)
   icon('icon', 'icon_plank', 'Boards (cut lumber)', function(c)
     local function board(x, y, w)
@@ -222,6 +229,80 @@ return function(W)
       end
     end
     c:shade('paper_dk', function(x, y) return y > 12 end)
+  end)
+
+  -- Item icons (one per resource, used in recipe lists) --------------------------------------
+  icon('item', 'icon_beam', 'Beam: thick squared timber, end grain on the right', function(c)
+    c:hline(2, 7, 15, 'paper_dk'); c:hline(2, 8, 15, 'honey')
+    c:rect(2, 9, 15, 6, 'oak'); c:hline(2, 15, 15, 'wood'); c:hline(2, 16, 15, 'wood_md')
+    c:hline(4, 11, 5, 'wood'); c:hline(10, 13, 5, 'wood')
+    c:rect(17, 7, 5, 10, 'wood_lt'); c:frame(18, 9, 3, 6, 'oak'); c:px(19, 11, 'wood'); c:px(19, 12, 'wood')
+    c:vline(21, 7, 10, 'wood')
+  end)
+  icon('item', 'icon_slat', 'Slats: three thin strips', function(c)
+    for i = 0, 2 do
+      local y = 6 + i * 5; local x = 2 + (i % 2) * 2
+      c:hline(x, y, 19, 'honey'); c:hline(x, y + 1, 19, 'oak'); c:hline(x, y + 2, 19, 'wood')
+      c:vline(x + 18, y, 3, 'wood_lt'); c:px(x + 6 + i * 3, y + 1, 'wood')
+    end
+  end)
+  icon('item', 'icon_post', 'Fence post: pointed top', function(c)
+    for y = 2, 6 do local hw = math.min(3, y - 1); c:hline(12 - hw, y, 2 * hw, 'oak') end
+    c:rect(9, 6, 6, 16, 'oak')
+    c:shade('honey', function(x, y) return x <= 10 end)
+    c:shade('wood', function(x, y) return x >= 13 end)
+    c:hline(9, 21, 6, 'wood_md'); c:hline(10, 12, 3, 'wood'); c:px(12, 17, 'wood_md')
+  end)
+  icon('item', 'icon_dowel', 'Dowels: bundle of round pegs', function(c)
+    for i = 0, 2 do
+      for t = 0, 14 do
+        local x, y = 4 + t + i * 2, 18 - t + i * 2 - 2
+        c:px(x, y, 'honey'); c:px(x + 1, y, 'oak'); c:px(x + 1, y + 1, 'wood')
+      end
+      c:px(19 + i * 2, 2 + i * 2, 'wood_lt'); c:px(20 + i * 2, 2 + i * 2, 'wood_lt')
+    end
+  end)
+  icon('item', 'icon_shingle', 'Shingles: overlapping roof tiles', function(c)
+    for row = 0, 1 do
+      for k = 0, 2 do
+        local x = 2 + k * 7 + row * 3; local y = 6 + row * 7
+        c:round(x, y, 7, 8, 1, 'wood')
+        c:hline(x + 1, y, 5, 'oak'); c:vline(x, y + 1, 6, 'oak')
+        c:hline(x + 1, y + 7, 5, 'wood_md'); c:vline(x + 6, y + 1, 6, 'wood_md')
+      end
+    end
+  end)
+  icon('item', 'icon_veneer', 'Veneer: stack of thin sheets', function(c)
+    for i = 0, 3 do
+      local y = 15 - i * 3; local x = 3 + i
+      c:hline(x + 2, y, 15, 'paper_dk'); c:hline(x, y + 1, 17, 'honey'); c:hline(x, y + 2, 17, 'oak')
+    end
+    c:hline(9, 7, 6, 'honey')
+  end)
+  icon('item', 'icon_sleeper', 'Sleeper: heavy oak timber with iron plates', function(c)
+    c:hline(1, 8, 22, 'wood'); c:rect(1, 9, 22, 6, 'wood_md'); c:hline(1, 15, 22, 'wood_dk'); c:hline(1, 16, 22, 'plum')
+    c:hline(3, 11, 6, 'wood_dk'); c:hline(13, 13, 7, 'wood_dk')
+    for _, px in ipairs({ 5, 16 }) do
+      c:rect(px, 7, 4, 3, 'gray'); c:hline(px, 7, 4, 'steel'); c:px(px + 1, 8, 'gray_dk'); c:px(px + 2, 8, 'gray_dk')
+    end
+  end)
+
+  -- Recipe list bits ----------------------------------------------------------------------------
+  add('item', 'icon_arrow', 12, 12, nil, 'Small "makes" arrow for recipe rows', function(c)
+    for y = 1, 10 do
+      local hw = 5 - math.abs(y - 5.5) + 0.5
+      if y >= 3 and y <= 8 then c:hline(1, y, 6, 'paper') end
+      c:hline(6, y, math.floor(hw), 'paper')
+    end
+    c:shade('paper_dk', function(x, y) return y >= 7 end)
+    c:outline('ink')
+  end)
+  add('panel', 'ui_slot', 30, 30, { 5, 5, 5, 5 }, 'Item slot: paper inset with a shadowed top edge (recipe output); icon drawn on top', function(c)
+    c:round(0, 0, 30, 30, 2, 'paper')
+    c:shade('paper_dk', function(x, y) return y <= 3 or x <= 2 end)
+    c:shade('paper_lt', function(x, y) return y >= 27 end)
+    c:edge('ink')
+    c:shade('wood', function(x, y) return y == 1 and x > 1 and x < 28 end)
   end)
 
   -- Bottom nav icons ---------------------------------------------------------------------------

@@ -54,7 +54,7 @@ const slices = Object.fromEntries((atlas.meta.slices ?? []).map((s) => {
   return [s.name, c ? `${c.x} / ${b.w - c.x - c.w} / ${c.y} / ${b.h - c.y - c.h}` : ''];
 }));
 const GROUPS = {
-  panel: 'Panels (9-slice)', button: 'Buttons (9-slice)', bar: 'Progress bars (9-slice)', bubble: 'Map status bubble', icon: 'Icons 16x16', nav: 'Bottom nav icons 16x16',
+  panel: 'Panels (9-slice)', button: 'Buttons (9-slice)', bar: 'Progress bars (9-slice)', bubble: 'Map status bubble', icon: 'Icons 16x16', nav: 'Bottom nav icons 16x16', item: 'Item icons (recipe lists)',
   shell: 'Props: building shell (shown at 2x)', machine: 'Props: machines (shown at 2x)', sky: 'Props: sky (shown at 2x)',
 };
 let md = `# UI kit

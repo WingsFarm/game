@@ -19,10 +19,10 @@ import {
   stationUpgradeCost,
 } from '../../core/systems/upgradeSystem';
 import { GameState } from '../../core/types';
-import { createText } from '../text';
-import { COLORS, TEXT_STYLE } from '../visuals';
+import { createText, UIText } from '../text';
+import { COLORS, KIND_ICONS, RESOURCE_ICONS, TEXT_STYLE } from '../visuals';
 import { Button, makeButton } from './Button';
-import { useArt } from './skin';
+import { icon, kitImage, nine, PAPER_TEXT, UI_DENSITY, useArt } from './skin';
 
 /** A row in a bottom sheet. Objects are positioned relative to the sheet container. */
 export interface Row {
@@ -98,7 +98,8 @@ export function recipeRow(scene: Phaser.Scene, y: number, w: number, state: Game
     const locked = isRecipeLocked(state, r);
     const art = useArt(scene);
     const text = locked && !art ? `${r.name} (locked)` : r.name;
-    return { r, b: makeButton(scene, bx, by, bw, bh, text, () => onPick(r.id), { style: 'secondary', icon: locked ? 'icon_lock' : undefined, iconPos: 'left' }) };
+    const out = Object.keys(r.output)[0];
+    return { r, b: makeButton(scene, bx, by, bw, bh, text, () => onPick(r.id), { style: 'secondary', icon: locked ? 'icon_lock' : resourceIcon(out), iconPos: 'left' }) };
   });
   const rows = Math.ceil(recipes.length / perRow);
   return {
@@ -144,6 +145,63 @@ const bag = (items: Record<string, number>) =>
     .join(' + ');
 export const recipeIO = (r: RecipeDef) => `${bag(r.input)} -> ${bag(r.output)}`;
 
+/** UI kit icon frame for a resource. */
+export const resourceIcon = (id: string) => RESOURCE_ICONS[id] ?? KIND_ICONS[RESOURCE_BY_ID[id]?.kind ?? 'material'];
+
+/**
+ * "[icon]1 [icon]2  >  [icon]3": a recipe's inputs and outputs as icons with counts, left edge at x,
+ * vertically centered on cy. Returns the objects (for a container) and the total width.
+ */
+export function recipeIcons(scene: Phaser.Scene, x: number, cy: number, r: RecipeDef): { objects: Phaser.GameObjects.GameObject[]; width: number } {
+  const objects: Phaser.GameObjects.GameObject[] = [];
+  let cx = x;
+  const items = (bag: Record<string, number>) => {
+    for (const [id, n] of Object.entries(bag)) {
+      objects.push(icon(scene, cx + 8, cy, resourceIcon(id)));
+      const t = createText(scene, cx + 17, cy, `${n}`).setOrigin(0, 0.5);
+      objects.push(t);
+      cx += 17 + t.width + 6;
+    }
+  };
+  items(r.input);
+  objects.push(kitImage(scene, cx + 3, cy, 'icon_arrow'));
+  cx += 6 / UI_DENSITY * 2 + 6;
+  items(r.output);
+  return { objects, width: cx - x };
+}
+
+/**
+ * The chosen recipe of a station as icons ("[leg]4 [seat]1 [backrest]1 > [chair]1 · 3s"), rebuilt
+ * when the recipe changes. Placeholder mode shows the text line instead.
+ */
+export function currentRecipeRow(scene: Phaser.Scene, y: number, stationId: string): Row {
+  const H = 24;
+  if (!useArt(scene)) {
+    return textRow(scene, y, (s) => {
+      const r = currentRecipe(s, findStation(s, stationId)!);
+      return r ? `${recipeIO(r)}, ${r.time}s` : 'Pick a recipe';
+    });
+  }
+  const box = scene.add.container(0, 0);
+  let shown: string | null | undefined;
+  return {
+    height: H,
+    objects: [box],
+    update(state) {
+      const r = currentRecipe(state, findStation(state, stationId)!);
+      if ((r?.id ?? null) === shown) return;
+      shown = r?.id ?? null;
+      box.removeAll(true);
+      if (!r) {
+        box.add(createText(scene, PAD + 2, y + H / 2, 'Pick a recipe', COLORS.muted).setOrigin(0, 0.5));
+        return;
+      }
+      const io = recipeIcons(scene, PAD + 2, y + H / 2, r);
+      box.add([...io.objects, createText(scene, PAD + 2 + io.width + 2, y + H / 2, `· ${r.time}s`, COLORS.muted).setOrigin(0, 0.5)]);
+    },
+  };
+}
+
 /**
  * One line of a station's recipe list: name + time, what goes in and what comes out, and a button:
  * MAKING (the chosen one), MAKE (unlocked), or the unlock price (locked). Fires on release so the
@@ -158,14 +216,36 @@ export function recipeListRow(
   onPick: () => void,
   onUnlock: () => void,
 ): Row {
-  const H = 38;
+  const art = useArt(scene);
+  const H = art ? 44 : 38;
   const bw = 66;
   const bh = SCREEN.button.h;
   const unlock = recipeUnlock(r.id);
   const line = scene.add.rectangle(PAD, y + H - 1, w - PAD * 2, 1, 0x000000, 0.18).setOrigin(0, 0);
-  const name = createText(scene, PAD + 2, y + 5, r.name);
-  const time = createText(scene, PAD + 2 + name.width + 6, y + 7, `${r.time}s`, COLORS.muted, 9);
-  const io = createText(scene, PAD + 2, y + 21, recipeIO(r), COLORS.muted, 9);
+  // Art: [output in a recessed slot]  Name · 2s / [inputs] > [outputs]. Placeholder: two text lines.
+  const textX = art ? PAD + 40 : PAD + 2;
+  const name = createText(scene, textX, y + (art ? 4 : 5), r.name);
+  const time = createText(scene, textX + name.width + 6, y + (art ? 4 : 7), `${r.time}s`, COLORS.muted, 9);
+  const dim: { setAlpha(a: number): unknown }[] = [];
+  const extra: Phaser.GameObjects.GameObject[] = [];
+  let io: UIText | null = null;
+  if (art) {
+    const [outId, outN] = Object.entries(r.output)[0];
+    const slot = nine(scene, PAD + 2, y + 5, 32, 32, 'ui_slot');
+    const big = icon(scene, PAD + 18, y + 21, resourceIcon(outId));
+    extra.push(slot, big);
+    dim.push(big);
+    if (outN > 1) {
+      const n = createText(scene, PAD + 32, y + 33, `${outN}`, PAPER_TEXT.title).setOrigin(1, 1);
+      extra.push(n);
+    }
+    const icons = recipeIcons(scene, textX, y + 30, r);
+    extra.push(...icons.objects);
+    dim.push(...(icons.objects as unknown as { setAlpha(a: number): unknown }[]));
+  } else {
+    io = createText(scene, PAD + 2, y + 21, recipeIO(r), COLORS.muted, 9);
+    extra.push(io);
+  }
   let locked = false;
   // Non-empty label so the lock icon sits left of the text (an empty label centers the icon).
   const button = makeButton(scene, w - PAD - bw, y + (H - bh) / 2, bw, bh, ' ', () => (locked ? onUnlock() : onPick()), {
@@ -176,9 +256,10 @@ export function recipeListRow(
   });
   return {
     height: H,
-    objects: flat(line, name, time, io, button),
+    objects: flat(line, ...extra, name, time, button),
     update(state) {
       locked = isRecipeLocked(state, r);
+      for (const d of dim) d.setAlpha(locked ? 0.45 : 1);
       const chosen = !locked && currentRecipe(state, findStation(state, stationId)!)?.id === r.id;
       button.icon?.setVisible(locked);
       // Lock icon sits left of the price; centered label otherwise.

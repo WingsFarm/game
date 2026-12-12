@@ -137,6 +137,25 @@ export const STATUS_ICONS = { idle: 'icon_idle', full: 'icon_full', upgrade: 'ic
 
 /** Top bar icon per resource kind (config/resources.ts kinds). */
 export const KIND_ICONS: Record<string, string> = { log: 'icon_log', material: 'icon_plank', part: 'icon_leg', product: 'icon_chair' };
+/** Item icon per resource id (recipe lists); anything missing falls back to its kind's icon. */
+export const RESOURCE_ICONS: Record<string, string> = {
+  pineLog: 'icon_log',
+  oakLog: 'icon_oak_log',
+  board: 'icon_plank',
+  beam: 'icon_beam',
+  slat: 'icon_slat',
+  post: 'icon_post',
+  dowel: 'icon_dowel',
+  shingle: 'icon_shingle',
+  veneer: 'icon_veneer',
+  sleeper: 'icon_sleeper',
+  leg: 'icon_leg',
+  seat: 'icon_seat',
+  backrest: 'icon_backrest',
+  chair: 'icon_chair',
+  stool: 'icon_stool',
+  table: 'icon_table',
+};
 /** Bottom nav icon per nav id (config/screens.ts NAV + 'workers'). A new building adds one line. */
 export const NAV_ICONS: Record<string, string> = {
   map: 'icon_nav_map',

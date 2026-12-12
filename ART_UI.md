@@ -51,6 +51,7 @@ Sprite colors are sampled from the lumberjack sheet; ui colors extend it (warm w
 | `ui_panel_popup` | 36x36 | 10 / 10 / 10 / 10 | Small popup: paper card in an oak frame, brass studs |
 | `ui_bar_top` | 36x36 | 1 / 1 / 1 / 9 | Top resource bar (36px = 24 layout px), ledge at the bottom |
 | `ui_bar_nav` | 36x36 | 1 / 1 / 7 / 1 | Bottom nav bar background, bevelled top edge |
+| `ui_slot` | 30x30 | 5 / 5 / 5 / 5 | Item slot: paper inset with a shadowed top edge (recipe output); icon drawn on top |
 
 ## Buttons (9-slice)
 
@@ -86,7 +87,7 @@ Sprite colors are sampled from the lumberjack sheet; ui colors extend it (warm w
 | Frame | Size | Use |
 |---|---|---|
 | `icon_coins` | 24x24 | Coins: gold coin with an embossed pine |
-| `icon_log` | 24x24 | Log (pine and oak) |
+| `icon_log` | 24x24 | Pine log (also the top bar icon for logs) |
 | `icon_plank` | 24x24 | Boards (cut lumber) |
 | `icon_leg` | 24x24 | Chair leg (part) |
 | `icon_seat` | 24x24 | Seat (part): board with leg holes |
@@ -112,6 +113,20 @@ Sprite colors are sampled from the lumberjack sheet; ui colors extend it (warm w
 | `icon_nav_workshop` | 24x24 | Nav: workshop (hammer) |
 | `icon_nav_warehouse` | 24x24 | Nav: storage (crate) |
 | `icon_nav_workers` | 24x24 | Nav: crew (two lumberjacks) |
+
+## Item icons (recipe lists)
+
+| Frame | Size | Use |
+|---|---|---|
+| `icon_oak_log` | 24x24 | Oak log: darker bark and heartwood |
+| `icon_beam` | 24x24 | Beam: thick squared timber, end grain on the right |
+| `icon_slat` | 24x24 | Slats: three thin strips |
+| `icon_post` | 24x24 | Fence post: pointed top |
+| `icon_dowel` | 24x24 | Dowels: bundle of round pegs |
+| `icon_shingle` | 24x24 | Shingles: overlapping roof tiles |
+| `icon_veneer` | 24x24 | Veneer: stack of thin sheets |
+| `icon_sleeper` | 24x24 | Sleeper: heavy oak timber with iron plates |
+| `icon_arrow` | 12x12 | Small "makes" arrow for recipe rows |
 
 ## Props: building shell (shown at 2x)
 
