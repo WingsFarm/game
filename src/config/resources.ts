@@ -13,7 +13,8 @@ export interface ResourceDef {
 export const RESOURCES: ResourceDef[] = [
   { id: 'pineLog', name: 'Pine Log', color: 0xb5814a, kind: 'log' },
   { id: 'oakLog', name: 'Oak Log', color: 0x7a4c26, kind: 'log' },
-  { id: 'plank', name: 'Plank', color: 0xe0bd85, kind: 'material' },
+  { id: 'board', name: 'Cut Board', color: 0xe0bd85, kind: 'material' },
+  { id: 'beam', name: 'Beam', color: 0x9c6b3a, kind: 'material' },
   { id: 'leg', name: 'Leg', color: 0xc9a06a, kind: 'part' },
   { id: 'seat', name: 'Seat', color: 0xd4884a, kind: 'part' },
   { id: 'backrest', name: 'Backrest', color: 0xb86b3c, kind: 'part' },
@@ -27,7 +28,7 @@ export const RESOURCE_BY_ID: Record<string, ResourceDef> = Object.fromEntries(RE
 /** Top bar groups, in display order. */
 export const RESOURCE_GROUPS: { kind: ResourceKind; label: string }[] = [
   { kind: 'log', label: 'Logs' },
-  { kind: 'material', label: 'Planks' },
+  { kind: 'material', label: 'Boards' },
   { kind: 'part', label: 'Parts' },
   { kind: 'product', label: 'Goods' },
 ];

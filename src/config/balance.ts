@@ -78,21 +78,22 @@ export const BALANCE = {
   /** Items a building's dock holds before its stations pause (haulers empty it into the warehouse). */
   dockCapacity: { sawmill: 12, workshop: 16 } as Record<string, number>,
 
-  /** Worker slots per station type; per-station upgrade adds speed. */
+  /** Worker slots per station type (auto stations like the saw need none); per-station upgrade adds speed. */
   stations: {
-    slots: { saw: 1, part: 2, assembly: 2 } as Record<string, number>,
+    slots: { part: 2, assembly: 2 } as Record<string, number>,
     upgrade: { cost: 30, costScale: 1.7, maxLevel: 10, perLevel: 0.25 },
   },
 
   recipes: {
-    pinePlank: recipe({ pineLog: 1 }, { plank: 3 }, 2),
-    oakPlank: recipe({ oakLog: 1 }, { plank: 6 }, 3),
-    leg: recipe({ plank: 1 }, { leg: 2 }, 1.5),
-    seat: recipe({ plank: 1 }, { seat: 1 }, 2),
-    backrest: recipe({ plank: 1 }, { backrest: 1 }, 2),
+    board: recipe({ pineLog: 1 }, { board: 1 }, 2),
+    oakBoard: recipe({ oakLog: 1 }, { board: 3 }, 3),
+    beam: recipe({ pineLog: 3 }, { beam: 1 }, 4),
+    leg: recipe({ board: 1 }, { leg: 2 }, 1.5),
+    seat: recipe({ board: 1 }, { seat: 1 }, 2),
+    backrest: recipe({ board: 1 }, { backrest: 1 }, 2),
     chair: recipe({ leg: 4, seat: 1, backrest: 1 }, { chair: 1 }, 3),
     stool: recipe({ leg: 3, seat: 1 }, { stool: 1 }, 2.5),
-    table: recipe({ leg: 4, plank: 3 }, { table: 1 }, 5),
+    table: recipe({ leg: 4, beam: 1 }, { table: 1 }, 5),
   },
 
   /** Coins per unit when the truck sells it. */
@@ -114,6 +115,8 @@ export const BALANCE = {
     addOakPlot: { cost: 200, costScale: 1.6, maxLevel: 4 },
     sawmillSpeed: { cost: 40, costScale: 1.6, maxLevel: 20, perLevel: 0.25 },
     addSaw: { cost: 120, costScale: 2.5, maxLevel: 2 },
+    unlockOakBoard: { cost: 250, costScale: 1, maxLevel: 1 },
+    unlockBeam: { cost: 500, costScale: 1, maxLevel: 1 },
     workshopSpeed: { cost: 45, costScale: 1.6, maxLevel: 20, perLevel: 0.25 },
     workshopFloor: { cost: 40, costScale: 4, maxLevel: 3 },
     warehouseCapacity: { cost: 50, costScale: 1.7, maxLevel: 20, perLevel: 1 },

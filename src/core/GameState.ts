@@ -7,7 +7,7 @@ import { UPGRADES } from '../config/upgrades';
 import { GameState, Phase, PlotState, StationState, WorkerState } from './types';
 
 /** Bump when the save format changes incompatibly (and handle it in SaveManager). */
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 export function createInitialState(now = Date.now()): GameState {
   const state: GameState = {

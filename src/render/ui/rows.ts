@@ -1,10 +1,11 @@
 import Phaser from 'phaser';
-import { isRecipeLocked, recipesFor } from '../../config/recipes';
+import { recipesFor } from '../../config/recipes';
 import { ROLES } from '../../config/roles';
 import { SCREEN } from '../../config/screens';
 import { UpgradeDef } from '../../config/upgrades';
 import { findStation } from '../../core/GameState';
 import { stationSpeed } from '../../core/stats';
+import { isRecipeLocked } from '../../core/systems/stationSystem';
 import {
   canBuy,
   canBuyStation,
@@ -84,7 +85,7 @@ export function roleRow(scene: Phaser.Scene, y: number, w: number, roleId: strin
 }
 
 /** Recipe picker for a choosable station: one button per recipe, the chosen one highlighted, locked ones greyed. */
-export function recipeRow(scene: Phaser.Scene, y: number, w: number, stationId: string, type: string, onPick: (recipe: string) => void): Row {
+export function recipeRow(scene: Phaser.Scene, y: number, w: number, state: GameState, stationId: string, type: string, onPick: (recipe: string) => void): Row {
   const recipes = recipesFor(type);
   const perRow = 3;
   const bw = Math.floor((w - PAD * (perRow + 1)) / perRow);
@@ -92,7 +93,7 @@ export function recipeRow(scene: Phaser.Scene, y: number, w: number, stationId: 
   const buttons = recipes.map((r, i) => {
     const bx = PAD + (i % perRow) * (bw + PAD);
     const by = y + Math.floor(i / perRow) * (bh + 4);
-    const locked = isRecipeLocked(r);
+    const locked = isRecipeLocked(state, r);
     const art = useArt(scene);
     const text = locked && !art ? `${r.name} (locked)` : r.name;
     return { r, b: makeButton(scene, bx, by, bw, bh, text, () => onPick(r.id), { style: 'secondary', icon: locked ? 'icon_lock' : undefined, iconPos: 'left' }) };
@@ -105,7 +106,7 @@ export function recipeRow(scene: Phaser.Scene, y: number, w: number, stationId: 
       const st = findStation(state, stationId);
       for (const { r, b } of buttons) {
         b.setStyle(st?.recipe === r.id ? 'active' : 'secondary');
-        b.setEnabled(!isRecipeLocked(r));
+        b.setEnabled(!isRecipeLocked(state, r));
       }
     },
   };

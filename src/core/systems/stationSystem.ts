@@ -1,6 +1,8 @@
 import { BUILDINGS } from '../../config/buildings';
-import { isRecipeLocked, RECIPE_BY_ID, RecipeDef, recipesFor } from '../../config/recipes';
+import { isLockedResource } from '../../config/products';
+import { RECIPE_BY_ID, RecipeDef, recipesFor } from '../../config/recipes';
 import { STATION_TYPES } from '../../config/stations';
+import { UPGRADES } from '../../config/upgrades';
 import { addItems, findStation, sumItems } from '../GameState';
 import { roleMult, stationSpeed } from '../stats';
 import { addStock, productionBlocked, stockOf } from '../storage';
@@ -15,11 +17,16 @@ export type StationStatus =
   | { kind: 'dockFull' } // dock waiting for a hauler
   | { kind: 'noRecipe' };
 
+/** Locked while it makes a locked product, or while an upgrade that unlocks it isn't bought. */
+export const isRecipeLocked = (state: GameState, r: RecipeDef) =>
+  Object.keys(r.output).some(isLockedResource) ||
+  UPGRADES.some((u) => u.effect.type === 'unlockRecipe' && u.effect.recipe === r.id && (state.upgrades[u.id] ?? 0) < 1);
+
 /** Recipe the station would run now: the batch in progress, the chosen recipe, or (auto) the first it has inputs for. */
 export function currentRecipe(state: GameState, st: StationState): RecipeDef | null {
   if (st.job) return RECIPE_BY_ID[st.job.recipe];
   if (st.recipe) return RECIPE_BY_ID[st.recipe] ?? null;
-  const options = recipesFor(st.type).filter((r) => !isRecipeLocked(r));
+  const options = recipesFor(st.type).filter((r) => !isRecipeLocked(state, r));
   return options.find((r) => hasInputs(state, r)) ?? options[0] ?? null;
 }
 
@@ -72,9 +79,13 @@ export function workStation(state: GameState, st: StationState, seconds: number)
 
 export const jobProgress = (st: StationState) => (st.job ? Math.min(1, st.job.progress / RECIPE_BY_ID[st.job.recipe].time) : 0);
 
-/** Stations work while their workers stand at them in the WORKING phase; their work adds up. */
+/** Auto stations run on their own. Others work while their workers stand at them in the WORKING phase; their work adds up. */
 export function updateStations(state: GameState, dt: number) {
   for (const st of state.stations) {
+    if (STATION_TYPES[st.type].auto) {
+      workStation(state, st, dt);
+      continue;
+    }
     if (st.workers.length === 0) continue;
     let power = 0;
     const kind = STATION_TYPES[st.type].task;
@@ -90,7 +101,7 @@ export function updateStations(state: GameState, dt: number) {
 export function setRecipe(state: GameState, stationId: string, recipeId: string): boolean {
   const st = findStation(state, stationId);
   const r = RECIPE_BY_ID[recipeId];
-  if (!st || !r || r.station !== st.type || !STATION_TYPES[st.type].choosable || isRecipeLocked(r)) return false;
+  if (!st || !r || r.station !== st.type || !STATION_TYPES[st.type].choosable || isRecipeLocked(state, r)) return false;
   st.recipe = recipeId;
   return true;
 }

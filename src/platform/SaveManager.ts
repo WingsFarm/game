@@ -43,7 +43,8 @@ export class SaveManager {
 function migrate(saved: Partial<GameState>): GameState {
   const fresh = createInitialState();
   if (typeof saved !== 'object' || saved === null) return fresh;
-  // v1-v2: gatherer prototype; v3: single-screen lumber game with a market. Different world model: start fresh.
+  // v1-v2: gatherer prototype; v3: single-screen lumber game with a market; v4: planks + worker-run saws.
+  // Different resources / world model: start fresh.
   if ((saved.version ?? 0) < SAVE_VERSION) {
     console.info(`Save v${saved.version ?? 0} is from an older version of the game; starting fresh.`);
     return fresh;

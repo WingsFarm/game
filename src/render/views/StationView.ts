@@ -13,12 +13,12 @@ import { ProgressBar } from './ProgressBar';
 const resName = (id: string) => RESOURCE_BY_ID[id]?.name ?? id;
 
 /** Short status line under a station's recipe chip. */
-export function statusText(s: StationStatus, workers: number): { text: string; color: string } {
+export function statusText(s: StationStatus, workers: number, auto = false): { text: string; color: string } {
   switch (s.kind) {
     case 'working':
       return { text: 'Working', color: COLORS.good };
     case 'ready':
-      return workers ? { text: 'Starting', color: COLORS.good } : { text: 'Ready - tap or assign', color: '#f2c94c' };
+      return workers || auto ? { text: 'Starting', color: COLORS.good } : { text: 'Ready - tap or assign', color: '#f2c94c' };
     case 'waiting':
       return { text: `Waiting for ${resName(s.resource)}`, color: '#f2c94c' };
     case 'full':
@@ -84,7 +84,7 @@ export class StationView {
     const name = st.job ? RECIPE_BY_ID[st.job.recipe].name : r?.name ?? 'No recipe';
     this.chipText.setText(`${choosable ? name : STATION_TYPES[st.type].name}${st.level ? ` L${st.level}` : ''} ▾`);
     const s = stationStatus(state, st);
-    const { text, color } = statusText(s, st.workers.length);
+    const { text, color } = statusText(s, st.workers.length, STATION_TYPES[st.type].auto);
     this.status.setText(text).setColor(color);
     this.bar.update(this.x, this.floorY - 62, jobProgress(st), st.job !== null, 4);
     this.pips.forEach((p, i) => p.setFillStyle(i < st.workers.length ? 0x5fcf5f : 0x333333));

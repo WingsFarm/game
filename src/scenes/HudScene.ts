@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { BALANCE } from '../config/balance';
 import { BUILDINGS, stationSlots } from '../config/buildings';
-import { RESOURCE_GROUPS, RESOURCES } from '../config/resources';
+import { RecipeDef, recipesFor } from '../config/recipes';
+import { RESOURCE_BY_ID, RESOURCE_GROUPS, RESOURCES } from '../config/resources';
 import { ROLES } from '../config/roles';
 import { NAV, SCREEN } from '../config/screens';
 import { STATION_TYPES } from '../config/stations';
@@ -10,7 +11,7 @@ import { buildingAlerts } from '../core/alerts';
 import { changeRole, findStation, rolesUnlocked } from '../core/GameState';
 import { applyOfflineProgress, OfflineReport } from '../core/offline';
 import { StockSampler } from '../core/storage';
-import { setRecipe, stationStatus } from '../core/systems/stationSystem';
+import { currentRecipe, isRecipeLocked, setRecipe, stationStatus } from '../core/systems/stationSystem';
 import { buyStationUpgrade, buyUpgrade, isMaxed, isVisible } from '../core/systems/upgradeSystem';
 import { GameState } from '../core/types';
 import { GameContext, getContext } from '../GameContext';
@@ -26,6 +27,10 @@ type SheetSpec = { kind: 'upgrades'; building: string } | { kind: 'workers' } | 
 const W = SCREEN.width;
 const PAD = SCREEN.sheet.pad;
 const HEADER_H = 30;
+
+/** "1 Pine Log -> 1 Cut Board, 2s" (ASCII: the pixel font has no arrows). */
+const items = (bag: Record<string, number>) => Object.entries(bag).map(([id, n]) => `${n} ${RESOURCE_BY_ID[id]?.name ?? id}`).join(' + ');
+const recipeLine = (r: RecipeDef) => `${items(r.input)} -> ${items(r.output)}, ${r.time}s`;
 
 /** Upgrades listed in a sheet: prerequisites met, one-time unlocks disappear once bought. */
 const sheetUpgrades = (state: GameState, sheet: string) =>
@@ -194,7 +199,9 @@ export class HudScene extends Phaser.Scene {
     const { state } = this.ctx;
     if (spec.kind === 'upgrades') return `u:${spec.building}:` + sheetUpgrades(state, spec.building).map((u) => u.id).join(',');
     if (spec.kind === 'workers') return `w:${rolesUnlocked(state)}:` + sheetUpgrades(state, 'workers').map((u) => u.id).join(',');
-    return `s:${spec.id}`;
+    // Station: rebuild when a recipe unlocks (picker buttons show the lock state).
+    const st = findStation(state, spec.id);
+    return `s:${spec.id}:` + (st ? recipesFor(st.type).filter((r) => !isRecipeLocked(state, r)).map((r) => r.id).join(',') : '');
   }
 
   private openSheet(spec: SheetSpec, animate = true) {
@@ -228,10 +235,16 @@ export class HudScene extends Phaser.Scene {
       title = `${type.name} · ${BUILDINGS[st.building].name} F${stationSlots(st.building)[st.slot].floor + 1}`;
       add(textRow(this, y, (s) => {
         const cur = findStation(s, spec.id)!;
-        return `${statusText(stationStatus(s, cur), cur.workers.length).text} · workers ${cur.workers.length}/${type.slots}`;
+        const status = statusText(stationStatus(s, cur), cur.workers.length, type.auto).text;
+        return type.auto ? `${status} · runs by itself` : `${status} · workers ${cur.workers.length}/${type.slots}`;
       }));
-      if (type.choosable) add(recipeRow(this, y, W, st.id, st.type, (r) => setRecipe(this.ctx.state, st.id, r) && this.ctx.save()));
-      else add(textRow(this, y, () => 'Runs whatever it has logs for.'));
+      if (type.choosable) {
+        add(recipeRow(this, y, W, state, st.id, st.type, (r) => setRecipe(this.ctx.state, st.id, r) && this.ctx.save()));
+        add(textRow(this, y, (s) => {
+          const r = currentRecipe(s, findStation(s, spec.id)!);
+          return r ? recipeLine(r) : 'Pick a recipe';
+        }));
+      } else add(textRow(this, y, () => 'Runs whatever it has inputs for.'));
       add(stationUpgradeRow(this, y, W, st.id, () => buyStationUpgrade(this.ctx.state, st.id) && this.ctx.save()));
     }
 

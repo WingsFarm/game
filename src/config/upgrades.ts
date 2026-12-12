@@ -7,6 +7,7 @@ export type UpgradeEffect =
   | { type: 'addPlot'; tree: string }
   | { type: 'addStation'; building: string } // build the next station slot
   | { type: 'addFloor'; building: string } // build every slot of the next floor
+  | { type: 'unlockRecipe'; recipe: string } // the recipe can be picked at its stations
   | { type: 'chopSpeed'; perLevel: number } // +x chop power (taps and workers)
   | { type: 'workerSpeed'; perLevel: number } // +x% move speed
   | { type: 'carryCapacity'; perLevel: number } // +x items per trip
@@ -48,6 +49,8 @@ export const UPGRADES: UpgradeDef[] = [
 
   { id: 'sawmillSpeed', name: 'Sharper Blades', desc: 'Saws work faster', sheet: 'sawmill', ...B.sawmillSpeed, effect: { type: 'buildingSpeed', building: 'sawmill', perLevel: B.sawmillSpeed.perLevel } },
   { id: 'addSaw', name: 'Add Saw', desc: '+1 saw station', sheet: 'sawmill', ...B.addSaw, effect: { type: 'addStation', building: 'sawmill' } },
+  { id: 'unlockOakBoard', name: 'Oak Boards', desc: 'Saw: 1 oak log -> 3 boards', sheet: 'sawmill', ...B.unlockOakBoard, requires: { upgrade: 'unlockOak', level: 1 }, effect: { type: 'unlockRecipe', recipe: 'oakBoard' } },
+  { id: 'unlockBeam', name: 'Beams', desc: 'Saw: 3 pine logs -> 1 beam', sheet: 'sawmill', ...B.unlockBeam, effect: { type: 'unlockRecipe', recipe: 'beam' } },
 
   { id: 'workshopSpeed', name: 'Better Tools', desc: 'Stations work faster', sheet: 'workshop', ...B.workshopSpeed, effect: { type: 'buildingSpeed', building: 'workshop', perLevel: B.workshopSpeed.perLevel } },
   { id: 'workshopFloor', name: 'Build Floor', desc: 'Next floor of stations', sheet: 'workshop', ...B.workshopFloor, effect: { type: 'addFloor', building: 'workshop' } },

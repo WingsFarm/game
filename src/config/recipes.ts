@@ -1,5 +1,4 @@
 import { BALANCE } from './balance';
-import { isLockedResource } from './products';
 
 export interface RecipeDef {
   id: string;
@@ -16,10 +15,14 @@ export interface RecipeDef {
 
 const R = BALANCE.recipes;
 
-/** Order matters for auto stations (saw): the first recipe whose inputs are in stock runs. */
+/**
+ * Order here = order in the station's recipe picker. Some start locked: a locked product output
+ * (products.ts) or an 'unlockRecipe' upgrade not bought yet (upgrades.ts). See isRecipeLocked in core.
+ */
 export const RECIPES: RecipeDef[] = [
-  { id: 'pinePlank', name: 'Pine Planks', station: 'saw', ...R.pinePlank },
-  { id: 'oakPlank', name: 'Oak Planks', station: 'saw', ...R.oakPlank },
+  { id: 'board', name: 'Cut Board', station: 'saw', ...R.board },
+  { id: 'oakBoard', name: 'Oak Boards', station: 'saw', ...R.oakBoard },
+  { id: 'beam', name: 'Beam', station: 'saw', ...R.beam },
   { id: 'leg', name: 'Legs', station: 'part', ...R.leg },
   { id: 'seat', name: 'Seat', station: 'part', ...R.seat },
   { id: 'backrest', name: 'Backrest', station: 'part', ...R.backrest },
@@ -29,8 +32,5 @@ export const RECIPES: RecipeDef[] = [
 ];
 
 export const RECIPE_BY_ID: Record<string, RecipeDef> = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
-
-/** A recipe is locked while any of its outputs is a locked product. */
-export const isRecipeLocked = (r: RecipeDef) => Object.keys(r.output).some(isLockedResource);
 
 export const recipesFor = (stationType: string) => RECIPES.filter((r) => r.station === stationType);

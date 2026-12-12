@@ -41,7 +41,7 @@ export function chooseTask(state: GameState, w: WorkerState): Task | null {
   }
   for (const st of state.stations) {
     const kind = STATION_TYPES[st.type].task;
-    if (!allowed.includes(kind) || st.workers.length >= STATION_TYPES[st.type].slots) continue;
+    if (STATION_TYPES[st.type].auto || !allowed.includes(kind) || st.workers.length >= STATION_TYPES[st.type].slots) continue;
     consider(batchesAvailable(state, st) * W[kind] * outputRoom(state, st.id), st.building, { kind, stationId: st.id });
   }
   if (allowed.includes('haul')) {

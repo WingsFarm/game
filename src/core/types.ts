@@ -56,7 +56,7 @@ export interface StationState {
   type: string;
   /** Index into the building's station slots (buildings.ts floors, flattened). */
   slot: number;
-  /** Chosen recipe (choosable stations), or null = auto. */
+  /** Chosen recipe (choosable stations), or null = first unlocked recipe it has inputs for. */
   recipe: string | null;
   /** Batch in progress (inputs already taken from stock). */
   job: { recipe: string; progress: number } | null;
