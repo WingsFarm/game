@@ -57,9 +57,9 @@ export class PlotView {
     this.logs.update(showLogs ? { [TREES[plot.tree].log]: plot.logs } : {});
 
     const barY = this.y - 104;
-    if (plot.stage === GROWN && plot.chop > 0) this.bar.update(this.x, barY, chopProgress(plot), true, 10, COLORS.chopFill);
-    else if (plot.stage >= 0 && plot.stage < GROWN) this.bar.update(this.x, barY, growthProgress(plot), true, 10, COLORS.growFill);
-    else if (plot.stage === STUMP && plot.replant > 0) this.bar.update(this.x, barY, plot.replant, true, 10, COLORS.replantFill);
+    if (plot.stage === GROWN && plot.chop > 0) this.bar.update(this.x, barY, chopProgress(plot), true, 10, 'chop');
+    else if (plot.stage >= 0 && plot.stage < GROWN) this.bar.update(this.x, barY, growthProgress(plot), true, 10, 'grow');
+    else if (plot.stage === STUMP && plot.replant > 0) this.bar.update(this.x, barY, plot.replant, true, 10, 'replant');
     else this.bar.update(this.x, barY, 0, false, 10);
   }
 

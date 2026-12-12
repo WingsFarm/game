@@ -1,0 +1,91 @@
+// UI kit pipeline (Aseprite CLI + Lua, scripts in tools/aseprite/):
+//   npm run art:ui           generate missing art/ui/*.aseprite, pack the atlas, check palette, contact sheet, ART_UI.md
+//   npm run art:ui -- --force   regenerate every .aseprite from the Lua recipes (overwrites hand edits!)
+//   npm run art:ui:export    skip generation: only pack + check + document (after hand edits in Aseprite)
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { runAseprite } from './aseprite.mjs';
+
+const SRC = 'art/ui';
+const OUT = 'public/assets/ui';
+const exportOnly = process.argv.includes('--export-only');
+mkdirSync(OUT, { recursive: true });
+
+if (!exportOnly) {
+  runAseprite([...(process.argv.includes('--force') ? ['--script-param', 'force=1'] : []), '--script', 'tools/aseprite/build_ui.lua']);
+}
+const manifest = JSON.parse(readFileSync(`${SRC}/manifest.json`, 'utf8'));
+
+// Pack every asset into one atlas. Untrimmed (Phaser's NineSlice can't use trimmed frames);
+// --list-slices keeps each file's 9-slice, which the game reads from the JSON at load time.
+runAseprite([
+  ...manifest.map((a) => `${SRC}/${a.name}.aseprite`),
+  '--sheet', `${OUT}/ui.png`,
+  '--data', `${OUT}/ui.json`,
+  '--format', 'json-hash',
+  '--sheet-pack',
+  '--shape-padding', '2',
+  '--border-padding', '1',
+  '--list-slices',
+  '--filename-format', '{title}',
+]);
+
+const check = runAseprite(['--script-param', `src=${OUT}/ui.png`, '--script', 'tools/aseprite/check_palette.lua']);
+if (!check.includes('PALETTE OK')) {
+  console.error('Off-palette colors in the UI atlas: fix the .aseprite files listed above (use assets/palette.gpl).');
+  process.exit(1);
+}
+runAseprite(['--script-param', `manifest=${SRC}/manifest.json`, '--script-param', `out=${SRC}/contact_sheet.png`, '--script', 'tools/aseprite/contact_sheet.lua']);
+
+// ART_UI.md: generated from the exported atlas (sizes, slices) + manifest (descriptions), so it matches hand edits.
+const atlas = JSON.parse(readFileSync(`${OUT}/ui.json`, 'utf8'));
+const slices = Object.fromEntries((atlas.meta.slices ?? []).map((s) => {
+  const { bounds: b, center: c } = s.keys[0];
+  return [s.name, c ? `${c.x} / ${b.w - c.x - c.w} / ${c.y} / ${b.h - c.y - c.h}` : ''];
+}));
+const GROUPS = { panel: 'Panels (9-slice)', button: 'Buttons (9-slice)', bar: 'Progress bars (9-slice)', bubble: 'Map status bubble', icon: 'Icons 16x16', nav: 'Bottom nav icons 16x16' };
+let md = `# UI kit
+
+Pixel-art UI for the lumber idle game, drawn in the lumberjack sprite's style: 1px dark-plum outline,
+flat 2-3 tone shading, no anti-aliasing. **Every pixel uses \`assets/palette.gpl\`** (checked on export).
+
+- Sources: \`art/ui/<name>.aseprite\` (indexed, palette embedded, 9-slice set as an Aseprite slice; edit freely).
+- Atlas: \`public/assets/ui/ui.png\` + \`ui.json\` (Aseprite sheet export, frame name = file name).
+- Recipes: \`tools/aseprite/\` (\`palette.lua\`, \`lib.lua\` canvas + font, \`widgets.lua\` panels/buttons/bars/bubbles,
+  \`ui_assets.lua\` the asset list and ASCII icon art, \`build_ui.lua\`, \`contact_sheet.lua\`, \`check_palette.lua\`).
+- Review: \`art/ui/contact_sheet.png\` (all assets, 4x; 9-slice assets also shown stretched).
+
+| Command | Does |
+|---|---|
+| \`npm run art:ui\` | Generate missing .aseprite files, export atlas, check palette, contact sheet, this file |
+| \`npm run art:ui -- --force\` | Regenerate every .aseprite from the Lua recipes (overwrites hand edits) |
+| \`npm run art:ui:export\` | After editing in Aseprite: export + check + contact sheet + this file |
+
+To add an asset: add one \`add(...)\`/\`icon(...)\` line in \`tools/aseprite/ui_assets.lua\` and run \`npm run art:ui\`.
+To change 9-slice margins: edit the slice in Aseprite (Slice tool, 9-slices) and run \`npm run art:ui:export\`;
+the game reads margins from the atlas JSON, nothing to change in code.
+
+In game: \`src/render/ui/skin.ts\` (panels, buttons, icons, bars). \`USE_PLACEHOLDERS\` in \`src/config/art.ts\`
+switches back to plain shapes.
+
+## Palette
+
+${readFileSync('assets/palette.gpl', 'utf8').split('\n').filter((l) => /^\s*\d/.test(l)).map((l) => {
+  const [r, g, b, ...rest] = l.trim().split(/\s+/);
+  const hex = [r, g, b].map((v) => Number(v).toString(16).padStart(2, '0')).join('');
+  return `\`#${hex}\` ${rest.join(' ')}`;
+}).join(' · ')}
+
+Sprite colors are sampled from the lumberjack sheet; ui colors extend it (warm woods, greens, paper, UI dark, red accent).
+`;
+for (const [group, title] of Object.entries(GROUPS)) {
+  const rows = manifest.filter((a) => a.group === group);
+  if (!rows.length) continue;
+  const sliced = rows.some((a) => slices[a.name]);
+  md += `\n## ${title}\n\n| Frame | Size | ${sliced ? '9-slice L / R / T / B | ' : ''}Use |\n|---|---|${sliced ? '---|' : ''}---|\n`;
+  for (const a of rows) {
+    const f = atlas.frames[a.name].sourceSize;
+    md += `| \`${a.name}\` | ${f.w}x${f.h} | ${sliced ? `${slices[a.name] || '-'} | ` : ''}${a.desc} |\n`;
+  }
+}
+writeFileSync('ART_UI.md', md);
+console.log(`Atlas ${OUT}/ui.png: ${Object.keys(atlas.frames).length} frames, ${Object.keys(slices).length} 9-slices. Wrote ART_UI.md`);

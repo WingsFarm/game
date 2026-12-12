@@ -8,6 +8,7 @@ import { formatClock, stockOf, StockSampler, storageCap, storedResources, timeTo
 import { truckProgress } from '../core/systems/truckSystem';
 import { Phase, WorkerState } from '../core/types';
 import { createText } from '../render/text';
+import { ProgressBar } from '../render/views/ProgressBar';
 import { WorkerSpot } from '../render/views/WorkerView';
 import { BUILDING_LOOK, COLORS, INTERIOR_COLORS, TRUCK_LOOK } from '../render/visuals';
 import { ScreenScene } from './ScreenScene';
@@ -16,6 +17,10 @@ interface Shelf {
   resource: string;
   label: Phaser.GameObjects.Text;
   crates: Phaser.GameObjects.Rectangle[];
+  /** Capacity bar next to the label. */
+  bar: ProgressBar;
+  barX: number;
+  barY: number;
 }
 
 const CRATE_W = 14;
@@ -65,7 +70,8 @@ export class WarehouseScene extends ScreenScene {
         const by = (row === 0 ? y0 + shelfH : y0 + shelfH / 2) - CRATE_H;
         boxes.push(this.add.rectangle(bx, by, CRATE_W, CRATE_H, r.color).setOrigin(0, 0).setStrokeStyle(1, 0x000000, 0.4));
       }
-      this.shelves.push({ resource: r.id, label, crates: boxes });
+      const barW = 50;
+      this.shelves.push({ resource: r.id, label, crates: boxes, bar: new ProgressBar(this, barW, 3, 'grow'), barX: x0 + shelfW - barW / 2 - 2, barY: y0 - 8 });
     });
 
     // Loading bay: the truck faces left (it drives out through the gate).
@@ -89,6 +95,7 @@ export class WarehouseScene extends ScreenScene {
       const shown = n <= 0 ? 0 : Math.max(1, Math.round((s.crates.length * Math.min(n, cap)) / cap));
       s.crates.forEach((c, i) => c.setVisible(i < shown));
       s.label.setText(`${RESOURCE_BY_ID[s.resource].name} ${n}/${cap}`).setColor(n >= cap ? COLORS.full : '#f0e6d2');
+      s.bar.update(s.barX, s.barY, n / cap, true, 3, n >= cap * 0.9 ? 'warn' : 'grow');
     }
 
     const sampler = this.registry.get('sampler') as StockSampler | undefined;

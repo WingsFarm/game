@@ -76,8 +76,32 @@ export const PILE = { cols: 3, itemW: 4, itemH: 2, gap: 1, maxShown: 24 };
 
 export const TRUCK_LOOK = { body: 0xc94f3d, cab: 0xe0e4ea, window: 0x6fa8d6, wheel: 0x222222 };
 
-/** Map status icons. */
+/** Map status icons: placeholder colors, and the UI kit icon shown in a speech bubble. */
 export const ICON_COLORS = { idle: 0xf2c94c, full: 0xe0533d, upgrade: 0x5fcf5f };
+export const STATUS_ICONS = { idle: 'icon_idle', full: 'icon_full', upgrade: 'icon_upgrade' };
+
+// --- UI kit icons (atlas frames, see ART_UI.md) -------------------------------------------------
+
+/** Top bar icon per resource kind (config/resources.ts kinds). */
+export const KIND_ICONS: Record<string, string> = { log: 'icon_log', material: 'icon_plank', part: 'icon_leg', product: 'icon_chair' };
+/** Bottom nav icon per nav id (config/screens.ts NAV + 'workers'). A new building adds one line. */
+export const NAV_ICONS: Record<string, string> = {
+  map: 'icon_nav_map',
+  forest: 'icon_nav_forest',
+  sawmill: 'icon_nav_sawmill',
+  workshop: 'icon_nav_workshop',
+  warehouse: 'icon_nav_warehouse',
+  workers: 'icon_nav_workers',
+};
+/** Progress bar fills: placeholder color + UI kit frame. */
+export const BAR_FILLS = {
+  grow: { color: 0x7ed957, frame: 'ui_progress_fill_green' },
+  work: { color: 0xe8d44d, frame: 'ui_progress_fill_yellow' },
+  chop: { color: 0xf2994a, frame: 'ui_progress_fill_orange' },
+  replant: { color: 0xc9e66b, frame: 'ui_progress_fill_lime' },
+  warn: { color: 0xe0533d, frame: 'ui_progress_fill_red' },
+};
+export type BarFill = keyof typeof BAR_FILLS;
 
 // --- Workers ---------------------------------------------------------------------------------
 
@@ -106,13 +130,9 @@ export const COLORS = {
   road: 0x8a7458,
   outline: 0x2a1a10,
   barBg: 0x1a1a1a,
-  growFill: 0x7ed957,
-  chopFill: 0xf2994a,
-  replantFill: 0xc9e66b,
-  workFill: 0xe8d44d,
   coin: 0xf2c94c,
   full: '#ff7b6b',
-  muted: '#9aa0aa',
+  muted: '#b8a99a',
   good: '#d8e6a0',
   bad: '#e07a6a',
   uiPanel: 0x1c1f26,

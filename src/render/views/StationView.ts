@@ -6,6 +6,7 @@ import { currentRecipe, jobProgress, StationStatus, stationStatus } from '../../
 import { GameState, StationState } from '../../core/types';
 import { createText } from '../text';
 import { onTap } from '../ui/input';
+import { nine, Panel, useArt } from '../ui/skin';
 import { COLORS, STATION_LOOK } from '../visuals';
 import { ProgressBar } from './ProgressBar';
 
@@ -35,7 +36,7 @@ export function statusText(s: StationStatus, workers: number): { text: string; c
  */
 export class StationView {
   private bench: Phaser.GameObjects.Container;
-  private chip: Phaser.GameObjects.Rectangle;
+  private chip: Panel;
   private chipText: Phaser.GameObjects.Text;
   private status: Phaser.GameObjects.Text;
   private bar: ProgressBar;
@@ -62,8 +63,12 @@ export class StationView {
     onTap(hit, () => onWork() && this.shake());
 
     const chipY = floorY - 112;
-    this.chip = scene.add.rectangle(x, chipY, 86, 18, COLORS.uiChip).setStrokeStyle(1, COLORS.uiPanelBorder).setDepth(4);
-    this.chipText = createText(scene, x, chipY, '').setOrigin(0.5, 0.5).setDepth(4);
+    const art = useArt(scene);
+    this.chip = (art
+      ? nine(scene, x - 43, chipY - 9, 86, 18, 'ui_button_wood')
+      : scene.add.rectangle(x, chipY, 86, 18, COLORS.uiChip).setStrokeStyle(1, COLORS.uiPanelBorder)
+    ).setDepth(4);
+    this.chipText = createText(scene, x, chipY - (art ? 1 : 0), '').setOrigin(0.5, 0.5).setDepth(4);
     onTap(this.chip, onOpen);
     this.status = createText(scene, x, chipY + 12, '', undefined, 8).setOrigin(0.5, 0).setDepth(4);
     this.bar = new ProgressBar(scene, 56, 3);

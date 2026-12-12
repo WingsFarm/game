@@ -10,8 +10,9 @@ import { WorkerState } from '../core/types';
 import { createGroup } from '../render/shapes';
 import { createText } from '../render/text';
 import { onTap } from '../render/ui/input';
+import { icon as kitIcon, UI_ATLAS, useArt } from '../render/ui/skin';
 import { WorkerSpot } from '../render/views/WorkerView';
-import { BUILDING_LOOK, COLORS, ICON_COLORS, TREE_VISUALS } from '../render/visuals';
+import { BUILDING_LOOK, COLORS, ICON_COLORS, STATUS_ICONS, TREE_VISUALS } from '../render/visuals';
 import { ScreenScene } from './ScreenScene';
 
 interface MapIcons {
@@ -75,10 +76,10 @@ export class MapScene extends ScreenScene {
       }
       createText(this, x + w / 2, G + 18, def.name, '#f0e6d2').setOrigin(0.5, 0);
       onTap(this.add.zone(x + w / 2, G - h / 2 - 6, w + 6, h + 24), () => this.goTo(id));
-      this.icons[id] = this.makeIcons(x + w / 2, G - h - 20);
+      this.icons[id] = this.makeIcons(x + w / 2, G - h - 10);
     }
     const wh = MAP_BUILDINGS[STORAGE_ID];
-    this.eta = createText(this, wh.x + 2, G - wh.h - 44, '', '#20303a', 8).setOrigin(0, 1);
+    this.eta = createText(this, wh.x + 2, G - wh.h - 38, '', '#20303a', 8).setOrigin(0, 1);
   }
 
   private legend(cx: number, y: number) {
@@ -89,12 +90,14 @@ export class MapScene extends ScreenScene {
     ];
     let x = cx - 100;
     for (const [kind, label] of items) {
-      this.icon(kind, x, y + 6);
+      if (useArt(this)) kitIcon(this, x, y + 6, STATUS_ICONS[kind]).setDepth(8);
+      else this.icon(kind, x, y + 6);
       createText(this, x + 9, y, label, '#20303a').setOrigin(0, 0);
       x += 70;
     }
   }
 
+  /** Placeholder status icon centered on (x, y). */
   private icon(kind: keyof MapIcons, x: number, y: number): Phaser.GameObjects.Container {
     const c = this.add.container(x, y).setDepth(8);
     if (kind === 'idle') c.add([this.add.circle(0, 0, 6, ICON_COLORS.idle).setStrokeStyle(1, 0x000000), createText(this, 0, 0, '!', '#222').setOrigin(0.5, 0.5)]);
@@ -103,8 +106,16 @@ export class MapScene extends ScreenScene {
     return c;
   }
 
-  private makeIcons(cx: number, y: number): MapIcons {
-    return { idle: this.icon('idle', cx, y), full: this.icon('full', cx, y), upgrade: this.icon('upgrade', cx, y) };
+  /** Status markers above a building; `bottom` = where the bubble's tail points. */
+  private makeIcons(cx: number, bottom: number): MapIcons {
+    const make = (kind: keyof MapIcons) => {
+      if (!useArt(this)) return this.icon(kind, cx, bottom - 10);
+      // Speech bubble (22x23, tail tip at the bottom center) holding the 16x16 icon at (3, 2).
+      const bubble = this.add.image(0, 0, UI_ATLAS.key, 'ui_bubble').setOrigin(0.5, 1);
+      const img = kitIcon(this, 0, -13, STATUS_ICONS[kind]);
+      return this.add.container(cx, bottom, [bubble, img]).setDepth(8);
+    };
+    return { idle: make('idle'), full: make('full'), upgrade: make('upgrade') };
   }
 
   protected refresh() {
@@ -114,7 +125,8 @@ export class MapScene extends ScreenScene {
       const shown = (['full', 'idle', 'upgrade'] as const).filter((k) => a[k]);
       (['idle', 'full', 'upgrade'] as const).forEach((k) => icons[k].setVisible(a[k]));
       const cx = MAP_BUILDINGS[id].x + MAP_BUILDINGS[id].w / 2;
-      shown.forEach((k, i) => (icons[k].x = cx + (i - (shown.length - 1) / 2) * 15));
+      const step = useArt(this) ? 24 : 15;
+      shown.forEach((k, i) => (icons[k].x = Math.round(cx + (i - (shown.length - 1) / 2) * step)));
     }
     for (const [id, rows] of this.floorWindows) {
       const built = builtFloors(state, id);

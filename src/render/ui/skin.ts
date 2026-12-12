@@ -1,0 +1,73 @@
+import Phaser from 'phaser';
+import { USE_PLACEHOLDERS } from '../../config/art';
+import { COLORS } from '../visuals';
+
+/**
+ * Pixel-art UI kit (ART_UI.md): one atlas exported from art/ui/*.aseprite. Panels and buttons are
+ * Phaser NineSlices; their margins come from the Aseprite slices stored in the atlas JSON, so editing
+ * a slice in Aseprite + `npm run art:ui:export` is all it takes. With USE_PLACEHOLDERS (or if the
+ * atlas failed to load) every helper falls back to the old flat shapes.
+ */
+export const UI_ATLAS = { key: 'ui', png: 'assets/ui/ui.png', json: 'assets/ui/ui.json' };
+
+export const useArt = (scene: Phaser.Scene) => !USE_PLACEHOLDERS && scene.textures.exists(UI_ATLAS.key);
+
+type Margins = { l: number; r: number; t: number; b: number };
+type AsepriteSlice = { name: string; keys: { bounds: { w: number; h: number }; center?: { x: number; y: number; w: number; h: number } }[] };
+
+let margins: Record<string, Margins> | null = null;
+function sliceOf(scene: Phaser.Scene, frame: string): Margins {
+  if (!margins) {
+    margins = {};
+    const data = scene.textures.get(UI_ATLAS.key).customData as { meta?: { slices?: AsepriteSlice[] } };
+    const meta = data.meta;
+    for (const s of meta?.slices ?? []) {
+      const { bounds: b, center: c } = s.keys[0];
+      if (c) margins[s.name] = { l: c.x, t: c.y, r: b.w - c.x - c.w, b: b.h - c.y - c.h };
+    }
+  }
+  return margins[frame] ?? { l: 0, r: 0, t: 0, b: 0 };
+}
+
+/** A NineSlice of an atlas frame, top-left at (x, y). Sizes are rounded so pixels stay square. */
+export function nine(scene: Phaser.Scene, x: number, y: number, w: number, h: number, frame: string): Phaser.GameObjects.NineSlice {
+  const m = sliceOf(scene, frame);
+  return scene.add
+    .nineslice(Math.round(x), Math.round(y), UI_ATLAS.key, frame, Math.round(w), Math.round(h), m.l, m.r, m.t, m.b)
+    .setOrigin(0, 0);
+}
+
+/** 16x16 icon centered on (x, y). */
+export function icon(scene: Phaser.Scene, x: number, y: number, name: string): Phaser.GameObjects.Image {
+  return scene.add.image(Math.round(x), Math.round(y), UI_ATLAS.key, name);
+}
+
+export type PanelKind = 'sheet' | 'popup' | 'top' | 'nav';
+const PANEL_FRAMES: Record<PanelKind, string> = { sheet: 'ui_panel_sheet', popup: 'ui_panel_popup', top: 'ui_bar_top', nav: 'ui_bar_nav' };
+export type Panel = Phaser.GameObjects.NineSlice | Phaser.GameObjects.Rectangle;
+
+/** Panel background, top-left at (x, y). Placeholder: flat rectangle with a 1px border. */
+export function panel(scene: Phaser.Scene, x: number, y: number, w: number, h: number, kind: PanelKind): Panel {
+  if (useArt(scene)) return nine(scene, x, y, w, h, PANEL_FRAMES[kind]);
+  const r = scene.add.rectangle(x, y, w, h, COLORS.uiPanel).setOrigin(0, 0);
+  return kind === 'top' ? r : r.setStrokeStyle(1, COLORS.uiPanelBorder);
+}
+
+/** Button looks: primary = green action, secondary = wood, active = selected tab / chosen option. */
+export type ButtonStyle = 'primary' | 'secondary' | 'active';
+export const BUTTON_FRAMES: Record<ButtonStyle, { up: string; down: string }> = {
+  primary: { up: 'ui_button_normal', down: 'ui_button_pressed' },
+  secondary: { up: 'ui_button_wood', down: 'ui_button_wood_pressed' },
+  active: { up: 'ui_button_active', down: 'ui_button_active' },
+};
+export const BUTTON_DISABLED = 'ui_button_disabled';
+/** Pressed frames drop the face by 2px; the label follows by this much. */
+export const PRESS_OFFSET = 1;
+export const PLACEHOLDER_BUTTON_COLORS: Record<ButtonStyle, number> = {
+  primary: COLORS.uiButton,
+  secondary: COLORS.uiTab,
+  active: COLORS.uiTabActive,
+};
+
+/** Text colors on the paper popup (the wooden panels keep the light default text). */
+export const PAPER_TEXT = { title: '#21101b', body: '#714736', highlight: '#3e6e34' };

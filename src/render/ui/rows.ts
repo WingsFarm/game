@@ -19,6 +19,7 @@ import { GameState } from '../../core/types';
 import { createText } from '../text';
 import { COLORS } from '../visuals';
 import { Button, makeButton } from './Button';
+import { useArt } from './skin';
 
 /** A row in a bottom sheet. Objects are positioned relative to the sheet container. */
 export interface Row {
@@ -30,7 +31,7 @@ export interface Row {
 const PAD = SCREEN.sheet.pad;
 const ROW_H = SCREEN.sheet.rowH;
 const flat = (...items: (Phaser.GameObjects.GameObject | Button)[]) =>
-  items.flatMap((i) => ('bg' in i && 'label' in i ? [i.bg, i.label] : [i as Phaser.GameObjects.GameObject]));
+  items.flatMap((i) => ('objects' in i ? i.objects : [i]));
 
 export function upgradeRow(scene: Phaser.Scene, y: number, w: number, def: UpgradeDef, onBuy: () => void): Row {
   const { w: bw, h: bh } = SCREEN.button;
@@ -91,7 +92,10 @@ export function recipeRow(scene: Phaser.Scene, y: number, w: number, stationId: 
   const buttons = recipes.map((r, i) => {
     const bx = PAD + (i % perRow) * (bw + PAD);
     const by = y + Math.floor(i / perRow) * (bh + 4);
-    return { r, b: makeButton(scene, bx, by, bw, bh, isRecipeLocked(r) ? `${r.name} (locked)` : r.name, () => onPick(r.id)) };
+    const locked = isRecipeLocked(r);
+    const art = useArt(scene);
+    const text = locked && !art ? `${r.name} (locked)` : r.name;
+    return { r, b: makeButton(scene, bx, by, bw, bh, text, () => onPick(r.id), { style: 'secondary', icon: locked ? 'icon_lock' : undefined, iconPos: 'left' }) };
   });
   const rows = Math.ceil(recipes.length / perRow);
   return {
@@ -100,7 +104,7 @@ export function recipeRow(scene: Phaser.Scene, y: number, w: number, stationId: 
     update(state) {
       const st = findStation(state, stationId);
       for (const { r, b } of buttons) {
-        b.setColor(st?.recipe === r.id ? COLORS.uiButtonHover : COLORS.uiTab);
+        b.setStyle(st?.recipe === r.id ? 'active' : 'secondary');
         b.setEnabled(!isRecipeLocked(r));
       }
     },

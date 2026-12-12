@@ -16,9 +16,10 @@ import { GameState } from '../core/types';
 import { GameContext, getContext } from '../GameContext';
 import { createText } from '../render/text';
 import { Button, makeButton } from '../render/ui/Button';
+import { icon, PAPER_TEXT, panel, useArt } from '../render/ui/skin';
 import { recipeRow, roleRow, Row, stationUpgradeRow, textRow, upgradeRow } from '../render/ui/rows';
 import { statusText } from '../render/views/StationView';
-import { COLORS } from '../render/visuals';
+import { COLORS, KIND_ICONS, NAV_ICONS } from '../render/visuals';
 
 type SheetSpec = { kind: 'upgrades'; building: string } | { kind: 'workers' } | { kind: 'station'; id: string };
 
@@ -45,7 +46,8 @@ export class HudScene extends Phaser.Scene {
   private ctx!: GameContext;
   private screenId = 'map';
   private coinText!: Phaser.GameObjects.Text;
-  private groups: { kind: string; label: string; icon: Phaser.GameObjects.Rectangle; text: Phaser.GameObjects.Text }[] = [];
+  private groups: { kind: string; label: string; icon: Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle; text: Phaser.GameObjects.Text }[] = [];
+  private art = false;
   private navButtons: Record<string, Button> = {};
   private upgradesButton!: Button;
   private sheet: { spec: SheetSpec; key: string; container: Phaser.GameObjects.Container; rows: Row[]; top: number } | null = null;
@@ -60,11 +62,15 @@ export class HudScene extends Phaser.Scene {
 
   create() {
     this.ctx = getContext(this);
+    this.art = useArt(this);
     this.lastCoins = this.ctx.state.coins;
     this.registry.set('sampler', this.sampler);
     this.buildTopBar();
     this.buildNav();
-    this.upgradesButton = makeButton(this, W - 88, SCREEN.view.y + 6, 82, 22, 'Upgrades', () => this.toggleSheet({ kind: 'upgrades', building: this.screenId }));
+    this.upgradesButton = makeButton(this, W - 88, SCREEN.view.y + 6, 82, 22, 'Upgrades', () => this.toggleSheet({ kind: 'upgrades', building: this.screenId }), {
+      icon: 'icon_upgrade',
+      iconPos: 'left',
+    });
 
     this.registry.set('uiBlocks', (x: number, y: number) => {
       if (this.popup) return true;
@@ -104,11 +110,11 @@ export class HudScene extends Phaser.Scene {
       this.nextSample = sim.time + 1;
     }
     this.updateTopBar(state);
-    for (const n of NAV) this.navButtons[n.id].setColor(n.id === this.screenId ? COLORS.uiTabActive : COLORS.uiTab);
-    this.navButtons.workers.setColor(this.sheet?.spec.kind === 'workers' ? COLORS.uiTabActive : COLORS.uiTab);
+    for (const n of NAV) this.navButtons[n.id].setStyle(n.id === this.screenId ? 'active' : 'secondary');
+    this.navButtons.workers.setStyle(this.sheet?.spec.kind === 'workers' ? 'active' : 'secondary');
     const inBuilding = this.screenId !== 'map';
     this.upgradesButton.setVisible(inBuilding);
-    if (inBuilding) this.upgradesButton.setColor(buildingAlerts(state, this.screenId).upgrade ? COLORS.uiButton : COLORS.uiTab);
+    if (inBuilding) this.upgradesButton.setStyle(buildingAlerts(state, this.screenId).upgrade ? 'primary' : 'secondary');
     if (this.sheet) {
       const key = this.sheetKey(this.sheet.spec);
       if (key !== this.sheet.key) this.openSheet(this.sheet.spec, false);
@@ -131,14 +137,16 @@ export class HudScene extends Phaser.Scene {
 
   private buildTopBar() {
     const h = SCREEN.topBarH;
-    this.add.rectangle(0, 0, W, h, COLORS.uiPanel).setOrigin(0, 0);
-    this.add.circle(10, h / 2, 5, COLORS.coin);
-    this.coinText = createText(this, 18, h / 2, '').setOrigin(0, 0.5);
+    const cy = this.art ? 10 : h / 2; // the kit's bar has a 5px ledge at the bottom
+    panel(this, 0, 0, W, h, 'top');
+    if (this.art) icon(this, 11, cy, 'icon_coins');
+    else this.add.circle(10, cy, 5, COLORS.coin);
+    this.coinText = createText(this, this.art ? 21 : 18, cy, '').setOrigin(0, 0.5);
     this.groups = RESOURCE_GROUPS.map((g) => ({
       kind: g.kind,
       label: g.label,
-      icon: this.add.rectangle(0, h / 2, 7, 7, RESOURCES.find((r) => r.kind === g.kind)!.color),
-      text: createText(this, 0, h / 2, '', undefined, 9).setOrigin(0, 0.5),
+      icon: this.art ? icon(this, 0, cy, KIND_ICONS[g.kind]) : this.add.rectangle(0, cy, 7, 7, RESOURCES.find((r) => r.kind === g.kind)!.color),
+      text: createText(this, 0, cy, '', undefined, this.art ? 10 : 9).setOrigin(0, 0.5),
     }));
   }
 
@@ -148,22 +156,29 @@ export class HudScene extends Phaser.Scene {
     const kindOf = Object.fromEntries(RESOURCES.map((r) => [r.id, r.kind]));
     const totals: Record<string, number> = {};
     for (const [res, n] of Object.entries(state.stock)) totals[kindOf[res]] = (totals[kindOf[res]] ?? 0) + n;
+    // Art mode: the icon says what the group is, so only the number is shown.
+    const iconW = this.art ? 17 : 6;
     for (const g of this.groups) {
-      g.icon.setPosition(x + 3, SCREEN.topBarH / 2);
-      g.text.setPosition(x + 9, SCREEN.topBarH / 2).setText(`${g.label} ${totals[g.kind] ?? 0}`);
-      x += g.text.width + 17;
+      g.icon.setX(x + Math.floor(iconW / 2));
+      g.text.setX(x + iconW + 2).setText(this.art ? String(totals[g.kind] ?? 0) : `${g.label} ${totals[g.kind] ?? 0}`);
+      x += iconW + 2 + g.text.width + (this.art ? 14 : 11);
     }
     this.navButtons.workers.label.setText(state.workers.length ? `Crew ${state.workers.length}` : 'Workers');
   }
 
   private buildNav() {
     const { y, h } = SCREEN.nav;
-    this.add.rectangle(0, y, W, h, COLORS.uiPanel).setOrigin(0, 0).setStrokeStyle(1, COLORS.uiPanelBorder);
+    panel(this, 0, y, W, h, 'nav');
     const items = [...NAV, { id: 'workers', label: 'Workers' }];
     const bw = W / items.length;
     items.forEach((n, i) => {
       const onPress = n.id === 'workers' ? () => this.toggleSheet({ kind: 'workers' }) : () => this.goTo(n.id);
-      this.navButtons[n.id] = makeButton(this, Math.round(i * bw) + 1, y + 4, Math.round(bw) - 2, h - 8, n.label, onPress).setColor(COLORS.uiTab);
+      const x0 = Math.round(i * bw) + 1;
+      this.navButtons[n.id] = makeButton(this, x0, y + 6, Math.round((i + 1) * bw) - x0 - 1, h - 9, n.label, onPress, {
+        style: 'secondary',
+        icon: NAV_ICONS[n.id],
+        textSize: this.art ? 9 : undefined,
+      });
     });
   }
 
@@ -222,11 +237,14 @@ export class HudScene extends Phaser.Scene {
 
     const h = Math.min(SCREEN.sheet.maxH, y + PAD);
     const top = SCREEN.nav.y - h;
-    const bg = this.add.rectangle(0, 0, W, h, COLORS.uiPanel).setOrigin(0, 0).setStrokeStyle(1, COLORS.uiPanelBorder).setInteractive();
-    const grab = this.add.rectangle(W / 2, 4, 36, 3, COLORS.uiPanelBorder).setOrigin(0.5, 0);
-    const titleText = createText(this, PAD + 2, 9, title);
-    const close = makeButton(this, W - PAD - 26, 5, 26, 20, 'X', () => this.closeSheet());
-    const container = this.add.container(0, animate ? SCREEN.nav.y : top, [bg, grab, titleText, close.bg, close.label, ...rows.flatMap((r) => r.objects)]).setDepth(100);
+    const bg = panel(this, 0, 0, W, h, 'sheet').setInteractive();
+    // The kit's sheet has a nailed rim on top instead of a grab handle.
+    const deco = this.art ? [] : [this.add.rectangle(W / 2, 4, 36, 3, COLORS.uiPanelBorder).setOrigin(0.5, 0)];
+    const titleText = createText(this, PAD + 2, this.art ? 11 : 9, title);
+    const close = this.art
+      ? makeButton(this, W - PAD - 20, 8, 20, 20, '', () => this.closeSheet(), { style: 'secondary', icon: 'icon_close' })
+      : makeButton(this, W - PAD - 26, 5, 26, 20, 'X', () => this.closeSheet());
+    const container = this.add.container(0, animate ? SCREEN.nav.y : top, [bg, ...deco, titleText, ...close.objects, ...rows.flatMap((r) => r.objects)]).setDepth(100);
     if (animate) this.tweens.add({ targets: container, y: top, duration: 160, ease: 'Quad.easeOut' });
     this.sheet = { spec, key: this.sheetKey(spec), container, rows, top };
     rows.forEach((r) => r.update(state));
@@ -266,16 +284,18 @@ export class HudScene extends Phaser.Scene {
     const h = 108;
     const cy = SCREEN.height / 2;
     const dim = this.add.rectangle(0, 0, W, SCREEN.height, 0x000000, 0.55).setOrigin(0, 0).setInteractive();
-    const box = this.add.rectangle(W / 2, cy, w, h, COLORS.uiPanel).setStrokeStyle(1, COLORS.uiPanelBorder);
     const top = cy - h / 2;
-    const title = createText(this, W / 2, top + 10, 'While you were away').setOrigin(0.5, 0);
-    const away = createText(this, W / 2, top + 28, `Away ${formatDuration(report.seconds)}`, COLORS.muted).setOrigin(0.5, 0);
-    const gains = createText(this, W / 2, top + 44, `+${Math.floor(report.coins)} coins  ·  ${report.sold} sold`, '#f2c94c').setOrigin(0.5, 0);
+    const box = panel(this, W / 2 - w / 2, top, w, h, 'popup');
+    // Art mode: dark ink on the paper card.
+    const ink = this.art ? PAPER_TEXT : { title: undefined, body: COLORS.muted, highlight: '#f2c94c' };
+    const title = createText(this, W / 2, top + 10, 'While you were away', ink.title).setOrigin(0.5, 0);
+    const away = createText(this, W / 2, top + 28, `Away ${formatDuration(report.seconds)}`, ink.body).setOrigin(0.5, 0);
+    const gains = createText(this, W / 2, top + 44, `+${Math.floor(report.coins)} coins  ·  ${report.sold} sold`, ink.highlight).setOrigin(0.5, 0);
     const ok = makeButton(this, W / 2 - 34, top + h - 32, 68, 24, 'Collect', () => {
       this.popup?.destroy();
       this.popup = null;
       this.registry.set('offlineReport', null);
     });
-    this.popup = this.add.container(0, 0, [dim, box, title, away, gains, ok.bg, ok.label]).setDepth(1000);
+    this.popup = this.add.container(0, 0, [dim, box, title, away, gains, ...ok.objects]).setDepth(1000);
   }
 }

@@ -9,7 +9,9 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "art": "node scripts/build-art.mjs",
-    "art:export": "node scripts/build-art.mjs --export-only"
+    "art:export": "node scripts/build-art.mjs --export-only",
+    "art:ui": "node scripts/build-ui.mjs",
+    "art:ui:export": "node scripts/build-ui.mjs --export-only"
   },
   "dependencies": {
     "phaser": "^4.3.0"
