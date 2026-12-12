@@ -1,4 +1,5 @@
 import { BALANCE } from './balance';
+import { RECIPES } from './recipes';
 
 /** What buying one level does. Stat effects are read by core/stats.ts, builders by upgradeSystem. */
 export type UpgradeEffect =
@@ -21,8 +22,10 @@ export interface UpgradeDef {
   id: string;
   name: string;
   desc: string;
-  /** Bottom sheet that lists it: a building id, or 'workers'. */
+  /** Bottom sheet that lists it: a building id, 'workers', or 'recipes' (bought in the station popup). */
   sheet: string;
+  /** Bought from the button in the building's next empty station slot, not listed in the sheet. */
+  slotButton?: boolean;
   /** Coins at level 0. */
   cost: number;
   costScale: number;
@@ -48,9 +51,7 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'addOakPlot', name: 'Add Oak Plot', desc: '+1 oak plot', sheet: 'forest', ...B.addOakPlot, requires: { upgrade: 'unlockOak', level: 1 }, effect: { type: 'addPlot', tree: 'oak' } },
 
   { id: 'sawmillSpeed', name: 'Sharper Blades', desc: 'Saws work faster', sheet: 'sawmill', ...B.sawmillSpeed, effect: { type: 'buildingSpeed', building: 'sawmill', perLevel: B.sawmillSpeed.perLevel } },
-  { id: 'addSaw', name: 'Add Saw', desc: '+1 saw station', sheet: 'sawmill', ...B.addSaw, effect: { type: 'addStation', building: 'sawmill' } },
-  { id: 'unlockOakBoard', name: 'Oak Boards', desc: 'Saw: 1 oak log -> 3 boards', sheet: 'sawmill', ...B.unlockOakBoard, requires: { upgrade: 'unlockOak', level: 1 }, effect: { type: 'unlockRecipe', recipe: 'oakBoard' } },
-  { id: 'unlockBeam', name: 'Beams', desc: 'Saw: 3 pine logs -> 1 beam', sheet: 'sawmill', ...B.unlockBeam, effect: { type: 'unlockRecipe', recipe: 'beam' } },
+  { id: 'addSaw', name: 'Add Saw', desc: '+1 saw station', sheet: 'sawmill', ...B.addSaw, slotButton: true, effect: { type: 'addStation', building: 'sawmill' } },
 
   { id: 'workshopSpeed', name: 'Better Tools', desc: 'Stations work faster', sheet: 'workshop', ...B.workshopSpeed, effect: { type: 'buildingSpeed', building: 'workshop', perLevel: B.workshopSpeed.perLevel } },
   { id: 'workshopFloor', name: 'Build Floor', desc: 'Next floor of stations', sheet: 'workshop', ...B.workshopFloor, effect: { type: 'addFloor', building: 'workshop' } },
@@ -58,6 +59,21 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'warehouseCapacity', name: 'Bigger Warehouse', desc: '+50% storage', sheet: 'warehouse', ...B.warehouseCapacity, effect: { type: 'storage', perLevel: B.warehouseCapacity.perLevel } },
   { id: 'truckLoad', name: 'Truck Load', desc: '+1 per trip', sheet: 'warehouse', ...B.truckLoad, effect: { type: 'truckLoad', perLevel: B.truckLoad.perLevel } },
   { id: 'truckPrice', name: 'Better Deals', desc: '+10% sell price', sheet: 'warehouse', ...B.truckPrice, effect: { type: 'truckPrice', perLevel: B.truckPrice.perLevel } },
+
+
+  // One-time recipe unlocks, generated from recipes with an unlockCost.
+  ...RECIPES.filter((r) => r.unlockCost).map(
+    (r): UpgradeDef => ({
+      id: `recipe_${r.id}`,
+      name: r.name,
+      desc: `Unlock recipe: ${r.name}`,
+      sheet: 'recipes',
+      cost: r.unlockCost!,
+      costScale: 1,
+      maxLevel: 1,
+      effect: { type: 'unlockRecipe', recipe: r.id },
+    }),
+  ),
 ];
 
 export const UPGRADE_BY_ID: Record<string, UpgradeDef> = Object.fromEntries(UPGRADES.map((u) => [u.id, u]));

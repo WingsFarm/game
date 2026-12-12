@@ -1,11 +1,13 @@
 import Phaser from 'phaser';
-import { recipesFor } from '../../config/recipes';
+import { RecipeDef, recipesFor } from '../../config/recipes';
+import { RESOURCE_BY_ID } from '../../config/resources';
 import { ROLES } from '../../config/roles';
 import { SCREEN } from '../../config/screens';
 import { UpgradeDef } from '../../config/upgrades';
 import { findStation } from '../../core/GameState';
 import { stationSpeed } from '../../core/stats';
-import { isRecipeLocked } from '../../core/systems/stationSystem';
+import { currentRecipe } from '../../core/systems/stationSystem';
+import { isRecipeLocked, recipeUnlock } from '../../core/unlocks';
 import {
   canBuy,
   canBuyStation,
@@ -18,7 +20,7 @@ import {
 } from '../../core/systems/upgradeSystem';
 import { GameState } from '../../core/types';
 import { createText } from '../text';
-import { COLORS } from '../visuals';
+import { COLORS, TEXT_STYLE } from '../visuals';
 import { Button, makeButton } from './Button';
 import { useArt } from './skin';
 
@@ -131,6 +133,65 @@ export function stationUpgradeRow(scene: Phaser.Scene, y: number, w: number, sta
       }
       button.setEnabled(canBuyStation(state, st));
       button.label.setText(stationMaxed(st) ? 'MAX' : 'BUY');
+    },
+  };
+}
+
+/** "1 Pine Log -> 1 Cut Board" (ASCII: the pixel font has no arrows). */
+const bag = (items: Record<string, number>) =>
+  Object.entries(items)
+    .map(([id, n]) => `${n} ${RESOURCE_BY_ID[id]?.name ?? id}`)
+    .join(' + ');
+export const recipeIO = (r: RecipeDef) => `${bag(r.input)} -> ${bag(r.output)}`;
+
+/**
+ * One line of a station's recipe list: name + time, what goes in and what comes out, and a button:
+ * MAKING (the chosen one), MAKE (unlocked), or the unlock price (locked). Fires on release so the
+ * list can be dragged.
+ */
+export function recipeListRow(
+  scene: Phaser.Scene,
+  y: number,
+  w: number,
+  stationId: string,
+  r: RecipeDef,
+  onPick: () => void,
+  onUnlock: () => void,
+): Row {
+  const H = 38;
+  const bw = 66;
+  const bh = SCREEN.button.h;
+  const unlock = recipeUnlock(r.id);
+  const line = scene.add.rectangle(PAD, y + H - 1, w - PAD * 2, 1, 0x000000, 0.18).setOrigin(0, 0);
+  const name = createText(scene, PAD + 2, y + 5, r.name);
+  const time = createText(scene, PAD + 2 + name.width + 6, y + 7, `${r.time}s`, COLORS.muted, 9);
+  const io = createText(scene, PAD + 2, y + 21, recipeIO(r), COLORS.muted, 9);
+  let locked = false;
+  // Non-empty label so the lock icon sits left of the text (an empty label centers the icon).
+  const button = makeButton(scene, w - PAD - bw, y + (H - bh) / 2, bw, bh, ' ', () => (locked ? onUnlock() : onPick()), {
+    style: 'secondary',
+    icon: unlock ? 'icon_lock' : undefined,
+    iconPos: 'left',
+    tapOnRelease: true,
+  });
+  return {
+    height: H,
+    objects: flat(line, name, time, io, button),
+    update(state) {
+      locked = isRecipeLocked(state, r);
+      const chosen = !locked && currentRecipe(state, findStation(state, stationId)!)?.id === r.id;
+      button.icon?.setVisible(locked);
+      // Lock icon sits left of the price; centered label otherwise.
+      button.label.setX(Math.round(w - PAD - bw / 2 + (locked && button.icon ? 8 : 0)));
+      if (locked) {
+        const cost = unlock ? getCost(state, unlock) : 0;
+        button.label.setText(unlock ? `${cost}c` : 'Locked');
+        button.setStyle('primary').setEnabled(!!unlock && canBuy(state, unlock));
+      } else {
+        button.label.setText(chosen ? 'MAKING' : 'MAKE');
+        button.setStyle(chosen ? 'active' : 'secondary').setEnabled(true);
+      }
+      name.setColor(locked ? COLORS.muted : TEXT_STYLE.color);
     },
   };
 }

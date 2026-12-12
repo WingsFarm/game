@@ -21,6 +21,8 @@ export interface ButtonOptions {
   icon?: string;
   iconPos?: 'top' | 'left';
   textSize?: number;
+  /** Fire on release, and only if the pointer didn't drag: for buttons inside scrolling lists. */
+  tapOnRelease?: boolean;
 }
 
 /**
@@ -81,17 +83,26 @@ export function makeButton(
     bg.on('pointerover', () => enabled && style === 'primary' && (bg as Phaser.GameObjects.Rectangle).setFillStyle(COLORS.uiButtonHover));
     bg.on('pointerout', () => enabled && paint());
   }
+  let downHere = false;
   bg.on('pointerdown', () => {
     if (!enabled) return;
+    downHere = true;
     if (art) {
       pressed = true;
       paint();
       scene.time.delayedCall(120, release);
     }
-    onPress();
+    if (!opts.tapOnRelease) onPress();
   });
-  bg.on('pointerup', release);
-  bg.on('pointerout', release);
+  bg.on('pointerup', (p: Phaser.Input.Pointer) => {
+    if (opts.tapOnRelease && downHere && enabled && p.getDistance() <= 8) onPress();
+    downHere = false;
+    release();
+  });
+  bg.on('pointerout', () => {
+    downHere = false;
+    release();
+  });
 
   const objects: Phaser.GameObjects.GameObject[] = [bg, ...(iconImg ? [iconImg] : []), label];
   const button: Button = {

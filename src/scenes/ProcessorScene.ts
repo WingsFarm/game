@@ -4,12 +4,15 @@ import { FLOOR_HEIGHT, INSIDE_SCALE, INTERIOR } from '../config/layout';
 import { SCREEN } from '../config/screens';
 import { tapDock, tapStation } from '../core/actions';
 import { builtFloors, findStation, stationsIn } from '../core/GameState';
+import { buyUpgrade, canBuy, getCost, isMaxed } from '../core/systems/upgradeSystem';
 import { WorkerState } from '../core/types';
 import { createText, UIText } from '../render/text';
-import { onTap } from '../render/ui/input';
+import { Button, makeButton } from '../render/ui/Button';
+import { isBlocked, onTap } from '../render/ui/input';
 import { PileView } from '../render/views/PileView';
 import { StationView } from '../render/views/StationView';
 import { WorkerSpot } from '../render/views/WorkerView';
+import { STATION_TYPES } from '../config/stations';
 import { UPGRADES } from '../config/upgrades';
 import { PROPS_ATLAS, useProps } from '../render/ui/skin';
 import { BUILDING_ART, BUILDING_LOOK, BuildingArt, COLORS, INTERIOR_COLORS, STATION_ART } from '../render/visuals';
@@ -27,6 +30,8 @@ export class ProcessorScene extends ScreenScene {
   private stationViews = new Map<string, StationView>();
   private floorOverlays: Vis[][] = [];
   private emptySlots: Vis[][] = [];
+  /** "New Saw" + price button, shown in the next empty slot when the building's addStation upgrade is a slot button. */
+  private slotBuy: { title: UIText; button: Button }[] = [];
   private dock!: PileView;
   private groundY = 0;
   private floorH = 0;
@@ -41,6 +46,7 @@ export class ProcessorScene extends ScreenScene {
     this.stationViews = new Map();
     this.floorOverlays = [];
     this.emptySlots = [];
+    this.slotBuy = [];
     super.create();
   }
 
@@ -98,6 +104,14 @@ export class ProcessorScene extends ScreenScene {
           const box = this.add.rectangle(x, bottom - SLAB - 22, 64, 40).setStrokeStyle(1, 0xffffff, 0.25);
           const label = createText(this, x, bottom - SLAB - 22, 'Empty slot', COLORS.muted, 8).setOrigin(0.5, 0.5);
           this.emptySlots[i] = [box, label];
+        }
+        const buy = this.slotUpgrade();
+        if (buy) {
+          const top = bottom - SLAB - 62;
+          const title = createText(this, x, top, `New ${STATION_TYPES[s.type].name}`).setOrigin(0.5, 0.5).setDepth(3);
+          const button = makeButton(this, x - 36, top + 10, 72, 24, ' ', () => this.buySlot(buy.id), { icon: 'icon_coins', iconPos: 'left', tapOnRelease: true });
+          button.objects.forEach((o) => (o as unknown as Phaser.GameObjects.Components.Depth).setDepth(3));
+          this.slotBuy[i] = { title, button };
         }
       });
 
@@ -176,7 +190,18 @@ export class ProcessorScene extends ScreenScene {
   /** Label for an empty station slot: the upgrade that builds it. */
   private slotHint(): string {
     const u = UPGRADES.find((d) => d.effect.type === 'addStation' && d.effect.building === this.building);
+    if (u?.slotButton) return 'Locked';
     return u ? `Buy ${u.name}` : 'Empty slot';
+  }
+
+  /** The addStation upgrade bought from the empty slot itself, if this building has one. */
+  private slotUpgrade() {
+    return UPGRADES.find((d) => d.slotButton && d.effect.type === 'addStation' && d.effect.building === this.building);
+  }
+
+  private buySlot(id: string) {
+    if (isBlocked(this, this.input.activePointer)) return;
+    if (buyUpgrade(this.ctx.state, id)) this.ctx.save();
   }
 
   /** Ladder up through the slab from the floor below (decor: workers just appear upstairs). */
@@ -211,7 +236,23 @@ export class ProcessorScene extends ScreenScene {
       view.update(state, st);
     }
     const builtSlots = stationsIn(state, this.building).length;
-    this.emptySlots.forEach((objs, i) => objs?.forEach((o) => o.setVisible(i >= builtSlots && slots[i].floor < built)));
+    const buy = this.slotUpgrade();
+    const canAdd = !!buy && !isMaxed(state, buy);
+    this.emptySlots.forEach((objs, i) => {
+      const empty = i >= builtSlots && slots[i].floor < built;
+      // The next slot shows the buy button instead of its "Locked" label.
+      objs?.forEach((o, k) => o.setVisible(empty && !(k === 1 && canAdd && i === builtSlots)));
+    });
+    this.slotBuy.forEach((b, i) => {
+      if (!b) return;
+      const show = canAdd && i === builtSlots && slots[i].floor < built;
+      b.title.setVisible(show);
+      b.button.setVisible(show);
+      if (!show) return;
+      const cost = getCost(state, buy!);
+      b.button.label.setText(`${cost}c`);
+      b.button.setEnabled(canBuy(state, buy!));
+    });
     this.floorOverlays.forEach((objs, f) => objs.forEach((o) => o.setVisible(f >= built)));
     this.dock.update(state.buildings[this.building].dock, BUILDINGS[this.building].dockCapacity);
   }

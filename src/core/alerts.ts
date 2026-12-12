@@ -36,7 +36,7 @@ export function buildingAlerts(state: GameState, id: string): BuildingAlerts {
     const unplanted = plots.some((p) => p.stage === STUMP && p.claimedBy === null);
     idle = (!full && grown.some((p) => p.claimedBy === null)) || unplanted || waitingAt(state, id) >= 4;
   } else {
-    full = storedResources().some((r) => isFull(state, r.id));
+    full = storedResources(state).some((r) => isFull(state, r.id));
   }
   const upgrade =
     UPGRADES.some((u) => u.sheet === id && canBuy(state, u)) || stationsIn(state, id).some((st) => canBuyStation(state, st));

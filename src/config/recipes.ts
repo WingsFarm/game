@@ -11,18 +11,28 @@ export interface RecipeDef {
   output: Record<string, number>;
   /** Seconds per batch at speed 1. */
   time: number;
+  /** Coins to unlock it (bought in the station popup). Omitted = available from the start. */
+  unlockCost?: number;
 }
 
 const R = BALANCE.recipes;
 
 /**
  * Order here = order in the station's recipe picker. Some start locked: a locked product output
- * (products.ts) or an 'unlockRecipe' upgrade not bought yet (upgrades.ts). See isRecipeLocked in core.
+ * (products.ts), or an unlockCost not paid yet (each becomes an 'unlockRecipe' upgrade in upgrades.ts).
+ * See core/unlocks.ts.
  */
 export const RECIPES: RecipeDef[] = [
   { id: 'board', name: 'Cut Board', station: 'saw', ...R.board },
   { id: 'oakBoard', name: 'Oak Boards', station: 'saw', ...R.oakBoard },
   { id: 'beam', name: 'Beam', station: 'saw', ...R.beam },
+  { id: 'slat', name: 'Slats', station: 'saw', ...R.slat },
+  { id: 'post', name: 'Fence Post', station: 'saw', ...R.post },
+  { id: 'dowel', name: 'Dowels', station: 'saw', ...R.dowel },
+  { id: 'shingle', name: 'Shingles', station: 'saw', ...R.shingle },
+  { id: 'oakBeam', name: 'Oak Beams', station: 'saw', ...R.oakBeam },
+  { id: 'veneer', name: 'Veneer', station: 'saw', ...R.veneer },
+  { id: 'sleeper', name: 'Sleeper', station: 'saw', ...R.sleeper },
   { id: 'leg', name: 'Legs', station: 'part', ...R.leg },
   { id: 'seat', name: 'Seat', station: 'part', ...R.seat },
   { id: 'backrest', name: 'Backrest', station: 'part', ...R.backrest },

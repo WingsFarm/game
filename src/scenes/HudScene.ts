@@ -4,38 +4,54 @@ import { BUILDINGS, stationSlots } from '../config/buildings';
 import { RecipeDef, recipesFor } from '../config/recipes';
 import { RESOURCE_BY_ID, RESOURCE_GROUPS, RESOURCES } from '../config/resources';
 import { ROLES } from '../config/roles';
-import { NAV, SCREEN } from '../config/screens';
+import { NAV, RES, SCREEN } from '../config/screens';
 import { STATION_TYPES } from '../config/stations';
 import { UPGRADES } from '../config/upgrades';
 import { buildingAlerts } from '../core/alerts';
 import { changeRole, findStation, rolesUnlocked } from '../core/GameState';
 import { applyOfflineProgress, OfflineReport } from '../core/offline';
 import { StockSampler } from '../core/storage';
-import { currentRecipe, isRecipeLocked, setRecipe, stationStatus } from '../core/systems/stationSystem';
+import { currentRecipe, setRecipe, stationStatus } from '../core/systems/stationSystem';
+import { isRecipeLocked } from '../core/unlocks';
 import { buyStationUpgrade, buyUpgrade, isMaxed, isVisible } from '../core/systems/upgradeSystem';
+import { recipeUnlock } from '../core/unlocks';
 import { GameState } from '../core/types';
 import { GameContext, getContext } from '../GameContext';
 import { createText, UIText } from '../render/text';
 import { Button, makeButton } from '../render/ui/Button';
 import { icon, PAPER_TEXT, panel, useArt } from '../render/ui/skin';
-import { recipeRow, roleRow, Row, stationUpgradeRow, textRow, upgradeRow } from '../render/ui/rows';
+import { recipeListRow, recipeRow, roleRow, Row, stationUpgradeRow, textRow, upgradeRow } from '../render/ui/rows';
 import { statusText } from '../render/views/StationView';
 import { COLORS, KIND_ICONS, NAV_ICONS } from '../render/visuals';
-import { layoutCamera } from '../render/resolution';
+import { layoutCamera, layoutPoint } from '../render/resolution';
 
 type SheetSpec = { kind: 'upgrades'; building: string } | { kind: 'workers' } | { kind: 'station'; id: string };
 
 const W = SCREEN.width;
 const PAD = SCREEN.sheet.pad;
 const HEADER_H = 30;
+/** Scrolling sheet bodies live at this x, drawn by their own clipping camera (off the main camera's view). */
+const LIST_X = 10000;
+
+/** The scrolling part of an open sheet: rows drawn by a camera clipped to the body area. */
+interface SheetScroll {
+  content: Phaser.GameObjects.Container;
+  cam: Phaser.Cameras.Scene2D.Camera;
+  thumb: Phaser.GameObjects.Rectangle;
+  /** Sheet-local y where the scrolling part starts, and its visible height. */
+  viewTop: number;
+  viewH: number;
+  contentH: number;
+  scroll: number;
+}
 
 /** "1 Pine Log -> 1 Cut Board, 2s" (ASCII: the pixel font has no arrows). */
 const items = (bag: Record<string, number>) => Object.entries(bag).map(([id, n]) => `${n} ${RESOURCE_BY_ID[id]?.name ?? id}`).join(' + ');
 const recipeLine = (r: RecipeDef) => `${items(r.input)} -> ${items(r.output)}, ${r.time}s`;
 
-/** Upgrades listed in a sheet: prerequisites met, one-time unlocks disappear once bought. */
+/** Upgrades listed in a sheet: prerequisites met, one-time unlocks disappear once bought, slot buttons live in the building. */
 const sheetUpgrades = (state: GameState, sheet: string) =>
-  UPGRADES.filter((u) => u.sheet === sheet && isVisible(state, u) && !(u.maxLevel === 1 && isMaxed(state, u)));
+  UPGRADES.filter((u) => u.sheet === sheet && !u.slotButton && isVisible(state, u) && !(u.maxLevel === 1 && isMaxed(state, u)));
 
 const formatDuration = (s: number) => {
   const h = Math.floor(s / 3600);
@@ -56,7 +72,7 @@ export class HudScene extends Phaser.Scene {
   private art = false;
   private navButtons: Record<string, Button> = {};
   private upgradesButton!: Button;
-  private sheet: { spec: SheetSpec; key: string; container: Phaser.GameObjects.Container; rows: Row[]; top: number } | null = null;
+  private sheet: { spec: SheetSpec; key: string; container: Phaser.GameObjects.Container; rows: Row[]; top: number; scroll: SheetScroll | null } | null = null;
   private popup: Phaser.GameObjects.Container | null = null;
   private sampler = new StockSampler();
   private nextSample = 0;
@@ -87,6 +103,7 @@ export class HudScene extends Phaser.Scene {
       return b.visible && x >= b.x && x < b.x + b.width && y >= b.y && y < b.y + b.height;
     });
 
+    this.setupSheetScroll();
     this.time.addEvent({ delay: BALANCE.autosaveInterval * 1000, loop: true, callback: () => this.ctx.save() });
     // Back from the background (tab hidden / app paused): catch up like an offline session.
     const onResume = (_game: Phaser.Game, pausedMs: number) => {
@@ -124,8 +141,9 @@ export class HudScene extends Phaser.Scene {
     if (inBuilding) this.upgradesButton.setStyle(buildingAlerts(state, this.screenId).upgrade ? 'primary' : 'secondary');
     if (this.sheet) {
       const key = this.sheetKey(this.sheet.spec);
-      if (key !== this.sheet.key) this.openSheet(this.sheet.spec, false);
+      if (key !== this.sheet.key) this.openSheet(this.sheet.spec, false, this.sheet.scroll?.scroll ?? 0);
       this.sheet?.rows.forEach((r) => r.update(state));
+      this.layoutScroll();
     }
     this.coinPop(state);
   }
@@ -206,21 +224,28 @@ export class HudScene extends Phaser.Scene {
     return `s:${spec.id}:` + (st ? recipesFor(st.type).filter((r) => !isRecipeLocked(state, r)).map((r) => r.id).join(',') : '');
   }
 
-  private openSheet(spec: SheetSpec, animate = true) {
+  private openSheet(spec: SheetSpec, animate = true, keepScroll = 0) {
     const { state } = this.ctx;
-    this.sheet?.container.destroy();
-    this.sheet = null;
+    this.destroySheet();
     const rows: Row[] = [];
     let y = HEADER_H;
+    /** Rows from here down scroll when the sheet is taller than maxH. */
+    let scrollFrom = HEADER_H;
+    let maxH = SCREEN.sheet.maxH;
+    const rowTops: number[] = [];
     const add = (row: Row) => {
       rows.push(row);
+      rowTops.push(y);
       y += row.height;
     };
     let title = '';
     if (spec.kind === 'upgrades') {
       title = `${BUILDINGS[spec.building].name} upgrades`;
       for (const def of sheetUpgrades(state, spec.building)) add(upgradeRow(this, y, W, def, () => this.buy(def.id)));
-      if (BUILDINGS[spec.building].kind === 'processor') add(textRow(this, y, () => 'Tap a station name to pick its recipe and upgrade it.'));
+      if (BUILDINGS[spec.building].kind === 'processor') {
+        const auto = stationSlots(spec.building).some((sl) => STATION_TYPES[sl.type].auto);
+        add(textRow(this, y, () => (auto ? 'Tap a station to pick what it makes and upgrade it.' : 'Tap a station name to pick its recipe and upgrade it.')));
+      }
     } else if (spec.kind === 'workers') {
       title = 'Workers';
       add(textRow(this, y, (s) => {
@@ -240,7 +265,15 @@ export class HudScene extends Phaser.Scene {
         const status = statusText(stationStatus(s, cur), cur.workers.length, type.auto).text;
         return type.auto ? `${status} · runs by itself` : `${status} · workers ${cur.workers.length}/${type.slots}`;
       }));
-      if (type.choosable) {
+      if (type.auto && type.choosable) {
+        // Pop-up list: every recipe with its input -> output, locked ones show their price.
+        scrollFrom = y;
+        maxH = SCREEN.sheet.listMaxH;
+        for (const r of recipesFor(st.type)) {
+          const unlock = recipeUnlock(r.id);
+          add(recipeListRow(this, y, W, st.id, r, () => setRecipe(this.ctx.state, st.id, r.id) && this.ctx.save(), () => unlock && this.buy(unlock.id)));
+        }
+      } else if (type.choosable) {
         add(recipeRow(this, y, W, state, st.id, st.type, (r) => setRecipe(this.ctx.state, st.id, r) && this.ctx.save()));
         add(textRow(this, y, (s) => {
           const r = currentRecipe(s, findStation(s, spec.id)!);
@@ -250,8 +283,11 @@ export class HudScene extends Phaser.Scene {
       add(stationUpgradeRow(this, y, W, st.id, () => buyStationUpgrade(this.ctx.state, st.id) && this.ctx.save()));
     }
 
-    const h = Math.min(SCREEN.sheet.maxH, y + PAD);
+    const h = Math.min(maxH, y + PAD);
     const top = SCREEN.nav.y - h;
+    const scrolls = y + PAD > maxH;
+    const fixedRows = scrolls ? rows.filter((_, i) => rowTops[i] < scrollFrom) : rows;
+    const scrollRows = scrolls ? rows.filter((_, i) => rowTops[i] >= scrollFrom) : [];
     const bg = panel(this, 0, 0, W, h, 'sheet').setInteractive();
     // The kit's sheet has a nailed rim on top instead of a grab handle.
     const deco = this.art ? [] : [this.add.rectangle(W / 2, 4, 36, 3, COLORS.uiPanelBorder).setOrigin(0.5, 0)];
@@ -259,17 +295,104 @@ export class HudScene extends Phaser.Scene {
     const close = this.art
       ? makeButton(this, W - PAD - 20, 8, 20, 20, '', () => this.closeSheet(), { style: 'secondary', icon: 'icon_close' })
       : makeButton(this, W - PAD - 26, 5, 26, 20, 'X', () => this.closeSheet());
-    const container = this.add.container(0, animate ? SCREEN.nav.y : top, [bg, ...deco, titleText, ...close.objects, ...rows.flatMap((r) => r.objects)]).setDepth(100);
+    const container = this.add.container(0, animate ? SCREEN.nav.y : top, [bg, ...deco, titleText, ...close.objects, ...fixedRows.flatMap((r) => r.objects)]).setDepth(100);
     if (animate) this.tweens.add({ targets: container, y: top, duration: 160, ease: 'Quad.easeOut' });
-    this.sheet = { spec, key: this.sheetKey(spec), container, rows, top };
+
+    let scroll: SheetScroll | null = null;
+    if (scrolls) {
+      const viewTop = scrollFrom;
+      const viewH = h - scrollFrom - PAD;
+      const content = this.add.container(LIST_X, 0, scrollRows.flatMap((r) => r.objects));
+      this.cameras.main.ignore(content);
+      const cam = this.cameras.add(0, 0, W * RES, viewH * RES).setZoom(RES);
+      cam.transparent = true;
+      const thumb = this.add.rectangle(W - 4, viewTop, 3, 10, COLORS.uiPanelBorder, 0.9).setOrigin(0.5, 0);
+      container.add(thumb);
+      scroll = { content, cam, thumb, viewTop, viewH, contentH: y - scrollFrom, scroll: keepScroll };
+    }
+    this.sheet = { spec, key: this.sheetKey(spec), container, rows, top, scroll };
     rows.forEach((r) => r.update(state));
+    this.layoutScroll();
   }
 
   private closeSheet() {
     if (!this.sheet) return;
     const c = this.sheet.container;
+    const sc = this.sheet.scroll;
     this.sheet = null;
+    // The list camera can't follow the slide-out cleanly: drop it now.
+    if (sc) this.dropScroll(sc);
     this.tweens.add({ targets: c, y: SCREEN.nav.y, duration: 120, ease: 'Quad.easeIn', onComplete: () => c.destroy() });
+  }
+
+  private destroySheet() {
+    if (!this.sheet) return;
+    if (this.sheet.scroll) this.dropScroll(this.sheet.scroll);
+    this.sheet.container.destroy();
+    this.sheet = null;
+  }
+
+  private dropScroll(sc: SheetScroll) {
+    this.cameras.remove(sc.cam);
+    sc.content.destroy();
+  }
+
+  // --- Sheet scrolling --------------------------------------------------------------------
+
+  /** Visible rect of the scrolling body in screen coords, or null. */
+  private scrollRect() {
+    const sc = this.sheet?.scroll;
+    if (!sc) return null;
+    return { sc, y: this.sheet!.container.y + sc.viewTop, h: sc.viewH };
+  }
+
+  private setScroll(value: number) {
+    const sc = this.sheet?.scroll;
+    if (!sc) return;
+    sc.scroll = Phaser.Math.Clamp(value, 0, Math.max(0, sc.contentH - sc.viewH));
+    this.layoutScroll();
+  }
+
+  /** Keep the list camera on the sheet (it slides in) and above the nav; place the scrollbar thumb. */
+  private layoutScroll() {
+    const r = this.scrollRect();
+    if (!r) return;
+    const { sc } = r;
+    const max = Math.max(0, sc.contentH - sc.viewH);
+    sc.scroll = Phaser.Math.Clamp(sc.scroll, 0, max);
+    // Viewport in render px, zoomed by RES like every camera (see render/resolution.ts).
+    const camY = Math.round(r.y);
+    const visibleH = Math.min(sc.viewH, SCREEN.nav.y - camY);
+    sc.cam.setVisible(visibleH > 0);
+    if (visibleH > 0) {
+      sc.cam.setViewport(0, camY * RES, W * RES, visibleH * RES);
+      // Zoom is around the viewport center: center on the middle of the visible slice.
+      sc.cam.centerOn(LIST_X + W / 2, Math.round(sc.viewTop + sc.scroll) + visibleH / 2);
+    }
+    const thumbH = Math.max(14, Math.round((sc.viewH * sc.viewH) / sc.contentH));
+    sc.thumb.setSize(3, thumbH);
+    sc.thumb.y = sc.viewTop + (max > 0 ? Math.round((sc.scroll / max) * (sc.viewH - thumbH)) : 0);
+  }
+
+  /** Drag (touch or mouse) or wheel over a scrolling sheet body. */
+  private setupSheetScroll() {
+    let last: number | null = null;
+    const inside = (p: Phaser.Input.Pointer) => {
+      const r = this.scrollRect();
+      const { y } = layoutPoint(p);
+      return !!r && !this.popup && y >= r.y && y < r.y + r.h;
+    };
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => (last = inside(p) ? layoutPoint(p).y : null));
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      if (!p.isDown || last === null || !this.sheet?.scroll) return;
+      const { y } = layoutPoint(p);
+      this.setScroll(this.sheet.scroll.scroll - (y - last));
+      last = y;
+    });
+    this.input.on('pointerup', () => (last = null));
+    this.input.on('wheel', (p: Phaser.Input.Pointer, _over: unknown, _dx: number, dy: number) => {
+      if (inside(p) && this.sheet?.scroll) this.setScroll(this.sheet.scroll.scroll + dy * 0.5);
+    });
   }
 
   private buy(id: string) {
@@ -293,6 +416,7 @@ export class HudScene extends Phaser.Scene {
 
   private showPopup(report: OfflineReport) {
     this.popup?.destroy();
+    this.destroySheet();
     this.sampler = new StockSampler(); // the jump in stock isn't a real rate
     this.registry.set('sampler', this.sampler);
     const w = 260;

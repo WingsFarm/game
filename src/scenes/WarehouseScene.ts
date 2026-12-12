@@ -55,7 +55,7 @@ export class WarehouseScene extends ScreenScene {
     this.add.rectangle(4, bayY - 70, 18, 64, INTERIOR_COLORS.door).setOrigin(0, 0);
     this.eta = createText(this, 8, 6, '', '#20303a', 9);
 
-    storedResources().forEach((r, i) => {
+    storedResources(this.ctx.state).forEach((r, i) => {
       const x0 = 16 + (i % shelfCols) * (shelfW + 8);
       const y0 = shelfTop + Math.floor(i / shelfCols) * (shelfH + 14);
       const label = createText(this, x0, y0 - 12, '', undefined, 9);

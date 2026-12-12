@@ -1,10 +1,10 @@
 import { BALANCE } from '../config/balance';
-import { isLockedResource } from '../config/products';
 import { RESOURCE_BY_ID, RESOURCES } from '../config/resources';
 import { TREES } from '../config/trees';
 import { addItems } from './GameState';
 import { warehouseLevel } from './stats';
 import { GameState } from './types';
+import { isResourceUnlocked } from './unlocks';
 
 /** Max warehouse stock of a resource at the current Warehouse level. */
 export function storageCap(state: GameState, resource: string): number {
@@ -35,8 +35,8 @@ export const productionBlocked = (state: GameState, resource: string) =>
 
 export const addStock = (state: GameState, resource: string, amount: number) => addItems(state.stock, resource, amount);
 
-/** Resources the warehouse stores (shelves): everything not locked. */
-export const storedResources = () => RESOURCES.filter((r) => !isLockedResource(r.id));
+/** Resources the warehouse has shelves for: everything something unlocked can produce. */
+export const storedResources = (state: GameState) => RESOURCES.filter((r) => isResourceUnlocked(state, r.id));
 
 /**
  * Measures how fast stock changes, to predict "Warehouse full in HH:MM".
@@ -68,7 +68,7 @@ export class StockSampler {
 /** The first resource to hit its cap at current rates: already full (seconds 0), filling, or null. */
 export function timeToFull(state: GameState, rates: Record<string, number>): { resource: string; seconds: number } | null {
   let best: { resource: string; seconds: number } | null = null;
-  for (const r of storedResources()) {
+  for (const r of storedResources(state)) {
     const cap = storageCap(state, r.id);
     const left = cap - stockOf(state, r.id);
     const seconds = left <= 0 ? 0 : (rates[r.id] ?? 0) > 0.001 ? left / rates[r.id] : Infinity;

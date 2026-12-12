@@ -1,12 +1,11 @@
 import { BUILDINGS } from '../../config/buildings';
-import { isLockedResource } from '../../config/products';
 import { RECIPE_BY_ID, RecipeDef, recipesFor } from '../../config/recipes';
 import { STATION_TYPES } from '../../config/stations';
-import { UPGRADES } from '../../config/upgrades';
 import { addItems, findStation, sumItems } from '../GameState';
 import { roleMult, stationSpeed } from '../stats';
 import { addStock, productionBlocked, stockOf } from '../storage';
 import { GameState, Phase, StationState } from '../types';
+import { isRecipeLocked } from '../unlocks';
 
 /** Why a station is or isn't working. Shown on the station and drives worker choices. */
 export type StationStatus =
@@ -16,11 +15,6 @@ export type StationStatus =
   | { kind: 'full'; resource: string } // warehouse full of the output
   | { kind: 'dockFull' } // dock waiting for a hauler
   | { kind: 'noRecipe' };
-
-/** Locked while it makes a locked product, or while an upgrade that unlocks it isn't bought. */
-export const isRecipeLocked = (state: GameState, r: RecipeDef) =>
-  Object.keys(r.output).some(isLockedResource) ||
-  UPGRADES.some((u) => u.effect.type === 'unlockRecipe' && u.effect.recipe === r.id && (state.upgrades[u.id] ?? 0) < 1);
 
 /** Recipe the station would run now: the batch in progress, the chosen recipe, or (auto) the first it has inputs for. */
 export function currentRecipe(state: GameState, st: StationState): RecipeDef | null {

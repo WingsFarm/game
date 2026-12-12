@@ -3,7 +3,8 @@
  * money in coins. Upgrade cost formula: ceil(cost * costScale ^ currentLevel).
  */
 type Items = Record<string, number>;
-const recipe = (input: Items, output: Items, time: number) => ({ input, output, time });
+/** unlockCost: coins to unlock it in the station popup; omitted = available from the start. */
+const recipe = (input: Items, output: Items, time: number, unlockCost?: number) => ({ input, output, time, unlockCost });
 
 export const BALANCE = {
   /** Simulation ticks per second (fixed timestep). */
@@ -85,9 +86,18 @@ export const BALANCE = {
   },
 
   recipes: {
+    // Saw (sawmill), in picker order.
     board: recipe({ pineLog: 1 }, { board: 1 }, 2),
-    oakBoard: recipe({ oakLog: 1 }, { board: 3 }, 3),
-    beam: recipe({ pineLog: 3 }, { beam: 1 }, 4),
+    oakBoard: recipe({ oakLog: 1 }, { board: 3 }, 3, 250),
+    beam: recipe({ pineLog: 3 }, { beam: 1 }, 4, 400),
+    slat: recipe({ pineLog: 1 }, { slat: 4 }, 3, 700),
+    post: recipe({ pineLog: 2 }, { post: 1 }, 3, 1100),
+    dowel: recipe({ board: 1 }, { dowel: 6 }, 2.5, 1600),
+    shingle: recipe({ oakLog: 1 }, { shingle: 5 }, 4, 2400),
+    oakBeam: recipe({ oakLog: 2 }, { beam: 2 }, 4, 3500),
+    veneer: recipe({ oakLog: 1 }, { veneer: 6 }, 6, 5000),
+    sleeper: recipe({ oakLog: 4 }, { sleeper: 1 }, 8, 8000),
+    // Workshop.
     leg: recipe({ board: 1 }, { leg: 2 }, 1.5),
     seat: recipe({ board: 1 }, { seat: 1 }, 2),
     backrest: recipe({ board: 1 }, { backrest: 1 }, 2),
@@ -115,8 +125,6 @@ export const BALANCE = {
     addOakPlot: { cost: 200, costScale: 1.6, maxLevel: 4 },
     sawmillSpeed: { cost: 40, costScale: 1.6, maxLevel: 20, perLevel: 0.25 },
     addSaw: { cost: 120, costScale: 2.5, maxLevel: 2 },
-    unlockOakBoard: { cost: 250, costScale: 1, maxLevel: 1 },
-    unlockBeam: { cost: 500, costScale: 1, maxLevel: 1 },
     workshopSpeed: { cost: 45, costScale: 1.6, maxLevel: 20, perLevel: 0.25 },
     workshopFloor: { cost: 40, costScale: 4, maxLevel: 3 },
     warehouseCapacity: { cost: 50, costScale: 1.7, maxLevel: 20, perLevel: 1 },
