@@ -36,9 +36,23 @@ export const RECIPES: RecipeDef[] = [
   { id: 'leg', name: 'Legs', station: 'part', ...R.leg },
   { id: 'seat', name: 'Seat', station: 'part', ...R.seat },
   { id: 'backrest', name: 'Backrest', station: 'part', ...R.backrest },
+  { id: 'tableTop', name: 'Table Top', station: 'part', ...R.tableTop },
+  { id: 'slatBackrest', name: 'Slat Backrest', station: 'part', ...R.slatBackrest },
+  { id: 'spindle', name: 'Spindles', station: 'part', ...R.spindle },
+  { id: 'shelf', name: 'Shelf', station: 'part', ...R.shelf },
+  { id: 'drawer', name: 'Drawer', station: 'part', ...R.drawer },
+  { id: 'frame', name: 'Frame', station: 'part', ...R.frame },
+  { id: 'panel', name: 'Panel', station: 'part', ...R.panel },
   { id: 'chair', name: 'Chair', station: 'assembly', ...R.chair },
   { id: 'stool', name: 'Stool', station: 'assembly', ...R.stool },
   { id: 'table', name: 'Table', station: 'assembly', ...R.table },
+  { id: 'bench', name: 'Bench', station: 'assembly', ...R.bench },
+  { id: 'rockingChair', name: 'Rocking Chair', station: 'assembly', ...R.rockingChair },
+  { id: 'bookshelf', name: 'Bookshelf', station: 'assembly', ...R.bookshelf },
+  { id: 'fence', name: 'Fence', station: 'assembly', ...R.fence },
+  { id: 'dresser', name: 'Dresser', station: 'assembly', ...R.dresser },
+  { id: 'cabinet', name: 'Cabinet', station: 'assembly', ...R.cabinet },
+  { id: 'roofKit', name: 'Roof Kit', station: 'assembly', ...R.roofKit },
 ];
 
 export const RECIPE_BY_ID: Record<string, RecipeDef> = Object.fromEntries(RECIPES.map((r) => [r.id, r]));

@@ -12,11 +12,21 @@ export interface ProductDef {
 
 const P = BALANCE.products;
 
-/** Add a product here + its resource in resources.ts + its recipe in recipes.ts + numbers in balance.ts. */
+/**
+ * Add a product here + its resource in resources.ts + its recipe in recipes.ts + numbers in balance.ts.
+ * Products made by a recipe with an unlockCost stay hidden until it is unlocked (core/unlocks.ts).
+ */
 export const PRODUCTS: ProductDef[] = [
   { id: 'chair', name: 'Chair', ...P.chair },
-  { id: 'stool', name: 'Stool', ...P.stool, locked: true },
-  { id: 'table', name: 'Table', ...P.table, locked: true },
+  { id: 'stool', name: 'Stool', ...P.stool },
+  { id: 'table', name: 'Table', ...P.table },
+  { id: 'bench', name: 'Bench', ...P.bench },
+  { id: 'rockingChair', name: 'Rocking Chair', ...P.rockingChair },
+  { id: 'bookshelf', name: 'Bookshelf', ...P.bookshelf },
+  { id: 'fence', name: 'Fence', ...P.fence },
+  { id: 'dresser', name: 'Dresser', ...P.dresser },
+  { id: 'cabinet', name: 'Cabinet', ...P.cabinet },
+  { id: 'roofKit', name: 'Roof Kit', ...P.roofKit },
 ];
 
 export const PRODUCT_BY_ID: Record<string, ProductDef> = Object.fromEntries(PRODUCTS.map((p) => [p.id, p]));

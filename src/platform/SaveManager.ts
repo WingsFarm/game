@@ -56,7 +56,8 @@ function migrate(saved: Partial<GameState>): GameState {
     savedAt: saved.savedAt ?? fresh.savedAt,
     coins: saved.coins ?? fresh.coins,
     upgrades: { ...fresh.upgrades, ...saved.upgrades },
-    roles: { ...fresh.roles, ...saved.roles },
+    // Only roles that still exist (removed roles would keep counting toward assigned workers).
+    roles: Object.fromEntries(Object.keys(fresh.roles).map((id) => [id, saved.roles?.[id] ?? 0])),
     // Drop entries whose tree type / slot / station slot no longer exists in config.
     plots: Array.isArray(saved.plots) ? saved.plots.filter((p) => TREES[p.tree] && p.slot < PLOT_SLOTS.length) : fresh.plots,
     buildings,

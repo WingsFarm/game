@@ -1,6 +1,7 @@
 import { BALANCE } from '../../config/balance';
 import { mapDoorX } from '../../config/layout';
 import { GROWN, STUMP } from '../../config/trees';
+import { STATION_TYPES } from '../../config/stations';
 import { findStation } from '../GameState';
 import { chopMult, roleMult, workerSpeed } from '../stats';
 import { GameState, Phase, WorkerState } from '../types';
@@ -97,7 +98,8 @@ function taskStillValid(state: GameState, w: WorkerState): boolean {
   if (t.kind === 'replant') return state.plots.some((p) => p.id === t.plotId && p.stage === STUMP);
   if (t.stationId) {
     const st = findStation(state, t.stationId);
-    return !!st && canRun(state, st);
+    // Auto stations need nobody (a worker from an older save leaves).
+    return !!st && !STATION_TYPES[st.type].auto && canRun(state, st);
   }
   return true;
 }

@@ -54,7 +54,7 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'addSaw', name: 'Add Saw', desc: '+1 saw station', sheet: 'sawmill', ...B.addSaw, slotButton: true, effect: { type: 'addStation', building: 'sawmill' } },
 
   { id: 'workshopSpeed', name: 'Better Tools', desc: 'Stations work faster', sheet: 'workshop', ...B.workshopSpeed, effect: { type: 'buildingSpeed', building: 'workshop', perLevel: B.workshopSpeed.perLevel } },
-  { id: 'workshopFloor', name: 'Build Floor', desc: 'Next floor of stations', sheet: 'workshop', ...B.workshopFloor, effect: { type: 'addFloor', building: 'workshop' } },
+  { id: 'addWorkshopStation', name: 'Add Station', desc: '+1 workshop station', sheet: 'workshop', ...B.addWorkshopStation, slotButton: true, effect: { type: 'addStation', building: 'workshop' } },
 
   { id: 'warehouseCapacity', name: 'Bigger Warehouse', desc: '+50% storage', sheet: 'warehouse', ...B.warehouseCapacity, effect: { type: 'storage', perLevel: B.warehouseCapacity.perLevel } },
   { id: 'truckLoad', name: 'Truck Load', desc: '+1 per trip', sheet: 'warehouse', ...B.truckLoad, effect: { type: 'truckLoad', perLevel: B.truckLoad.perLevel } },

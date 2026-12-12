@@ -1,5 +1,4 @@
 import { TaskKind } from '../core/types';
-import { BALANCE } from './balance';
 
 export interface StationTypeDef {
   id: string;
@@ -15,10 +14,8 @@ export interface StationTypeDef {
   defaultRecipe?: string;
 }
 
-const S = BALANCE.stations.slots;
-
 export const STATION_TYPES: Record<string, StationTypeDef> = {
   saw: { id: 'saw', name: 'Saw', task: 'operate', slots: 0, auto: true, choosable: true, defaultRecipe: 'board' },
-  part: { id: 'part', name: 'Part Bench', task: 'operate', slots: S.part, choosable: true, defaultRecipe: 'leg' },
-  assembly: { id: 'assembly', name: 'Assembly', task: 'assemble', slots: S.assembly, choosable: true, defaultRecipe: 'chair' },
+  part: { id: 'part', name: 'Part Bench', task: 'operate', slots: 0, auto: true, choosable: true, defaultRecipe: 'leg' },
+  assembly: { id: 'assembly', name: 'Assembly', task: 'assemble', slots: 0, auto: true, choosable: true, defaultRecipe: 'chair' },
 };
