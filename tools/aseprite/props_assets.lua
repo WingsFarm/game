@@ -38,36 +38,155 @@ return function(W)
     c:frame(0, 0, 14, 15, 'ink')
     c:hline(0, 14, 14, 'honey'); c:hline(0, 15, 14, 'ink')  -- sill
   end)
-  add('shell', 'prop_roof_gable', 176, 36, nil, 'Gable roof seen from the front: slate trim, plank gable, round vent', function(c)
+  -- Gable roof seen from the front: trim(d, x, y) colors the band d px inside the roof edge,
+  -- gable(x, y) the wall under it.
+  local function gableRoof(c, trim, gable, band)
+    band = band or 6
     local cx = 88
     for y = 0, 35 do
       local half = 4 + y * 2.4
       for x = 0, 175 do
-        local d = half - math.abs(x + 0.5 - cx)           -- distance inside the roof edge
-        if d >= 0 then
-          local col
-          if d < 1 then col = 'ink'
-          elseif d < 3 then col = 'gray'
-          elseif d < 5 then col = 'gray_dk'
-          elseif d < 6 then col = 'ink'
-          else
-            local px = x % 6                              -- vertical gable planks
-            col = px == 0 and 'wood_md' or (px == 1 and 'honey' or 'oak')
-          end
-          c:px(x, y, col)
-        end
+        local d = half - math.abs(x + 0.5 - cx)
+        if d >= 0 then c:px(x, y, d < 1 and 'ink' or (d < band and trim(d, x, y) or gable(x, y))) end
       end
     end
     c:hline(0, 35, 176, 'ink')
-    -- round vent
-    c:disc(cx, 12, 4.6, 'ink'); c:disc(cx, 12, 3.6, 'ui_dark')
-    for _, y in ipairs({ 10, 12, 14 }) do c:hline(cx - 3, y, 6, 'wood') end
+  end
+  add('shell', 'prop_roof_gable', 176, 36, nil, 'Sawmill roof: slate trim, vertical plank gable, round vent', function(c)
+    gableRoof(c, function(d) return d < 3 and 'gray' or (d < 5 and 'gray_dk' or 'ink') end,
+      function(x) local px = x % 6; return px == 0 and 'wood_md' or (px == 1 and 'honey' or 'oak') end)
+    c:disc(88, 12, 4.6, 'ink'); c:disc(88, 12, 3.6, 'ui_dark')
+    for _, y in ipairs({ 10, 12, 14 }) do c:hline(85, y, 6, 'wood') end
+  end)
+  add('shell', 'prop_roof_ws', 176, 36, nil, 'Workshop roof: red clay tile trim, clapboard gable, round window', function(c)
+    gableRoof(c, function(d, x, y)
+      if d >= 11 then return 'ink' end
+      if d >= 10 then return 'plum' end
+      local scallop = (x + (math.floor(y / 2) % 2) * 3) % 6 == 0 or y % 2 == 1 and d > 3 and (x % 6 == 3)
+      return d < 2.5 and 'orange' or (scallop and 'rust' or 'red')
+    end, function(_, y) local r = y % 4; return r == 0 and 'honey' or (r == 3 and 'wood' or 'oak') end, 12)
+    c:disc(88, 12, 5.2, 'ink'); c:disc(88, 12, 4.2, 'oak'); c:disc(88, 12, 3.2, 'blue_lt')
+    c:vline(88, 9, 7, 'oak'); c:hline(85, 12, 7, 'oak')
+    c:px(86, 10, 'cream'); c:px(86, 11, 'cream')
   end)
   add('shell', 'prop_sign', 16, 12, { 4, 4, 4, 4 }, 'Hanging name board (9-slice), text drawn on top', function(c)
     c:rect(1, 1, 14, 10, 'oak')
     c:hline(1, 1, 14, 'honey'); c:hline(1, 9, 14, 'wood'); c:hline(1, 10, 14, 'wood_md')
     c:frame(0, 0, 16, 12, 'ink', true)
     c:px(2, 2, 'gray_lt'); c:px(13, 2, 'gray_lt')          -- nails
+  end)
+
+  -- Workshop shell ----------------------------------------------------------------------------
+  add('shell', 'prop_ws_wall', 16, 16, nil, 'Workshop wall tile: horizontal clapboards, staggered joints (tiles both ways)', function(c)
+    for b = 0, 3 do
+      local y = b * 4
+      c:hline(0, y, 16, 'wood'); c:hline(0, y + 1, 16, 'wood_md'); c:hline(0, y + 2, 16, 'wood_md'); c:hline(0, y + 3, 16, 'wood_dk')
+      local j = (b * 5 + 3) % 16
+      c:vline(j, y, 3, 'wood_dk')
+      c:px((b * 7 + 9) % 16, y + 2, 'wood_dk')
+    end
+  end)
+  add('shell', 'prop_ws_wainscot', 16, 12, nil, 'Workshop lower wall: rail + dark beadboard (tiles horizontally)', function(c)
+    c:hline(0, 0, 16, 'ink'); c:hline(0, 1, 16, 'honey'); c:hline(0, 2, 16, 'oak'); c:hline(0, 3, 16, 'plum')
+    for y = 4, 11 do for x = 0, 15 do
+      local k = x % 4
+      c:px(x, y, k == 0 and 'plum' or (k == 1 and 'wood_md' or 'wood_dk'))
+    end end
+  end)
+  add('shell', 'prop_ws_shelf', 32, 12, nil, 'Long wall shelf with jars, paint can, offcuts, box (tiles horizontally)', function(c)
+    -- jar
+    c:rect(2, 2, 4, 4, 'blue_lt'); c:hline(2, 1, 4, 'gray'); c:px(3, 3, 'paper_lt'); c:hline(2, 5, 4, 'blue')
+    -- paint can
+    c:rect(9, 2, 5, 4, 'red'); c:hline(9, 2, 5, 'gray_lt'); c:vline(13, 3, 3, 'rust'); c:px(10, 4, 'paper')
+    -- offcuts
+    c:rect(17, 4, 6, 2, 'honey'); c:hline(17, 5, 6, 'oak'); c:rect(18, 2, 4, 2, 'oak'); c:hline(18, 2, 4, 'honey')
+    -- box
+    c:rect(25, 1, 5, 5, 'oak'); c:hline(25, 1, 5, 'honey'); c:vline(29, 2, 4, 'wood'); c:hline(26, 3, 3, 'wood')
+    -- brackets
+    for _, bx in ipairs({ 6, 25 }) do c:px(bx, 9, 'wood_md'); c:px(bx + 1, 9, 'wood_md'); c:px(bx, 10, 'wood_md') end
+    c:outline('ink')
+    c:hline(0, 6, 32, 'honey'); c:hline(0, 7, 32, 'oak'); c:hline(0, 8, 32, 'ink')
+  end)
+  add('shell', 'prop_ladder', 12, 8, nil, 'Ladder tile (tiles vertically)', function(c)
+    for _, x in ipairs({ 1, 9 }) do c:vline(x - 1, 0, 8, 'ink'); c:vline(x, 0, 8, 'honey'); c:vline(x + 1, 0, 8, 'wood'); c:vline(x + 2, 0, 8, 'ink') end
+    c:hline(3, 2, 6, 'ink'); c:hline(3, 3, 6, 'honey'); c:hline(3, 4, 6, 'wood'); c:hline(3, 5, 6, 'ink')
+  end)
+  add('shell', 'prop_scaffold', 16, 16, nil, 'Scaffolding over an unbuilt floor (tiles both ways, see-through)', function(c)
+    for y = 0, 15 do
+      local x = 15 - math.floor(y * 13 / 11)
+      if y <= 11 then c:px(x, y, 'wood'); c:px(x + 1, y, 'wood_md') end
+    end
+    c:vline(0, 0, 16, 'oak'); c:vline(1, 0, 16, 'wood'); c:vline(2, 0, 16, 'ink')
+    c:hline(0, 12, 16, 'honey'); c:hline(0, 13, 16, 'oak'); c:hline(0, 14, 16, 'wood_md'); c:hline(0, 15, 16, 'ink')
+  end)
+  add('shell', 'prop_tape', 12, 4, nil, 'Caution tape (tiles horizontally)', function(c)
+    c:hline(0, 0, 12, 'ink'); c:hline(0, 3, 12, 'ink')
+    for y = 1, 2 do for x = 0, 11 do c:px(x, y, ((x + y) % 6 < 3) and 'gold' or 'ink') end end
+  end)
+  add('shell', 'prop_door', 8, 20, nil, 'Side doorway: frame and dark opening', function(c)
+    c:rect(0, 0, 8, 20, 'ui_dark')
+    c:hline(0, 0, 8, 'honey'); c:hline(0, 1, 8, 'wood')
+    c:vline(6, 2, 18, 'oak'); c:vline(7, 2, 18, 'wood')
+    c:hline(0, 19, 6, 'wood_md')
+  end)
+
+  -- Workshop stations --------------------------------------------------------------------------
+  add('machine', 'prop_ws_bench', 40, 22, nil, 'Part bench: pegboard rack with tools, worktop, drawer, vise', function(c)
+    -- rack
+    c:rect(4, 0, 32, 9, 'wood_lt')
+    for y = 1, 8, 3 do for x = 6, 34, 3 do c:px(x, y, 'wood') end end
+    c:rect(8, 2, 5, 2, 'gray_lt'); c:hline(8, 2, 5, 'steel'); c:rect(10, 4, 1, 4, 'honey')        -- hammer
+    for y = 2, 6 do c:hline(16, y, 2 + (y - 2) * 2, 'steel') end; c:rect(26, 2, 2, 4, 'oak')      -- hand saw
+    c:vline(31, 2, 6, 'gray_lt'); c:hline(31, 7, 3, 'gray_lt')                                     -- square
+    c:vline(3, 0, 10, 'wood'); c:vline(36, 0, 10, 'wood')
+    -- worktop
+    c:hline(0, 10, 40, 'honey'); c:hline(0, 11, 40, 'oak'); c:hline(0, 12, 40, 'wood')
+    -- apron + drawer
+    c:rect(3, 13, 34, 3, 'wood_md'); c:rect(15, 13, 10, 3, 'oak'); c:px(19, 14, 'gold'); c:px(20, 14, 'gold')
+    -- legs + stretcher
+    for _, x in ipairs({ 2, 35 }) do c:rect(x, 13, 3, 9, 'oak'); c:vline(x, 13, 9, 'honey'); c:vline(x + 2, 13, 9, 'wood') end
+    c:rect(5, 18, 30, 2, 'wood_md')
+    -- vise
+    c:rect(34, 7, 6, 3, 'gray'); c:hline(34, 7, 6, 'gray_lt'); c:hline(36, 13, 4, 'steel'); c:px(39, 12, 'steel')
+    c:outline('ink')
+  end)
+  add('machine', 'prop_ws_table', 40, 14, nil, 'Assembly table with clamps', function(c)
+    c:hline(0, 0, 40, 'honey'); c:rect(0, 1, 40, 2, 'oak'); c:hline(0, 3, 40, 'wood')
+    c:rect(3, 4, 34, 2, 'wood_md')
+    for _, x in ipairs({ 2, 35 }) do c:rect(x, 4, 3, 10, 'oak'); c:vline(x, 4, 10, 'honey'); c:vline(x + 2, 4, 10, 'wood') end
+    c:rect(5, 10, 30, 2, 'wood_md')
+    for _, x in ipairs({ 9, 29 }) do c:rect(x, 3, 2, 5, 'gray'); c:px(x, 3, 'gray_lt'); c:px(x + 1, 7, 'steel') end
+    c:outline('ink')
+  end)
+  -- Pieces on the bench while a job runs (keyed by the recipe's output in STATION_ART)
+  add('machine', 'prop_piece_leg', 14, 5, nil, 'Work piece: turned leg lying down', function(c)
+    c:rect(1, 1, 3, 3, 'oak'); c:rect(4, 2, 8, 1, 'oak'); c:rect(4, 1, 2, 3, 'oak'); c:rect(11, 1, 2, 3, 'oak')
+    c:hline(1, 1, 12, 'honey'); c:px(8, 1, '.')
+    c:outline('ink')
+  end)
+  add('machine', 'prop_piece_seat', 14, 5, nil, 'Work piece: seat board', function(c)
+    c:rect(1, 1, 12, 3, 'oak'); c:hline(1, 1, 12, 'honey'); c:hline(1, 3, 12, 'wood'); c:px(4, 2, 'wood')
+    c:outline('ink')
+  end)
+  add('machine', 'prop_piece_backrest', 12, 9, nil, 'Work piece: backrest frame', function(c)
+    c:frame(1, 1, 10, 7, 'oak'); c:hline(1, 1, 10, 'honey'); c:hline(2, 4, 8, 'oak')
+    c:outline('ink')
+  end)
+  add('machine', 'prop_build_chair', 12, 16, nil, 'Chair being assembled (side view)', function(c)
+    c:rect(1, 1, 2, 15, 'oak'); c:vline(1, 1, 15, 'honey')
+    c:rect(3, 8, 8, 2, 'oak'); c:hline(3, 8, 8, 'honey')
+    c:rect(9, 10, 2, 6, 'oak'); c:rect(3, 3, 1, 4, 'wood'); c:hline(3, 4, 0, 'wood')
+    c:outline('ink')
+  end)
+  add('machine', 'prop_build_stool', 12, 10, nil, 'Stool being assembled', function(c)
+    c:rect(1, 1, 10, 2, 'oak'); c:hline(1, 1, 10, 'honey')
+    c:rect(2, 3, 2, 7, 'oak'); c:rect(8, 3, 2, 7, 'oak'); c:hline(4, 6, 4, 'wood')
+    c:outline('ink')
+  end)
+  add('machine', 'prop_build_table', 18, 10, nil, 'Small table being assembled', function(c)
+    c:rect(1, 1, 16, 2, 'oak'); c:hline(1, 1, 16, 'honey')
+    c:rect(2, 3, 2, 7, 'oak'); c:rect(14, 3, 2, 7, 'oak'); c:hline(4, 4, 10, 'wood')
+    c:outline('ink')
   end)
 
   -- Machines -----------------------------------------------------------------------------------

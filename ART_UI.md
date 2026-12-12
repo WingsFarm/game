@@ -95,6 +95,19 @@ Sprite colors are sampled from the lumberjack sheet; ui colors extend it (warm w
 | `icon_chair` | 24x24 | Chair (product) |
 | `icon_stool` | 24x24 | Stool (locked product) |
 | `icon_table` | 24x24 | Table (locked product) |
+| `icon_table_top` | 24x24 | Table top (part): wide panel, board seams |
+| `icon_spindle` | 24x24 | Spindles (part): two turned rods |
+| `icon_shelf` | 24x24 | Shelf (part): board on two brackets |
+| `icon_drawer` | 24x24 | Drawer (part): front with knob |
+| `icon_frame` | 24x24 | Frame (part): square frame with corner joints |
+| `icon_panel` | 24x24 | Panel (part): raised panel |
+| `icon_bench` | 24x24 | Bench (product) |
+| `icon_rocking_chair` | 24x24 | Rocking chair (product) |
+| `icon_bookshelf` | 24x24 | Bookshelf (product) |
+| `icon_fence` | 24x24 | Fence section (product) |
+| `icon_dresser` | 24x24 | Dresser (product): three drawers |
+| `icon_cabinet` | 24x24 | Cabinet (product): two doors |
+| `icon_roof_kit` | 24x24 | Roof kit (product): bundled shingles |
 | `icon_worker` | 24x24 | Worker (lumberjack bust) |
 | `icon_upgrade` | 24x24 | Upgrade available (green arrow) |
 | `icon_lock` | 24x24 | Locked (padlock) |
@@ -102,6 +115,8 @@ Sprite colors are sampled from the lumberjack sheet; ui colors extend it (warm w
 | `icon_idle` | 24x24 | Idle / waiting (hourglass) |
 | `icon_settings` | 24x24 | Settings (gear) |
 | `icon_close` | 24x24 | Close (X) |
+| `ui_pip_on` | 12x12 | Station worker slot: taken |
+| `ui_pip_off` | 12x12 | Station worker slot: free |
 
 ## Bottom nav icons 16x16
 
@@ -137,13 +152,29 @@ Sprite colors are sampled from the lumberjack sheet; ui colors extend it (warm w
 | `prop_beam` | 16x6 | - | Ceiling beam tile (tiles horizontally) |
 | `prop_floor` | 16x3 | - | Floor boards edge (tiles horizontally) |
 | `prop_window` | 14x16 | - | Window with daylight |
-| `prop_roof_gable` | 176x36 | - | Gable roof seen from the front: slate trim, plank gable, round vent |
+| `prop_roof_gable` | 176x36 | - | Sawmill roof: slate trim, vertical plank gable, round vent |
+| `prop_roof_ws` | 176x36 | - | Workshop roof: red clay tile trim, clapboard gable, round window |
 | `prop_sign` | 16x12 | 4 / 4 / 4 / 4 | Hanging name board (9-slice), text drawn on top |
+| `prop_ws_wall` | 16x16 | - | Workshop wall tile: horizontal clapboards, staggered joints (tiles both ways) |
+| `prop_ws_wainscot` | 16x12 | - | Workshop lower wall: rail + dark beadboard (tiles horizontally) |
+| `prop_ws_shelf` | 32x12 | - | Long wall shelf with jars, paint can, offcuts, box (tiles horizontally) |
+| `prop_ladder` | 12x8 | - | Ladder tile (tiles vertically) |
+| `prop_scaffold` | 16x16 | - | Scaffolding over an unbuilt floor (tiles both ways, see-through) |
+| `prop_tape` | 12x4 | - | Caution tape (tiles horizontally) |
+| `prop_door` | 8x20 | - | Side doorway: frame and dark opening |
 
 ## Props: machines (shown at 2x)
 
 | Frame | Size | Use |
 |---|---|---|
+| `prop_ws_bench` | 40x22 | Part bench: pegboard rack with tools, worktop, drawer, vise |
+| `prop_ws_table` | 40x14 | Assembly table with clamps |
+| `prop_piece_leg` | 14x5 | Work piece: turned leg lying down |
+| `prop_piece_seat` | 14x5 | Work piece: seat board |
+| `prop_piece_backrest` | 12x9 | Work piece: backrest frame |
+| `prop_build_chair` | 12x16 | Chair being assembled (side view) |
+| `prop_build_stool` | 12x10 | Stool being assembled |
+| `prop_build_table` | 18x10 | Small table being assembled |
 | `prop_saw_bench` | 40x14 | Saw bench: table, motor box, legs (blade drawn behind it) |
 | `prop_saw_blade_0` | 18x18 | Circular saw blade, spin frame 0 |
 | `prop_saw_blade_1` | 18x18 | Circular saw blade, spin frame 1 |

@@ -7,7 +7,7 @@ import { GameState, StationState } from '../../core/types';
 import { createText, UIText } from '../text';
 import { onTap } from '../ui/input';
 import { INSIDE_SCALE } from '../../config/layout';
-import { nine, Panel, PROPS_ATLAS, useArt, useProps } from '../ui/skin';
+import { kitImage, nine, Panel, PROPS_ATLAS, useArt, useProps } from '../ui/skin';
 import { COLORS, STATION_ART, STATION_LOOK, StationArt } from '../visuals';
 import { ProgressBar } from './ProgressBar';
 
@@ -51,7 +51,10 @@ export class StationView {
   private chipText: UIText;
   private status: UIText;
   private bar: ProgressBar;
-  private pips: Phaser.GameObjects.Rectangle[] = [];
+  private pips: (Phaser.GameObjects.Rectangle | Phaser.GameObjects.Image)[] = [];
+  /** Work piece on the bench while a job runs (part bench / assembly art). */
+  private piece: Phaser.GameObjects.Image | null = null;
+  private pieceY = 0;
   /** Pixel-art station parts (props atlas), when the type has art. */
   private art: StationArt | undefined;
   private spinner: Phaser.GameObjects.Sprite | null = null;
@@ -90,8 +93,13 @@ export class StationView {
     this.status = createText(scene, x, chipY + 12, '', undefined, 8).setOrigin(0.5, 0).setDepth(4).setWordWrapWidth(88);
     this.bar = this.auto ? new ProgressBar(scene, 60, 4) : new ProgressBar(scene, 56, 3);
     const slots = STATION_TYPES[station.type].slots;
+    const kit = useArt(scene);
     for (let i = 0; i < slots; i++) {
-      this.pips.push(scene.add.rectangle(x - (slots - 1) * 4 + i * 8, floorY - 50, 5, 5, 0x333333).setStrokeStyle(1, 0x000000).setDepth(4));
+      this.pips.push(
+        kit
+          ? kitImage(scene, x - (slots - 1) * 5 + i * 10, floorY - 52, 'ui_pip_off').setDepth(4)
+          : scene.add.rectangle(x - (slots - 1) * 4 + i * 8, floorY - 50, 5, 5, 0x333333).setStrokeStyle(1, 0x000000).setDepth(4),
+      );
     }
   }
 
@@ -114,6 +122,13 @@ export class StationView {
       parts.push(this.feed);
     }
     parts.push(bench);
+    if (art.pieces) {
+      this.pieceY = top + (art.topDy ?? 0) * S;
+      this.piece = this.scene.add.image(0, this.pieceY, PROPS_ATLAS.key, art.pieces.default).setOrigin(0.5, 1).setScale(S).setVisible(false);
+      parts.push(this.piece);
+      // Shavings fly off the piece (same specks as the saw's sawdust).
+      if (art.shavings) this.blade = { x: 0, y: this.pieceY - 2 * S, r: 4 * S };
+    }
     return parts;
   }
 
@@ -144,10 +159,26 @@ export class StationView {
     const { text, color } = statusText(s, st.workers.length, STATION_TYPES[st.type].auto);
     this.status.setText(text).setColor(color);
     this.bar.update(this.x, this.floorY - 62, jobProgress(st), this.auto || st.job !== null, 4);
-    this.pips.forEach((p, i) => p.setFillStyle(i < st.workers.length ? 0x5fcf5f : 0x333333));
+    this.pips.forEach((p, i) => {
+      const on = i < st.workers.length;
+      if (p instanceof Phaser.GameObjects.Image) p.setFrame(on ? 'ui_pip_on' : 'ui_pip_off');
+      else p.setFillStyle(on ? 0x5fcf5f : 0x333333);
+    });
     const running = st.job !== null;
-    if (running && this.auto && this.blade && this.scene.time.now >= this.nextDust) {
-      this.nextDust = this.scene.time.now + DUST_EVERY_MS;
+    if (this.piece && this.art?.pieces) {
+      this.piece.setVisible(running);
+      if (running && r) {
+        const out = Object.keys(r.output)[0];
+        this.piece.setFrame(this.art.pieces[out] ?? this.art.pieces.default);
+        // Assembly: the product fades in as it is put together. Both: a 1px hammer-tap bob.
+        if (this.art.buildUp) this.piece.setAlpha(0.35 + 0.65 * jobProgress(st));
+        const tap = Math.floor(this.scene.time.now / 220) % 3 === 0;
+        this.piece.y = this.pieceY - (tap ? INSIDE_SCALE : 0);
+      }
+    }
+    const throwsDust = this.blade && (this.auto || this.art?.shavings);
+    if (running && throwsDust && this.blade && this.scene.time.now >= this.nextDust) {
+      this.nextDust = this.scene.time.now + (this.auto && !this.art?.shavings ? DUST_EVERY_MS : DUST_EVERY_MS * 2.5);
       this.dust(this.blade);
     }
     if (this.spinner && this.art?.spin) {

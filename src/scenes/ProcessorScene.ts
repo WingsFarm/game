@@ -14,12 +14,12 @@ import { StationView } from '../render/views/StationView';
 import { WorkerSpot } from '../render/views/WorkerView';
 import { STATION_TYPES } from '../config/stations';
 import { UPGRADES } from '../config/upgrades';
-import { PROPS_ATLAS, useProps } from '../render/ui/skin';
+import { PAPER_TEXT, PROPS_ATLAS, useProps } from '../render/ui/skin';
 import { BUILDING_ART, BUILDING_LOOK, BuildingArt, COLORS, INTERIOR_COLORS, STATION_ART } from '../render/visuals';
 import { ScreenScene } from './ScreenScene';
 
 const SLAB = 6;
-type Vis = Phaser.GameObjects.Rectangle | Phaser.GameObjects.Image | UIText;
+type Vis = Phaser.GameObjects.Rectangle | Phaser.GameObjects.Image | Phaser.GameObjects.TileSprite | Phaser.GameObjects.NineSlice | UIText;
 
 /**
  * Any processor building (sawmill, workshop, a future smelter): cutaway with floors stacked
@@ -115,14 +115,12 @@ export class ProcessorScene extends ScreenScene {
         }
       });
 
-      const overlay = this.add.rectangle(margin, bottom - this.floorH, W - 2 * margin, this.floorH - SLAB, INTERIOR_COLORS.locked, 0.88).setOrigin(0, 0).setDepth(10);
-      const t1 = createText(this, W / 2, bottom - this.floorH / 2 - 8, 'Under construction', '#f2c94c').setOrigin(0.5, 0.5).setDepth(10);
-      const t2 = createText(this, W / 2, bottom - this.floorH / 2 + 8, 'Build Floor in Upgrades', COLORS.muted, 8).setOrigin(0.5, 0.5).setDepth(10);
-      this.floorOverlays[f] = [overlay, t1, t2];
+      this.floorOverlays[f] = this.art ? this.scaffolding(this.art, bottom) : this.lockedOverlay(bottom);
     }
 
     // Ground floor: open door on the left, dock pile next to it (tap = carry to the warehouse).
-    this.add.rectangle(margin - 4, this.groundY - 44, 10, 44 - SLAB, INTERIOR_COLORS.door).setOrigin(0, 0).setDepth(1);
+    if (this.art) this.add.image(margin - 6, this.groundY - SLAB, PROPS_ATLAS.key, this.art.door).setOrigin(0, 1).setScale(INSIDE_SCALE).setDepth(1);
+    else this.add.rectangle(margin - 4, this.groundY - 44, 10, 44 - SLAB, INTERIOR_COLORS.door).setOrigin(0, 0).setDepth(1);
     if (this.art?.dockDecor) this.add.image(this.dockX(), this.groundY - this.floorH + 74, PROPS_ATLAS.key, this.art.dockDecor).setScale(INSIDE_SCALE).setDepth(1);
     createText(this, this.dockX(), this.groundY - 74, 'Dock', COLORS.muted, 8).setOrigin(0.5, 1);
     this.dock = new PileView(this, this.dockX(), this.groundY - SLAB, INSIDE_SCALE);
@@ -172,14 +170,51 @@ export class ProcessorScene extends ScreenScene {
     this.add.nineslice(W / 2, top - 22, PROPS_ATLAS.key, art.sign, signW, 12, 4, 4, 4, 4).setScale(S).setDepth(2);
   }
 
-  /** One floor: plank wall, ceiling beam, posts between columns, a window per column, floor boards. */
+  /** Unbuilt floor: dimmed wall behind scaffolding, caution tape, and a board saying what unlocks it. */
+  private scaffolding(art: BuildingArt, bottom: number): Vis[] {
+    const W = SCREEN.width;
+    const { margin } = INTERIOR;
+    const S = INSIDE_SCALE;
+    const ceil = bottom - this.floorH;
+    const h = this.floorH - SLAB;
+    const mid = ceil + h / 2;
+    const dim = this.add.rectangle(margin, ceil, W - 2 * margin, h, 0x21101b, 0.62).setOrigin(0, 0).setDepth(10);
+    const poles = this.tile(margin, ceil, W - 2 * margin, h, art.scaffold, 10);
+    const tape = this.tile(margin, Math.round(mid - 30), W - 2 * margin, 4 * S, art.tape, 10);
+    const t1 = createText(this, W / 2, mid - 6, 'Under construction', '#f2c94c').setOrigin(0.5, 0.5).setDepth(12);
+    const t2 = createText(this, W / 2, mid + 8, this.unlockHint(), PAPER_TEXT.body, 8).setOrigin(0.5, 0.5).setDepth(12);
+    const signW = Math.ceil(Math.max(t1.width, t2.width) / S) + 12; // art px
+    const sign = this.add.nineslice(W / 2, mid + 1, PROPS_ATLAS.key, art.sign, signW, 20, 4, 4, 4, 4).setScale(S).setDepth(11);
+    t1.setColor(PAPER_TEXT.title);
+    return [dim, poles, tape, sign, t1, t2];
+  }
+
+  /** Placeholder locked-floor overlay. */
+  private lockedOverlay(bottom: number): Vis[] {
+    const W = SCREEN.width;
+    const { margin } = INTERIOR;
+    const overlay = this.add.rectangle(margin, bottom - this.floorH, W - 2 * margin, this.floorH - SLAB, INTERIOR_COLORS.locked, 0.88).setOrigin(0, 0).setDepth(10);
+    const t1 = createText(this, W / 2, bottom - this.floorH / 2 - 8, 'Under construction', '#f2c94c').setOrigin(0.5, 0.5).setDepth(10);
+    const t2 = createText(this, W / 2, bottom - this.floorH / 2 + 8, this.unlockHint(), COLORS.muted, 8).setOrigin(0.5, 0.5).setDepth(10);
+    return [overlay, t1, t2];
+  }
+
+  /** How an unbuilt floor gets built: a Build Floor upgrade, or filling the floor below slot by slot. */
+  private unlockHint(): string {
+    const u = UPGRADES.find((d) => d.effect.type === 'addFloor' && d.effect.building === this.building);
+    return u ? `${u.name} in Upgrades` : 'Fill the floor below first';
+  }
+
+  /** One floor: wall, lower wainscot, shelf, ceiling beam, posts between columns, windows, floor boards. */
   private timberFloor(art: BuildingArt, bottom: number) {
     const W = SCREEN.width;
     const { margin, dockW, cols } = INTERIOR;
     const S = INSIDE_SCALE;
     const ceil = bottom - this.floorH;
     this.tile(margin, ceil, W - 2 * margin, this.floorH - SLAB, art.wall);
-    for (let c = 0; c < cols; c++) this.add.image(this.slotX(c), ceil + 22, PROPS_ATLAS.key, art.window).setOrigin(0.5, 0).setScale(S);
+    if (art.wainscot) this.tile(margin, bottom - SLAB - 12 * S, W - 2 * margin, 12 * S, art.wainscot);
+    if (art.shelf) this.tile(margin + dockW, ceil + 6 * S, W - 2 * margin - dockW, 12 * S, art.shelf);
+    if (art.window) for (let c = 0; c < cols; c++) this.add.image(this.slotX(c), ceil + 22, PROPS_ATLAS.key, art.window).setOrigin(0.5, 0).setScale(S);
     const postW = 6 * S;
     const posts = [margin, margin + dockW, ...Array.from({ length: cols - 1 }, (_, k) => margin + dockW + this.colW * (k + 1)), W - margin];
     for (const px of posts) this.tile(Math.round(px - postW / 2), ceil, postW, this.floorH - SLAB, art.post, 1);
@@ -209,6 +244,11 @@ export class ProcessorScene extends ScreenScene {
     const x = INTERIOR.margin + INTERIOR.dockW - 10;
     const from = bottom + this.floorH - SLAB;
     const to = bottom - 30;
+    if (this.art) {
+      const S = INSIDE_SCALE;
+      this.tile(x - 6, to, 12 * S, Math.ceil((from - to) / (8 * S)) * 8 * S, this.art.ladder, 1);
+      return;
+    }
     this.add.rectangle(x, to, 2, from - to, INTERIOR_COLORS.stairs).setOrigin(0, 0);
     this.add.rectangle(x + 10, to, 2, from - to, INTERIOR_COLORS.stairs).setOrigin(0, 0);
     for (let y = to + 6; y < from; y += 10) this.add.rectangle(x, y, 12, 2, INTERIOR_COLORS.stairs).setOrigin(0, 0);
@@ -238,14 +278,17 @@ export class ProcessorScene extends ScreenScene {
     const builtSlots = stationsIn(state, this.building).length;
     const buy = this.slotUpgrade();
     const canAdd = !!buy && !isMaxed(state, buy);
+    // Floors you can see into: those with stations, plus the one holding the next slot you can buy.
+    const nextFloor = canAdd ? slots[builtSlots]?.floor : undefined;
+    const open = (f: number) => f < built || f === nextFloor;
     this.emptySlots.forEach((objs, i) => {
-      const empty = i >= builtSlots && slots[i].floor < built;
+      const empty = i >= builtSlots && open(slots[i].floor);
       // The next slot shows the buy button instead of its "Locked" label.
       objs?.forEach((o, k) => o.setVisible(empty && !(k === 1 && canAdd && i === builtSlots)));
     });
     this.slotBuy.forEach((b, i) => {
       if (!b) return;
-      const show = canAdd && i === builtSlots && slots[i].floor < built;
+      const show = canAdd && i === builtSlots;
       b.title.setVisible(show);
       b.button.setVisible(show);
       if (!show) return;
@@ -253,7 +296,7 @@ export class ProcessorScene extends ScreenScene {
       b.button.label.setText(`${cost}c`);
       b.button.setEnabled(canBuy(state, buy!));
     });
-    this.floorOverlays.forEach((objs, f) => objs.forEach((o) => o.setVisible(f >= built)));
+    this.floorOverlays.forEach((objs, f) => objs.forEach((o) => o.setVisible(!open(f))));
     this.dock.update(state.buildings[this.building].dock, BUILDINGS[this.building].dockCapacity);
   }
 

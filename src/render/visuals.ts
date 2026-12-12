@@ -81,27 +81,29 @@ export interface BuildingArt {
   post: string;
   beam: string;
   floor: string;
-  window: string;
+  /** One window per station column (tall floors only: it sits where a chip would on short ones). */
+  window?: string;
   roof: string;
   sign: string;
   /** Static props on the wall above the dock. */
   dockDecor?: string;
+  /** Dark lower-wall band along each floor. */
+  wainscot?: string;
+  /** Wall shelf under the ceiling beam, across the station columns. */
+  shelf?: string;
+  ladder: string;
+  door: string;
+  /** Unbuilt floors: scaffolding over the dimmed wall, caution tape across. */
+  scaffold: string;
+  tape: string;
   clouds: string[];
   farTree: string;
 }
+const SHELL = { post: 'prop_post', beam: 'prop_beam', floor: 'prop_floor', sign: 'prop_sign', ladder: 'prop_ladder', door: 'prop_door', scaffold: 'prop_scaffold', tape: 'prop_tape' };
+const SKY = { clouds: ['prop_cloud_a', 'prop_cloud_b'], farTree: 'prop_pine_far' };
 export const BUILDING_ART: Record<string, BuildingArt> = {
-  sawmill: {
-    wall: 'prop_wall_planks',
-    post: 'prop_post',
-    beam: 'prop_beam',
-    floor: 'prop_floor',
-    window: 'prop_window',
-    roof: 'prop_roof_gable',
-    sign: 'prop_sign',
-    dockDecor: 'prop_saw_blade_0',
-    clouds: ['prop_cloud_a', 'prop_cloud_b'],
-    farTree: 'prop_pine_far',
-  },
+  sawmill: { ...SHELL, ...SKY, wall: 'prop_wall_planks', window: 'prop_window', roof: 'prop_roof_gable', dockDecor: 'prop_saw_blade_0' },
+  workshop: { ...SHELL, ...SKY, wall: 'prop_ws_wall', roof: 'prop_roof_ws', wainscot: 'prop_ws_wainscot', shelf: 'prop_ws_shelf' },
 };
 
 /**
@@ -114,6 +116,14 @@ export interface StationArt {
   feed?: string;
   /** Where workers stand, px from the station center (screen px). */
   stand: number;
+  /** Art px from the bench image's top down to its work surface (where pieces sit). */
+  topDy?: number;
+  /** While a job runs: the piece on the bench, by the recipe's output (missing ids use 'default'). */
+  pieces?: Record<string, string>;
+  /** Pieces fade in with job progress (assembly) instead of showing whole (part bench). */
+  buildUp?: boolean;
+  /** Throw wood shavings off the piece while working. */
+  shavings?: boolean;
 }
 export const STATION_ART: Record<string, StationArt> = {
   saw: {
@@ -121,6 +131,20 @@ export const STATION_ART: Record<string, StationArt> = {
     spin: { anim: 'saw_spin', frames: ['prop_saw_blade_0', 'prop_saw_blade_1', 'prop_saw_blade_2', 'prop_saw_blade_3'], fps: 16, spinDy: 1 },
     feed: 'prop_log_side',
     stand: 48,
+  },
+  part: {
+    bench: 'prop_ws_bench',
+    stand: 48,
+    topDy: 10,
+    shavings: true,
+    pieces: { leg: 'prop_piece_leg', seat: 'prop_piece_seat', backrest: 'prop_piece_backrest', default: 'prop_piece_seat' },
+  },
+  assembly: {
+    bench: 'prop_ws_table',
+    stand: 48,
+    topDy: 0,
+    buildUp: true,
+    pieces: { chair: 'prop_build_chair', stool: 'prop_build_stool', table: 'prop_build_table', default: 'prop_build_chair' },
   },
 };
 
@@ -155,6 +179,19 @@ export const RESOURCE_ICONS: Record<string, string> = {
   chair: 'icon_chair',
   stool: 'icon_stool',
   table: 'icon_table',
+  tableTop: 'icon_table_top',
+  spindle: 'icon_spindle',
+  shelf: 'icon_shelf',
+  drawer: 'icon_drawer',
+  frame: 'icon_frame',
+  panel: 'icon_panel',
+  bench: 'icon_bench',
+  rockingChair: 'icon_rocking_chair',
+  bookshelf: 'icon_bookshelf',
+  fence: 'icon_fence',
+  dresser: 'icon_dresser',
+  cabinet: 'icon_cabinet',
+  roofKit: 'icon_roof_kit',
 };
 /** Bottom nav icon per nav id (config/screens.ts NAV + 'workers'). A new building adds one line. */
 export const NAV_ICONS: Record<string, string> = {

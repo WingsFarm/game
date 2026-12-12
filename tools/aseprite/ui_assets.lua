@@ -143,6 +143,96 @@ return function(W)
     c:rect(3, 12, 2, 10, 'oak'); c:vline(3, 12, 10, 'honey')
     c:rect(19, 12, 2, 10, 'oak'); c:vline(20, 12, 10, 'wood')
   end)
+  -- Workshop parts + products (unlockable recipes)
+  local function plank(c, x, y, w, h)       -- lit top/left, dark bottom/right
+    c:rect(x, y, w, h, 'oak'); c:hline(x, y, w, 'honey'); c:vline(x, y, h, 'honey')
+    c:hline(x, y + h - 1, w, 'wood'); c:vline(x + w - 1, y + 1, h - 1, 'wood')
+  end
+  icon('icon', 'icon_table_top', 'Table top (part): wide panel, board seams', function(c)
+    c:rect(1, 9, 22, 7, 'oak'); c:hline(1, 9, 22, 'honey'); c:hline(1, 15, 22, 'wood')
+    c:hline(2, 11, 20, 'wood'); c:hline(2, 13, 20, 'wood'); c:px(7, 10, 'wood_lt'); c:px(15, 14, 'wood_lt')
+    c:rect(1, 16, 22, 2, 'wood_md')
+  end)
+  icon('icon', 'icon_spindle', 'Spindles (part): two turned rods', function(c)
+    for _, x in ipairs({ 7, 15 }) do
+      c:rect(x, 2, 3, 20, 'oak'); c:vline(x, 2, 20, 'honey'); c:vline(x + 2, 2, 20, 'wood')
+      for _, y in ipairs({ 6, 11, 16 }) do c:rect(x - 1, y, 5, 2, 'oak'); c:hline(x - 1, y, 5, 'honey') end
+    end
+  end)
+  icon('icon', 'icon_shelf', 'Shelf (part): board on two brackets', function(c)
+    plank(c, 1, 7, 22, 4)
+    for _, x in ipairs({ 4, 17 }) do
+      for y = 11, 18 do c:hline(x, y, math.max(1, 19 - y), 'wood_md') end
+      c:vline(x, 11, 8, 'wood')
+    end
+  end)
+  icon('icon', 'icon_drawer', 'Drawer (part): front with knob', function(c)
+    c:rect(2, 7, 20, 12, 'wood'); plank(c, 2, 7, 20, 12)
+    c:rect(5, 10, 14, 6, 'oak'); c:frame(5, 10, 14, 6, 'wood')
+    c:rect(11, 12, 2, 2, 'gold'); c:px(11, 12, 'paper_lt')
+  end)
+  icon('icon', 'icon_frame', 'Frame (part): square frame with corner joints', function(c)
+    plank(c, 3, 3, 18, 4); plank(c, 3, 17, 18, 4); plank(c, 3, 3, 4, 18); plank(c, 17, 3, 4, 18)
+    for _, p in ipairs({ { 4, 4 }, { 18, 4 }, { 4, 18 }, { 18, 18 } }) do c:px(p[1], p[2], 'wood_dk') end
+  end)
+  icon('icon', 'icon_panel', 'Panel (part): raised panel', function(c)
+    plank(c, 3, 2, 18, 20)
+    c:rect(7, 6, 10, 12, 'honey'); c:frame(6, 5, 12, 14, 'wood'); c:hline(7, 17, 10, 'oak'); c:vline(16, 6, 12, 'oak')
+  end)
+  icon('icon', 'icon_bench', 'Bench (product)', function(c)
+    plank(c, 1, 9, 22, 3)
+    c:rect(1, 12, 22, 1, 'wood_md')
+    for _, x in ipairs({ 3, 18 }) do c:rect(x, 13, 3, 8, 'oak'); c:vline(x, 13, 8, 'honey'); c:vline(x + 2, 13, 8, 'wood') end
+    c:hline(6, 17, 12, 'wood_md')
+  end)
+  icon('icon', 'icon_rocking_chair', 'Rocking chair (product)', function(c)
+    c:rect(5, 1, 2, 14, 'oak'); c:vline(5, 1, 14, 'honey')
+    for y = 3, 9, 3 do c:hline(7, y, 1, 'wood') end
+    plank(c, 5, 12, 13, 3)
+    c:rect(6, 15, 2, 4, 'wood'); c:rect(15, 15, 2, 4, 'wood')
+    for x = 2, 21 do local y = 19 + math.floor(((x - 11.5) ^ 2) / 40); c:px(x, y, 'oak'); c:px(x, y + 1, 'wood') end
+  end)
+  icon('icon', 'icon_bookshelf', 'Bookshelf (product)', function(c)
+    c:rect(3, 1, 18, 22, 'wood_md'); plank(c, 3, 1, 18, 2); plank(c, 3, 21, 18, 2)
+    c:vline(3, 1, 22, 'oak'); c:vline(20, 1, 22, 'wood')
+    plank(c, 4, 11, 16, 2)
+    local books = { 'red', 'blue', 'green', 'gold', 'plum', 'blue_lt', 'red', 'green' }
+    for i, col in ipairs(books) do
+      local x = 4 + (i - 1) * 2
+      c:rect(x, (i % 3 == 0) and 5 or 4, 2, (i % 3 == 0) and 6 or 7, col)
+      c:rect(x, 14 + (i % 2), 2, 7 - (i % 2), books[(i + 3) % #books + 1])
+    end
+  end)
+  icon('icon', 'icon_fence', 'Fence section (product)', function(c)
+    for _, x in ipairs({ 2, 9, 16 }) do
+      for y = 2, 4 do local hw = math.min(3, y - 1); c:hline(x + 3 - hw, y, 2 * hw, 'oak') end
+      c:rect(x, 4, 6, 18, 'oak'); c:vline(x, 4, 18, 'honey'); c:vline(x + 5, 4, 18, 'wood')
+    end
+    plank(c, 0, 8, 24, 3); plank(c, 0, 16, 24, 3)
+  end)
+  icon('icon', 'icon_dresser', 'Dresser (product): three drawers', function(c)
+    plank(c, 2, 3, 20, 17)
+    for i = 0, 2 do
+      local y = 5 + i * 5
+      c:rect(4, y, 16, 4, 'oak'); c:frame(4, y, 16, 4, 'wood'); c:px(11, y + 1, 'gold'); c:px(12, y + 1, 'gold')
+    end
+    c:rect(3, 20, 2, 2, 'wood_md'); c:rect(19, 20, 2, 2, 'wood_md')
+  end)
+  icon('icon', 'icon_cabinet', 'Cabinet (product): two doors', function(c)
+    plank(c, 3, 2, 18, 19)
+    c:vline(11, 3, 17, 'wood'); c:vline(12, 3, 17, 'wood_md')
+    c:frame(5, 4, 5, 15, 'wood'); c:frame(14, 4, 5, 15, 'wood')
+    c:rect(9, 10, 1, 3, 'gold'); c:rect(14, 10, 1, 3, 'gold')
+    c:rect(4, 21, 2, 2, 'wood_md'); c:rect(18, 21, 2, 2, 'wood_md')
+  end)
+  icon('icon', 'icon_roof_kit', 'Roof kit (product): bundled shingles', function(c)
+    for i = 0, 3 do
+      local y = 4 + i * 4; local x = 2 + (i % 2) * 2
+      c:rect(x, y, 18, 4, i % 2 == 0 and 'rust' or 'red'); c:hline(x, y, 18, 'orange')
+      for k = 0, 2 do c:vline(x + 4 + k * 6, y + 1, 3, 'plum') end
+    end
+    c:rect(10, 3, 3, 18, 'paper_dk'); c:vline(10, 3, 18, 'paper')
+  end)
   ascii('icon', 'icon_worker', 'Worker (lumberjack bust)', {
     '........................',
     '........................',
@@ -286,6 +376,17 @@ return function(W)
       c:rect(px, 7, 4, 3, 'gray'); c:hline(px, 7, 4, 'steel'); c:px(px + 1, 8, 'gray_dk'); c:px(px + 2, 8, 'gray_dk')
     end
   end)
+
+  -- Station worker slots: a worker head, lit when the slot is taken
+  local function head(c, on)
+    local cap, face, beard = on and 'wood' or 'gray_dk', on and 'skin' or 'gray', on and 'orange' or 'gray_dk'
+    c:rect(3, 1, 6, 3, cap); c:hline(2, 3, 8, on and 'wood_dk' or 'ui_dark')
+    c:rect(3, 4, 6, 4, face); c:rect(3, 7, 6, 2, beard); c:hline(4, 9, 4, beard)
+    if on then c:px(4, 5, 'ink'); c:px(7, 5, 'ink'); c:px(4, 1, 'honey') end
+    c:outline('ink')
+  end
+  add('icon', 'ui_pip_on', 12, 12, nil, 'Station worker slot: taken', function(c) head(c, true) end)
+  add('icon', 'ui_pip_off', 12, 12, nil, 'Station worker slot: free', function(c) head(c, false) end)
 
   -- Recipe list bits ----------------------------------------------------------------------------
   add('item', 'icon_arrow', 12, 12, nil, 'Small "makes" arrow for recipe rows', function(c)
