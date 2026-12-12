@@ -6,8 +6,9 @@ import { currentRecipe, jobProgress, StationStatus, stationStatus } from '../../
 import { GameState, StationState } from '../../core/types';
 import { createText, UIText } from '../text';
 import { onTap } from '../ui/input';
-import { nine, Panel, useArt } from '../ui/skin';
-import { COLORS, STATION_LOOK } from '../visuals';
+import { INSIDE_SCALE } from '../../config/layout';
+import { nine, Panel, PROPS_ATLAS, useArt, useProps } from '../ui/skin';
+import { COLORS, STATION_ART, STATION_LOOK, StationArt } from '../visuals';
 import { ProgressBar } from './ProgressBar';
 
 const resName = (id: string) => RESOURCE_BY_ID[id]?.name ?? id;
@@ -41,6 +42,12 @@ export class StationView {
   private status: UIText;
   private bar: ProgressBar;
   private pips: Phaser.GameObjects.Rectangle[] = [];
+  /** Pixel-art station parts (props atlas), when the type has art. */
+  private art: StationArt | undefined;
+  private spinner: Phaser.GameObjects.Sprite | null = null;
+  private feed: Phaser.GameObjects.Image | null = null;
+  private feedFrom = 0;
+  private feedTo = 0;
 
   constructor(
     private scene: Phaser.Scene,
@@ -50,14 +57,8 @@ export class StationView {
     onWork: () => boolean,
     onOpen: () => void,
   ) {
-    const look = STATION_LOOK[station.type];
-    const parts: Phaser.GameObjects.GameObject[] = [
-      scene.add.rectangle(0, 0, 58, 14, look.bench).setOrigin(0.5, 1),
-      scene.add.rectangle(-24, 0, 4, 10, look.bench).setOrigin(0.5, 0).setScale(1, -1),
-    ];
-    if (station.type === 'saw') parts.push(scene.add.circle(0, -14, 9, look.tool).setStrokeStyle(2, 0x6d727c));
-    else if (station.type === 'part') parts.push(scene.add.rectangle(10, -14, 14, 8, look.tool).setOrigin(0.5, 1), scene.add.rectangle(-12, -14, 10, 4, 0xe0bd85).setOrigin(0.5, 1));
-    else parts.push(scene.add.rectangle(0, -14, 14, 3, look.tool).setOrigin(0.5, 1), scene.add.rectangle(-6, -17, 3, 12, look.tool).setOrigin(0.5, 1));
+    this.art = useProps(scene) ? STATION_ART[station.type] : undefined;
+    const parts = this.art ? this.artParts(this.art) : this.shapeParts(station.type);
     this.bench = scene.add.container(x, floorY, parts).setDepth(2).setSize(64, 34);
     const hit = scene.add.zone(x, floorY - 22, 72, 44).setDepth(2);
     onTap(hit, () => onWork() && this.shake());
@@ -78,6 +79,41 @@ export class StationView {
     }
   }
 
+  /** Pixel-art bench (bottom-centered on the floor) with the spinning part behind it and the feed on top. */
+  private artParts(art: StationArt): Phaser.GameObjects.GameObject[] {
+    const S = INSIDE_SCALE;
+    const bench = this.scene.add.image(0, 0, PROPS_ATLAS.key, art.bench).setOrigin(0.5, 1).setScale(S);
+    const top = -bench.height * S;
+    const parts: Phaser.GameObjects.GameObject[] = [];
+    if (art.spin) {
+      this.spinner = this.scene.add.sprite(0, top + art.spin.spinDy * S, PROPS_ATLAS.key, art.spin.frames[0]).setScale(S);
+      parts.push(this.spinner);
+    }
+    if (art.feed) {
+      // Slides from the bench's left end into the blade as the job progresses.
+      this.feed = this.scene.add.image(0, top + S, PROPS_ATLAS.key, art.feed).setOrigin(0.5, 1).setScale(S).setVisible(false);
+      this.feedFrom = -(bench.width * S) / 2;
+      this.feedTo = -6;
+      parts.push(this.feed);
+    }
+    parts.push(bench);
+    return parts;
+  }
+
+  /** Placeholder bench + tool shapes. */
+  private shapeParts(type: string): Phaser.GameObjects.GameObject[] {
+    const scene = this.scene;
+    const look = STATION_LOOK[type];
+    const parts: Phaser.GameObjects.GameObject[] = [
+      scene.add.rectangle(0, 0, 58, 14, look.bench).setOrigin(0.5, 1),
+      scene.add.rectangle(-24, 0, 4, 10, look.bench).setOrigin(0.5, 0).setScale(1, -1),
+    ];
+    if (type === 'saw') parts.push(scene.add.circle(0, -14, 9, look.tool).setStrokeStyle(2, 0x6d727c));
+    else if (type === 'part') parts.push(scene.add.rectangle(10, -14, 14, 8, look.tool).setOrigin(0.5, 1), scene.add.rectangle(-12, -14, 10, 4, 0xe0bd85).setOrigin(0.5, 1));
+    else parts.push(scene.add.rectangle(0, -14, 14, 3, look.tool).setOrigin(0.5, 1), scene.add.rectangle(-6, -17, 3, 12, look.tool).setOrigin(0.5, 1));
+    return parts;
+  }
+
   update(state: GameState, st: StationState) {
     const r = currentRecipe(state, st);
     const choosable = STATION_TYPES[st.type].choosable;
@@ -88,6 +124,16 @@ export class StationView {
     this.status.setText(text).setColor(color);
     this.bar.update(this.x, this.floorY - 62, jobProgress(st), st.job !== null, 4);
     this.pips.forEach((p, i) => p.setFillStyle(i < st.workers.length ? 0x5fcf5f : 0x333333));
+    const running = st.job !== null;
+    if (this.spinner && this.art?.spin) {
+      if (running && !this.spinner.anims.isPlaying) this.spinner.play(this.art.spin.anim);
+      else if (!running && this.spinner.anims.isPlaying) this.spinner.stop().setFrame(this.art.spin.frames[0]);
+    }
+    if (this.feed) {
+      this.feed.setVisible(running);
+      // Snap to the art pixel grid so the log doesn't shimmer between screen pixels.
+      if (running) this.feed.x = Math.round((this.feedFrom + (this.feedTo - this.feedFrom) * jobProgress(st)) / INSIDE_SCALE) * INSIDE_SCALE;
+    }
   }
 
   private shake() {

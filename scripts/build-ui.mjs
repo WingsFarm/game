@@ -5,46 +5,58 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { runAseprite } from './aseprite.mjs';
 
+const exportOnly = process.argv.includes('--export-only');
+
+/** One kit = Lua asset list -> art/<kit>/*.aseprite -> packed atlas public/assets/<kit>/<kit>.png + .json. */
+function buildKit(kit) {
+  const src = `art/${kit}`;
+  const out = `public/assets/${kit}`;
+  mkdirSync(src, { recursive: true });
+  mkdirSync(out, { recursive: true });
+  if (!exportOnly) {
+    runAseprite(['--script-param', `kit=${kit}`, ...(process.argv.includes('--force') ? ['--script-param', 'force=1'] : []), '--script', 'tools/aseprite/build_ui.lua']);
+  }
+  const manifest = JSON.parse(readFileSync(`${src}/manifest.json`, 'utf8'));
+  // Untrimmed (Phaser's NineSlice can't use trimmed frames); --list-slices keeps each file's 9-slice,
+  // which the game reads from the JSON at load time.
+  runAseprite([
+    ...manifest.map((a) => `${src}/${a.name}.aseprite`),
+    '--sheet', `${out}/${kit}.png`,
+    '--data', `${out}/${kit}.json`,
+    '--format', 'json-hash',
+    '--sheet-pack',
+    '--shape-padding', '2',
+    '--border-padding', '1',
+    '--list-slices',
+    '--filename-format', '{title}',
+  ]);
+  const check = runAseprite(['--script-param', `src=${out}/${kit}.png`, '--script', 'tools/aseprite/check_palette.lua']);
+  if (!check.includes('PALETTE OK')) {
+    console.error(`Off-palette colors in the ${kit} atlas: fix the .aseprite files listed above (use assets/palette.gpl).`);
+    process.exit(1);
+  }
+  runAseprite(['--script-param', `manifest=${src}/manifest.json`, '--script-param', `dir=${src}`, '--script-param', `out=${src}/contact_sheet.png`, '--script', 'tools/aseprite/contact_sheet.lua']);
+  return { manifest, atlas: JSON.parse(readFileSync(`${out}/${kit}.json`, 'utf8')) };
+}
+
 const SRC = 'art/ui';
 const OUT = 'public/assets/ui';
-const exportOnly = process.argv.includes('--export-only');
-mkdirSync(OUT, { recursive: true });
-
-if (!exportOnly) {
-  runAseprite([...(process.argv.includes('--force') ? ['--script-param', 'force=1'] : []), '--script', 'tools/aseprite/build_ui.lua']);
-}
-const manifest = JSON.parse(readFileSync(`${SRC}/manifest.json`, 'utf8'));
-
-// Pack every asset into one atlas. Untrimmed (Phaser's NineSlice can't use trimmed frames);
-// --list-slices keeps each file's 9-slice, which the game reads from the JSON at load time.
-runAseprite([
-  ...manifest.map((a) => `${SRC}/${a.name}.aseprite`),
-  '--sheet', `${OUT}/ui.png`,
-  '--data', `${OUT}/ui.json`,
-  '--format', 'json-hash',
-  '--sheet-pack',
-  '--shape-padding', '2',
-  '--border-padding', '1',
-  '--list-slices',
-  '--filename-format', '{title}',
-]);
-
-const check = runAseprite(['--script-param', `src=${OUT}/ui.png`, '--script', 'tools/aseprite/check_palette.lua']);
-if (!check.includes('PALETTE OK')) {
-  console.error('Off-palette colors in the UI atlas: fix the .aseprite files listed above (use assets/palette.gpl).');
-  process.exit(1);
-}
+const ui = buildKit('ui');
+const props = buildKit('props');
+const manifest = [...ui.manifest, ...props.manifest];
 // Pixel font: always rebuilt from tools/aseprite/font_glyphs.lua (the glyph text is the source).
 runAseprite(['--script-param', `out=${OUT}`, '--script', 'tools/aseprite/build_font.lua']);
-runAseprite(['--script-param', `manifest=${SRC}/manifest.json`, '--script-param', `out=${SRC}/contact_sheet.png`, '--script', 'tools/aseprite/contact_sheet.lua']);
 
 // ART_UI.md: generated from the exported atlas (sizes, slices) + manifest (descriptions), so it matches hand edits.
-const atlas = JSON.parse(readFileSync(`${OUT}/ui.json`, 'utf8'));
+const atlas = { frames: { ...ui.atlas.frames, ...props.atlas.frames }, meta: { slices: [...(ui.atlas.meta.slices ?? []), ...(props.atlas.meta.slices ?? [])] } };
 const slices = Object.fromEntries((atlas.meta.slices ?? []).map((s) => {
   const { bounds: b, center: c } = s.keys[0];
   return [s.name, c ? `${c.x} / ${b.w - c.x - c.w} / ${c.y} / ${b.h - c.y - c.h}` : ''];
 }));
-const GROUPS = { panel: 'Panels (9-slice)', button: 'Buttons (9-slice)', bar: 'Progress bars (9-slice)', bubble: 'Map status bubble', icon: 'Icons 16x16', nav: 'Bottom nav icons 16x16' };
+const GROUPS = {
+  panel: 'Panels (9-slice)', button: 'Buttons (9-slice)', bar: 'Progress bars (9-slice)', bubble: 'Map status bubble', icon: 'Icons 16x16', nav: 'Bottom nav icons 16x16',
+  shell: 'Props: building shell (shown at 2x)', machine: 'Props: machines (shown at 2x)', sky: 'Props: sky (shown at 2x)',
+};
 let md = `# UI kit
 
 Pixel-art UI for the lumber idle game, drawn in the lumberjack sprite's style: 1px dark-plum outline,
@@ -74,6 +86,13 @@ ASCII art (\`#\` = pixel), so editing or adding a character is a text edit + \`n
 tints them and adds a 1px ink shadow under light text. Specimen: \`art/ui/font_specimen.png\`.
 In code all text goes through \`createText\` (\`src/render/text.ts\`).
 
+## Scene props
+
+A second kit with the same pipeline: \`tools/aseprite/props_assets.lua\` -> \`art/props/*.aseprite\` ->
+\`public/assets/props/props.png\` + \`.json\`, review sheet \`art/props/contact_sheet.png\`. Drawn at the workers' pixel
+size and shown at 2x (\`INSIDE_SCALE\`). Which building/station uses which prop: \`BUILDING_ART\` / \`STATION_ART\` in
+\`src/render/visuals.ts\`; a building without an entry keeps the plain shapes.
+
 In game: \`src/render/ui/skin.ts\` (panels, buttons, icons, bars). \`USE_PLACEHOLDERS\` in \`src/config/art.ts\`
 switches back to plain shapes.
 
@@ -98,4 +117,4 @@ for (const [group, title] of Object.entries(GROUPS)) {
   }
 }
 writeFileSync('ART_UI.md', md);
-console.log(`Atlas ${OUT}/ui.png: ${Object.keys(atlas.frames).length} frames, ${Object.keys(slices).length} 9-slices. Wrote ART_UI.md`);
+console.log(`Atlases ui + props: ${Object.keys(atlas.frames).length} frames, ${Object.keys(slices).length} 9-slices. Wrote ART_UI.md`);

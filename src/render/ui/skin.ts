@@ -12,28 +12,31 @@ export const UI_ATLAS = { key: 'ui', png: 'assets/ui/ui.png', json: 'assets/ui/u
 
 export const useArt = (scene: Phaser.Scene) => !USE_PLACEHOLDERS && scene.textures.exists(UI_ATLAS.key);
 
+/** Scene props (tools/aseprite/props_assets.lua), drawn at the workers' pixel size and shown at INSIDE_SCALE. */
+export const PROPS_ATLAS = { key: 'props', png: 'assets/props/props.png', json: 'assets/props/props.json' };
+export const useProps = (scene: Phaser.Scene) => !USE_PLACEHOLDERS && scene.textures.exists(PROPS_ATLAS.key);
+
 type Margins = { l: number; r: number; t: number; b: number };
 type AsepriteSlice = { name: string; keys: { bounds: { w: number; h: number }; center?: { x: number; y: number; w: number; h: number } }[] };
 
-let margins: Record<string, Margins> | null = null;
-function sliceOf(scene: Phaser.Scene, frame: string): Margins {
-  if (!margins) {
-    margins = {};
-    const data = scene.textures.get(UI_ATLAS.key).customData as { meta?: { slices?: AsepriteSlice[] } };
-    const meta = data.meta;
-    for (const s of meta?.slices ?? []) {
+const margins: Record<string, Record<string, Margins>> = {};
+function sliceOf(scene: Phaser.Scene, key: string, frame: string): Margins {
+  if (!margins[key]) {
+    const m: Record<string, Margins> = (margins[key] = {});
+    const data = scene.textures.get(key).customData as { meta?: { slices?: AsepriteSlice[] } };
+    for (const s of data.meta?.slices ?? []) {
       const { bounds: b, center: c } = s.keys[0];
-      if (c) margins[s.name] = { l: c.x, t: c.y, r: b.w - c.x - c.w, b: b.h - c.y - c.h };
+      if (c) m[s.name] = { l: c.x, t: c.y, r: b.w - c.x - c.w, b: b.h - c.y - c.h };
     }
   }
-  return margins[frame] ?? { l: 0, r: 0, t: 0, b: 0 };
+  return margins[key][frame] ?? { l: 0, r: 0, t: 0, b: 0 };
 }
 
 /** A NineSlice of an atlas frame, top-left at (x, y). Sizes are rounded so pixels stay square. */
-export function nine(scene: Phaser.Scene, x: number, y: number, w: number, h: number, frame: string): Phaser.GameObjects.NineSlice {
-  const m = sliceOf(scene, frame);
+export function nine(scene: Phaser.Scene, x: number, y: number, w: number, h: number, frame: string, key = UI_ATLAS.key): Phaser.GameObjects.NineSlice {
+  const m = sliceOf(scene, key, frame);
   return scene.add
-    .nineslice(Math.round(x), Math.round(y), UI_ATLAS.key, frame, Math.round(w), Math.round(h), m.l, m.r, m.t, m.b)
+    .nineslice(Math.round(x), Math.round(y), key, frame, Math.round(w), Math.round(h), m.l, m.r, m.t, m.b)
     .setOrigin(0, 0);
 }
 

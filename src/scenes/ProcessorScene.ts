@@ -10,11 +10,13 @@ import { onTap } from '../render/ui/input';
 import { PileView } from '../render/views/PileView';
 import { StationView } from '../render/views/StationView';
 import { WorkerSpot } from '../render/views/WorkerView';
-import { BUILDING_LOOK, COLORS, INTERIOR_COLORS } from '../render/visuals';
+import { UPGRADES } from '../config/upgrades';
+import { PROPS_ATLAS, useProps } from '../render/ui/skin';
+import { BUILDING_ART, BUILDING_LOOK, BuildingArt, COLORS, INTERIOR_COLORS, STATION_ART } from '../render/visuals';
 import { ScreenScene } from './ScreenScene';
 
 const SLAB = 6;
-type Vis = Phaser.GameObjects.Rectangle | UIText;
+type Vis = Phaser.GameObjects.Rectangle | Phaser.GameObjects.Image | UIText;
 
 /**
  * Any processor building (sawmill, workshop, a future smelter): cutaway with floors stacked
@@ -29,6 +31,7 @@ export class ProcessorScene extends ScreenScene {
   private groundY = 0;
   private floorH = 0;
   private colW = 0;
+  private art: BuildingArt | undefined;
 
   constructor(private building: string) {
     super(building);
@@ -52,25 +55,33 @@ export class ProcessorScene extends ScreenScene {
     const W = SCREEN.width;
     const { margin, roofH, groundH, dockW, cols } = INTERIOR;
     const look = BUILDING_LOOK[this.building];
+    this.art = useProps(this) ? BUILDING_ART[this.building] : undefined;
     this.floorH = FLOOR_HEIGHT[this.building];
     this.colW = Math.floor((W - 2 * margin - dockW) / cols);
     this.worldH = Math.max(SCREEN.view.h, 34 + roofH + this.floors * this.floorH + groundH);
     this.groundY = this.worldH - groundH;
     const top = this.floorBottom(this.floors);
 
+    if (this.art) this.sky(this.art, top);
     this.add.rectangle(0, this.groundY, W, 5, COLORS.grass).setOrigin(0, 0);
     this.add.rectangle(0, this.groundY + 5, W, groundH, COLORS.dirt).setOrigin(0, 0);
     // Cutaway shell: frame, roof with the name, then each floor's back wall and slab.
     this.add.rectangle(margin - 4, top - 4, W - 2 * margin + 8, this.groundY - top + 4, INTERIOR_COLORS.frame).setOrigin(0, 0);
-    this.add.rectangle(margin - 8, top - roofH, W - 2 * margin + 16, roofH - 2, look.roof).setOrigin(0, 0);
-    createText(this, W / 2, top - roofH / 2 - 1, BUILDINGS[this.building].name.toUpperCase()).setOrigin(0.5, 0.5);
+    if (this.art) this.gableRoof(this.art, top);
+    else {
+      this.add.rectangle(margin - 8, top - roofH, W - 2 * margin + 16, roofH - 2, look.roof).setOrigin(0, 0);
+      createText(this, W / 2, top - roofH / 2 - 1, BUILDINGS[this.building].name.toUpperCase()).setOrigin(0.5, 0.5);
+    }
 
     const slots = stationSlots(this.building);
     for (let f = 0; f < this.floors; f++) {
       const bottom = this.floorBottom(f);
-      this.add.rectangle(margin, bottom - this.floorH, W - 2 * margin, this.floorH - SLAB, look.inside).setOrigin(0, 0);
-      this.add.rectangle(margin - 4, bottom - SLAB, W - 2 * margin + 8, SLAB, INTERIOR_COLORS.slab).setOrigin(0, 0);
-      createText(this, margin + 4, bottom - this.floorH + 4, `F${f + 1}`, COLORS.muted, 8);
+      if (this.art) this.timberFloor(this.art, bottom);
+      else {
+        this.add.rectangle(margin, bottom - this.floorH, W - 2 * margin, this.floorH - SLAB, look.inside).setOrigin(0, 0);
+        this.add.rectangle(margin - 4, bottom - SLAB, W - 2 * margin + 8, SLAB, INTERIOR_COLORS.slab).setOrigin(0, 0);
+      }
+      if (this.floors > 1) createText(this, margin + 4, bottom - this.floorH + (this.art ? 14 : 4), `F${f + 1}`, COLORS.muted, 8).setDepth(2);
       if (f > 0) this.ladder(bottom);
 
       
@@ -78,9 +89,16 @@ export class ProcessorScene extends ScreenScene {
         if (s.floor !== f) return;
         const col = slots.slice(0, i).filter((o) => o.floor === f).length;
         const x = this.slotX(col);
-        const box = this.add.rectangle(x, bottom - SLAB - 22, 64, 40).setStrokeStyle(1, 0xffffff, 0.25);
-        const label = createText(this, x, bottom - SLAB - 22, 'Empty slot', COLORS.muted, 8).setOrigin(0.5, 0.5);
-        this.emptySlots[i] = [box, label];
+        if (this.art) {
+          // Chalk outline on the floor + which upgrade fills it.
+          const mark = this.add.image(x, bottom - SLAB, PROPS_ATLAS.key, 'prop_slot_empty').setOrigin(0.5, 1).setScale(INSIDE_SCALE).setDepth(1);
+          const label = createText(this, x, bottom - SLAB - 40, this.slotHint(), COLORS.muted, 8).setOrigin(0.5, 0.5).setDepth(1);
+          this.emptySlots[i] = [mark, label];
+        } else {
+          const box = this.add.rectangle(x, bottom - SLAB - 22, 64, 40).setStrokeStyle(1, 0xffffff, 0.25);
+          const label = createText(this, x, bottom - SLAB - 22, 'Empty slot', COLORS.muted, 8).setOrigin(0.5, 0.5);
+          this.emptySlots[i] = [box, label];
+        }
       });
 
       const overlay = this.add.rectangle(margin, bottom - this.floorH, W - 2 * margin, this.floorH - SLAB, INTERIOR_COLORS.locked, 0.88).setOrigin(0, 0).setDepth(10);
@@ -90,10 +108,75 @@ export class ProcessorScene extends ScreenScene {
     }
 
     // Ground floor: open door on the left, dock pile next to it (tap = carry to the warehouse).
-    this.add.rectangle(margin - 4, this.groundY - 44, 10, 44 - SLAB, INTERIOR_COLORS.door).setOrigin(0, 0);
+    this.add.rectangle(margin - 4, this.groundY - 44, 10, 44 - SLAB, INTERIOR_COLORS.door).setOrigin(0, 0).setDepth(1);
+    if (this.art?.dockDecor) this.add.image(this.dockX(), this.groundY - this.floorH + 74, PROPS_ATLAS.key, this.art.dockDecor).setScale(INSIDE_SCALE).setDepth(1);
     createText(this, this.dockX(), this.groundY - 74, 'Dock', COLORS.muted, 8).setOrigin(0.5, 1);
     this.dock = new PileView(this, this.dockX(), this.groundY - SLAB, INSIDE_SCALE);
     onTap(this.add.zone(this.dockX(), this.groundY - 40, dockW, 70), () => tapDock(this.ctx.state, this.building));
+  }
+
+  // --- Pixel-art shell (BUILDING_ART) ----------------------------------------------------------
+
+  /** A props-atlas tile repeated over a screen rect (tiles are in art px, drawn at INSIDE_SCALE). */
+  private tile(x: number, y: number, w: number, h: number, frame: string, depth = 0) {
+    const S = INSIDE_SCALE;
+    return this.add.tileSprite(x, y, Math.ceil(w / S), Math.ceil(h / S), PROPS_ATLAS.key, frame).setOrigin(0, 0).setScale(S).setDepth(depth);
+  }
+
+  /** Sky behind the building: hills, a row of far pines, drifting clouds. */
+  private sky(art: BuildingArt, top: number) {
+    const W = SCREEN.width;
+    const S = INSIDE_SCALE;
+    const hillY = top - 10;
+    this.add.ellipse(40, hillY + 40, 240, 110, COLORS.hill);
+    this.add.ellipse(320, hillY + 46, 260, 120, COLORS.hill);
+    for (let i = 0; i < 9; i++) {
+      const x = 10 + i * 42 + (i % 2) * 9;
+      this.add.image(x, hillY + (i % 3) * 4 + 6, PROPS_ATLAS.key, art.farTree).setOrigin(0.5, 1).setScale(S);
+    }
+    const clouds: [number, number, number][] = [
+      [70, 64, 0],
+      [250, 40, 1],
+      [300, 118, 0],
+      [130, 150, 1],
+    ];
+    clouds.forEach(([x, y, k], i) => {
+      const c = this.add.image(x, y, PROPS_ATLAS.key, art.clouds[k % art.clouds.length]).setScale(S);
+      this.tweens.add({ targets: c, x: x + 14, duration: 7000 + i * 1300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    });
+    void W;
+  }
+
+  /** Gable roof over the top floor with the building's name on a hanging board. */
+  private gableRoof(art: BuildingArt, top: number) {
+    const W = SCREEN.width;
+    const S = INSIDE_SCALE;
+    this.add.image(W / 2, top + 2, PROPS_ATLAS.key, art.roof).setOrigin(0.5, 1).setScale(S).setDepth(1);
+    const name = createText(this, W / 2, top - 22, BUILDINGS[this.building].name.toUpperCase()).setOrigin(0.5, 0.5).setScale(S).setDepth(3);
+    const textW = name.width / name.scaleX; // art px
+    const signW = Math.ceil(textW / 2) * 2 + 10;
+    this.add.nineslice(W / 2, top - 22, PROPS_ATLAS.key, art.sign, signW, 12, 4, 4, 4, 4).setScale(S).setDepth(2);
+  }
+
+  /** One floor: plank wall, ceiling beam, posts between columns, a window per column, floor boards. */
+  private timberFloor(art: BuildingArt, bottom: number) {
+    const W = SCREEN.width;
+    const { margin, dockW, cols } = INTERIOR;
+    const S = INSIDE_SCALE;
+    const ceil = bottom - this.floorH;
+    this.tile(margin, ceil, W - 2 * margin, this.floorH - SLAB, art.wall);
+    for (let c = 0; c < cols; c++) this.add.image(this.slotX(c), ceil + 22, PROPS_ATLAS.key, art.window).setOrigin(0.5, 0).setScale(S);
+    const postW = 6 * S;
+    const posts = [margin, margin + dockW, ...Array.from({ length: cols - 1 }, (_, k) => margin + dockW + this.colW * (k + 1)), W - margin];
+    for (const px of posts) this.tile(Math.round(px - postW / 2), ceil, postW, this.floorH - SLAB, art.post, 1);
+    this.tile(margin - 6, ceil, W - 2 * margin + 12, 6 * S, art.beam, 1);
+    this.tile(margin - 6, bottom - SLAB, W - 2 * margin + 12, SLAB, art.floor, 1);
+  }
+
+  /** Label for an empty station slot: the upgrade that builds it. */
+  private slotHint(): string {
+    const u = UPGRADES.find((d) => d.effect.type === 'addStation' && d.effect.building === this.building);
+    return u ? `Buy ${u.name}` : 'Empty slot';
   }
 
   /** Ladder up through the slab from the floor below (decor: workers just appear upstairs). */
@@ -145,7 +228,8 @@ export class ProcessorScene extends ScreenScene {
         const col = slots.slice(0, st.slot).filter((o) => o.floor === s.floor).length;
         const idx = Math.max(0, st.workers.indexOf(w.id));
         const side = idx % 2 === 0 ? -1 : 1;
-        return { x: this.slotX(col) + side * (30 + Math.floor(idx / 2) * 10), y: this.floorBottom(s.floor) - SLAB, face: -side };
+        const stand = (this.art && STATION_ART[st.type]?.stand) || 30;
+        return { x: this.slotX(col) + side * (stand + Math.floor(idx / 2) * 10), y: this.floorBottom(s.floor) - SLAB, face: -side };
       }
     }
     if (t?.kind === 'haul' && w.carrying) return { x: this.dockX() + 16, y: ground, face: -1 };

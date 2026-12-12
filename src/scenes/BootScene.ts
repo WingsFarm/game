@@ -7,8 +7,8 @@ import { onAppBackground } from '../platform/lifecycle';
 import { SaveManager } from '../platform/SaveManager';
 import { USE_PLACEHOLDERS } from '../config/art';
 import { PIXEL_FONT } from '../render/text';
-import { UI_ATLAS } from '../render/ui/skin';
-import { ASEPRITE_SHEETS, SPRITESHEETS } from '../render/visuals';
+import { PROPS_ATLAS, UI_ATLAS } from '../render/ui/skin';
+import { ASEPRITE_SHEETS, SPRITESHEETS, STATION_ART } from '../render/visuals';
 
 /** Loads sprite sheets and the save, then starts the game. */
 export class BootScene extends Phaser.Scene {
@@ -23,12 +23,20 @@ export class BootScene extends Phaser.Scene {
     if (!USE_PLACEHOLDERS) {
       this.load.atlas(UI_ATLAS.key, UI_ATLAS.png, UI_ATLAS.json);
       this.load.bitmapFont(PIXEL_FONT.key, PIXEL_FONT.png, PIXEL_FONT.fnt);
+      this.load.atlas(PROPS_ATLAS.key, PROPS_ATLAS.png, PROPS_ATLAS.json);
     }
   }
 
   create() {
     // Aseprite tags -> global animations (e.g. 'w12_walk').
     for (const s of ASEPRITE_SHEETS) this.anims.createFromAseprite(s.key);
+    // Station machine animations from props frames (e.g. the spinning saw blade).
+    if (this.textures.exists(PROPS_ATLAS.key)) {
+      for (const art of Object.values(STATION_ART)) {
+        if (!art.spin || this.anims.exists(art.spin.anim)) continue;
+        this.anims.create({ key: art.spin.anim, frames: art.spin.frames.map((frame) => ({ key: PROPS_ATLAS.key, frame })), frameRate: art.spin.fps, repeat: -1 });
+      }
+    }
 
     const saves: SaveManager = this.registry.get('saves');
     saves.load().then((state) => {

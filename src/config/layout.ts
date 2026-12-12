@@ -37,7 +37,7 @@ export const INTERIOR = {
   cols: 3,
 };
 /** Floor height per processor building (taller floors when there's only one). */
-export const FLOOR_HEIGHT: Record<string, number> = { sawmill: 230, workshop: 150 };
+export const FLOOR_HEIGHT: Record<string, number> = { sawmill: 250, workshop: 150 };
 
 // --- Warehouse ----------------------------------------------------------------------------
 export const WAREHOUSE = {

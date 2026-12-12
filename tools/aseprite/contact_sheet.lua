@@ -51,7 +51,8 @@ local function nine(src, m, w, h)
 end
 
 -- Layout: one row of cells per group; a cell = images side by side + label underneath.
-local GROUP_TITLE = { panel = 'PANELS', button = 'BUTTONS', bar = 'PROGRESS BARS', bubble = 'MAP BUBBLE', icon = 'ICONS', nav = 'NAV ICONS' }
+local GROUP_TITLE = { panel = 'PANELS', button = 'BUTTONS', bar = 'PROGRESS BARS', bubble = 'MAP BUBBLE', icon = 'ICONS', nav = 'NAV ICONS',
+  shell = 'BUILDING SHELL', machine = 'MACHINES', sky = 'SKY' }
 local STRETCH = { panel = { 72, 40 }, button = { 44, 18 }, bar = { 30, 5 } }
 local PAD, MAXW = 6, 420
 local items, x, y, rowH, lastGroup = {}, PAD, PAD, 0, nil

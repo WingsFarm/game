@@ -27,6 +27,13 @@ ASCII art (`#` = pixel), so editing or adding a character is a text edit + `npm 
 tints them and adds a 1px ink shadow under light text. Specimen: `art/ui/font_specimen.png`.
 In code all text goes through `createText` (`src/render/text.ts`).
 
+## Scene props
+
+A second kit with the same pipeline: `tools/aseprite/props_assets.lua` -> `art/props/*.aseprite` ->
+`public/assets/props/props.png` + `.json`, review sheet `art/props/contact_sheet.png`. Drawn at the workers' pixel
+size and shown at 2x (`INSIDE_SCALE`). Which building/station uses which prop: `BUILDING_ART` / `STATION_ART` in
+`src/render/visuals.ts`; a building without an entry keeps the plain shapes.
+
 In game: `src/render/ui/skin.ts` (panels, buttons, icons, bars). `USE_PLACEHOLDERS` in `src/config/art.ts`
 switches back to plain shapes.
 
@@ -105,3 +112,35 @@ Sprite colors are sampled from the lumberjack sheet; ui colors extend it (warm w
 | `icon_nav_workshop` | 16x16 | Nav: workshop (hammer) |
 | `icon_nav_warehouse` | 16x16 | Nav: warehouse (crate) |
 | `icon_nav_workers` | 16x16 | Nav: workers |
+
+## Props: building shell (shown at 2x)
+
+| Frame | Size | 9-slice L / R / T / B | Use |
+|---|---|---|---|
+| `prop_wall_planks` | 16x16 | - | Back wall tile: vertical planks (tiles both ways) |
+| `prop_post` | 6x16 | - | Timber post tile (tiles vertically) |
+| `prop_beam` | 16x6 | - | Ceiling beam tile (tiles horizontally) |
+| `prop_floor` | 16x3 | - | Floor boards edge (tiles horizontally) |
+| `prop_window` | 14x16 | - | Window with daylight |
+| `prop_roof_gable` | 176x36 | - | Gable roof seen from the front: slate trim, plank gable, round vent |
+| `prop_sign` | 16x12 | 4 / 4 / 4 / 4 | Hanging name board (9-slice), text drawn on top |
+
+## Props: machines (shown at 2x)
+
+| Frame | Size | Use |
+|---|---|---|
+| `prop_saw_bench` | 40x14 | Saw bench: table, motor box, legs (blade drawn behind it) |
+| `prop_saw_blade_0` | 18x18 | Circular saw blade, spin frame 0 |
+| `prop_saw_blade_1` | 18x18 | Circular saw blade, spin frame 1 |
+| `prop_saw_blade_2` | 18x18 | Circular saw blade, spin frame 2 |
+| `prop_saw_blade_3` | 18x18 | Circular saw blade, spin frame 3 |
+| `prop_log_side` | 18x8 | Log lying on its side (fed into the saw) |
+| `prop_slot_empty` | 36x14 | Empty station slot: chalk outline on the floor |
+
+## Props: sky (shown at 2x)
+
+| Frame | Size | Use |
+|---|---|---|
+| `prop_cloud_a` | 30x10 | Cloud, large |
+| `prop_cloud_b` | 18x8 | Cloud, small |
+| `prop_pine_far` | 9x16 | Distant pine silhouette |

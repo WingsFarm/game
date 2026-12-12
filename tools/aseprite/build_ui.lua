@@ -1,13 +1,15 @@
--- Generates the UI kit sources: assets/palette.gpl, art/ui/<asset>.aseprite (indexed, 9-slices set) and
--- art/ui/manifest.json (name, group, description: read by scripts/build-ui.mjs for ART_UI.md).
--- Run from the repo root:  aseprite -b --script tools/aseprite/build_ui.lua [--script-param force=1]
+-- Generates a kit's sources: assets/palette.gpl, art/<kit>/<asset>.aseprite (indexed, 9-slices set) and
+-- art/<kit>/manifest.json (name, group, description: read by scripts/build-ui.mjs for ART_UI.md).
+-- Kits: ui (tools/aseprite/ui_assets.lua) and props (scene art, props_assets.lua).
+-- Run from the repo root:  aseprite -b --script-param kit=ui --script tools/aseprite/build_ui.lua [--script-param force=1]
 -- Existing .aseprite files are kept (hand edits survive) unless force=1.
 local dir = 'tools/aseprite/'
 local lib = dofile(dir .. 'lib.lua')
 local W = dofile(dir .. 'widgets.lua')
-local assets = dofile(dir .. 'ui_assets.lua')(W)
+local kit = app.params.kit or 'ui'
+local assets = dofile(dir .. kit .. '_assets.lua')(W)
 
-local out = app.params.out or 'art/ui'
+local out = app.params.out or ('art/' .. kit)
 local force = app.params.force == '1'
 lib.writeGpl(app.params.gpl or 'assets/palette.gpl')
 
@@ -29,4 +31,4 @@ end
 local f = assert(io.open(out .. '/manifest.json', 'w'))
 f:write('[\n', table.concat(manifest, ',\n'), '\n]\n')
 f:close()
-print(string.format('UI kit: %d generated, %d kept (hand-edited or existing), %d total', made, kept, #assets))
+print(string.format(kit .. ' kit: %d generated, %d kept (hand-edited or existing), %d total', made, kept, #assets))

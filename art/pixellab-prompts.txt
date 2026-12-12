@@ -99,3 +99,56 @@ pixel art game icon, steel axe with a bright shine on the blade, centered, clean
 
 APP ICON (128x128)
 pixel art app icon, cheerful lumberjack worker holding an axe in front of a big oak tree, warm sunset sky background, bold readable shapes, centered, no text
+
+--- SAWMILL ---
+
+SAWMILL MAP BUILDING (80x64)
+pixel art side view small cozy wooden sawmill, plank walls, grey slate gable roof, big round saw blade sign on the front, open side door, small pile of logs by the wall, stone foundation, flat front view, clean dark outline, simple shading, transparent background
+
+SAWMILL ROOF FRONT (176x40)
+pixel art front view of a wide wooden gable roof, triangle of vertical light wood planks, dark grey slate trim along both slopes, small round vent near the top, flat front view, clean dark outline, simple shading, transparent background
+
+SAWMILL SIGN (64x24)
+pixel art blank hanging wooden name board, light wood plank with darker edge and two small nails, flat front view, empty center, no text, clean dark outline, transparent background
+
+PLANK WALL TILE (32x32)
+pixel art seamless tileable interior wall, dark brown vertical wooden planks with thin dark seams, small nail heads, subtle wood grain, warm muted colors
+
+TIMBER POST TILE (16x32)
+pixel art seamless vertical tileable wooden support post, light wood with dark outline on both sides, small knot, simple shading
+
+CEILING BEAM TILE (32x16)
+pixel art seamless horizontal tileable thick wooden ceiling beam, light top edge, darker bottom edge, small iron bolt, clean dark outline
+
+WINDOW (32x32)
+pixel art side view small square wooden window with four panes of light blue daylight glass, wooden frame and sill, clean dark outline, simple shading, transparent background
+
+SAW BENCH (64x32)
+pixel art side view circular saw bench, sturdy wooden table on four legs, big round steel saw blade sticking up through the middle of the table, small grey motor box with a red switch under the table, clean dark outline, simple shading, transparent background
+
+SAW BLADE (32x32)
+pixel art front view round steel circular saw blade with sharp teeth around the edge, dark hub in the center, light shine on one side, centered, clean dark outline, transparent background
+
+LOG ON SIDE (32x16)
+pixel art side view single pine log lying horizontally, brown bark, light tree rings on the right end, clean dark outline, simple shading, transparent background
+
+LOG PILE (64x32)
+pixel art side view small stack of pine logs, round ends with tree rings facing the viewer, on bottom edge, clean dark outline, simple shading, transparent background
+
+BOARD STACK (32x32)
+pixel art side view neat stack of freshly cut light wooden boards, slightly offset, on bottom edge, clean dark outline, simple shading, transparent background
+
+BEAM (48x16)
+pixel art side view single thick square wooden beam lying horizontally, visible end grain on the right, clean dark outline, simple shading, transparent background
+
+SAWDUST (16x16)
+pixel art small burst of light wood chips and sawdust specks, flying outward, transparent background
+
+HANGING LAMP (16x32)
+pixel art side view small hanging workshop lamp on a short chain, dark metal shade, warm yellow bulb glow, clean dark outline, transparent background
+
+ICON BOARD (16x16)
+pixel art game icon, single light wooden board with wood grain, diagonal, centered, clean dark outline, transparent background
+
+ICON BEAM (16x16)
+pixel art game icon, single thick square wooden beam with end grain, diagonal, centered, clean dark outline, transparent background

@@ -71,6 +71,59 @@ export const STATION_LOOK: Record<string, { bench: number; tool: number }> = {
   assembly: { bench: 0x7a5230, tool: 0xa8552f },
 };
 
+/**
+ * Pixel-art props per building (frames in the props atlas, ART_UI.md). A processor building with an
+ * entry here gets the timber cutaway: plank wall, posts, beams, windows, gable roof with a name sign
+ * and sky decor; without one it keeps the flat shapes. Adding the workshop = one entry.
+ */
+export interface BuildingArt {
+  wall: string;
+  post: string;
+  beam: string;
+  floor: string;
+  window: string;
+  roof: string;
+  sign: string;
+  /** Static props on the wall above the dock. */
+  dockDecor?: string;
+  clouds: string[];
+  farTree: string;
+}
+export const BUILDING_ART: Record<string, BuildingArt> = {
+  sawmill: {
+    wall: 'prop_wall_planks',
+    post: 'prop_post',
+    beam: 'prop_beam',
+    floor: 'prop_floor',
+    window: 'prop_window',
+    roof: 'prop_roof_gable',
+    sign: 'prop_sign',
+    dockDecor: 'prop_saw_blade_0',
+    clouds: ['prop_cloud_a', 'prop_cloud_b'],
+    farTree: 'prop_pine_far',
+  },
+};
+
+/**
+ * Pixel-art station looks (props atlas). `spin`: an animation played while a job runs, drawn behind
+ * the bench with its center `spinDy` art px below the bench top. `feed`: the input sliding in.
+ */
+export interface StationArt {
+  bench: string;
+  spin?: { anim: string; frames: string[]; fps: number; spinDy: number };
+  feed?: string;
+  /** Where workers stand, px from the station center (screen px). */
+  stand: number;
+}
+export const STATION_ART: Record<string, StationArt> = {
+  saw: {
+    bench: 'prop_saw_bench',
+    spin: { anim: 'saw_spin', frames: ['prop_saw_blade_0', 'prop_saw_blade_1', 'prop_saw_blade_2', 'prop_saw_blade_3'], fps: 16, spinDy: 1 },
+    feed: 'prop_log_side',
+    stand: 48,
+  },
+};
+
 /** Stacked-rectangle piles (docks, logs on the ground). */
 export const PILE = { cols: 3, itemW: 4, itemH: 2, gap: 1, maxShown: 24 };
 

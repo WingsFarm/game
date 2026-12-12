@@ -1,0 +1,19 @@
+[
+  {"name": "prop_wall_planks", "group": "shell", "desc": "Back wall tile: vertical planks (tiles both ways)"},
+  {"name": "prop_post", "group": "shell", "desc": "Timber post tile (tiles vertically)"},
+  {"name": "prop_beam", "group": "shell", "desc": "Ceiling beam tile (tiles horizontally)"},
+  {"name": "prop_floor", "group": "shell", "desc": "Floor boards edge (tiles horizontally)"},
+  {"name": "prop_window", "group": "shell", "desc": "Window with daylight"},
+  {"name": "prop_roof_gable", "group": "shell", "desc": "Gable roof seen from the front: slate trim, plank gable, round vent"},
+  {"name": "prop_sign", "group": "shell", "desc": "Hanging name board (9-slice), text drawn on top"},
+  {"name": "prop_saw_bench", "group": "machine", "desc": "Saw bench: table, motor box, legs (blade drawn behind it)"},
+  {"name": "prop_saw_blade_0", "group": "machine", "desc": "Circular saw blade, spin frame 0"},
+  {"name": "prop_saw_blade_1", "group": "machine", "desc": "Circular saw blade, spin frame 1"},
+  {"name": "prop_saw_blade_2", "group": "machine", "desc": "Circular saw blade, spin frame 2"},
+  {"name": "prop_saw_blade_3", "group": "machine", "desc": "Circular saw blade, spin frame 3"},
+  {"name": "prop_log_side", "group": "machine", "desc": "Log lying on its side (fed into the saw)"},
+  {"name": "prop_slot_empty", "group": "machine", "desc": "Empty station slot: chalk outline on the floor"},
+  {"name": "prop_cloud_a", "group": "sky", "desc": "Cloud, large"},
+  {"name": "prop_cloud_b", "group": "sky", "desc": "Cloud, small"},
+  {"name": "prop_pine_far", "group": "sky", "desc": "Distant pine silhouette"}
+]
