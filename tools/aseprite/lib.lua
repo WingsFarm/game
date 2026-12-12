@@ -99,6 +99,38 @@ function Canvas:outline(color)
   for _, p in ipairs(add) do self:px(p[1], p[2], color or 'ink') end
 end
 
+--- Ink the shape's own border: every opaque pixel next to a transparent one (or the canvas edge).
+function Canvas:edge(color)
+  local set = {}
+  for y = 0, self.h - 1 do for x = 0, self.w - 1 do
+    if self:get(x, y) ~= 0 and (x == 0 or y == 0 or x == self.w - 1 or y == self.h - 1
+      or self:get(x - 1, y) == 0 or self:get(x + 1, y) == 0 or self:get(x, y - 1) == 0 or self:get(x, y + 1) == 0) then
+      set[#set + 1] = { x, y }
+    end
+  end end
+  for _, p in ipairs(set) do self:px(p[1], p[2], color or 'ink') end
+end
+--- Filled rectangle with corners cut to radius r (1 = one pixel off each corner, 2 = three, 3 = six).
+function Canvas:round(x, y, w, h, r, color)
+  for yy = 0, h - 1 do for xx = 0, w - 1 do
+    local dx = math.max(0, r - xx, xx - (w - 1 - r))
+    local dy = math.max(0, r - yy, yy - (h - 1 - r))
+    if dx + dy <= r then self:px(x + xx, y + yy, color) end
+  end end
+end
+--- Filled ellipse (pixel centers inside).
+function Canvas:ellipse(cx, cy, rx, ry, color)
+  for y = 0, self.h - 1 do for x = 0, self.w - 1 do
+    if ((x + 0.5 - cx) / rx) ^ 2 + ((y + 0.5 - cy) / ry) ^ 2 <= 1 then self:px(x, y, color) end
+  end end
+end
+--- Recolor opaque pixels for which fn(x, y) is true.
+function Canvas:shade(color, fn)
+  for y = 0, self.h - 1 do for x = 0, self.w - 1 do
+    if self:get(x, y) ~= 0 and fn(x, y) then self:px(x, y, color) end
+  end end
+end
+
 --- Save as an indexed .aseprite. slice = { l, r, t, b } adds a 9-slice (exported with --list-slices).
 function Canvas:save(path, name, slice)
   local spr = Sprite(self.w, self.h, ColorMode.INDEXED)

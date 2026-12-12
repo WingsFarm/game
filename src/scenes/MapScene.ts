@@ -10,10 +10,11 @@ import { WorkerState } from '../core/types';
 import { createGroup } from '../render/shapes';
 import { createText, UIText } from '../render/text';
 import { onTap } from '../render/ui/input';
-import { icon as kitIcon, UI_ATLAS, useArt } from '../render/ui/skin';
+import { icon as kitIcon, kitImage, UI_DENSITY, useArt } from '../render/ui/skin';
 import { WorkerSpot } from '../render/views/WorkerView';
 import { BUILDING_LOOK, COLORS, ICON_COLORS, STATUS_ICONS, TREE_VISUALS } from '../render/visuals';
 import { ScreenScene } from './ScreenScene';
+import { crispScale } from '../render/resolution';
 
 interface MapIcons {
   idle: Phaser.GameObjects.Container;
@@ -30,7 +31,7 @@ export class MapScene extends ScreenScene {
 
   constructor() {
     super('map');
-    this.workerScale = 1;
+    this.workerScale = crispScale(1);
   }
 
   create() {
@@ -110,9 +111,10 @@ export class MapScene extends ScreenScene {
   private makeIcons(cx: number, bottom: number): MapIcons {
     const make = (kind: keyof MapIcons) => {
       if (!useArt(this)) return this.icon(kind, cx, bottom - 10);
-      // Speech bubble (22x23, tail tip at the bottom center) holding the 16x16 icon at (3, 2).
-      const bubble = this.add.image(0, 0, UI_ATLAS.key, 'ui_bubble').setOrigin(0.5, 1);
-      const img = kitIcon(this, 0, -13, STATUS_ICONS[kind]);
+      // Speech bubble (34x34 art px, tail tip at the bottom center) holding the 24px icon at (5, 3):
+      // the icon's center is 34 - 15 = 19 art px above the tip.
+      const bubble = kitImage(this, 0, 0, 'ui_bubble').setOrigin(0.5, 1);
+      const img = kitIcon(this, 0, -19 / UI_DENSITY, STATUS_ICONS[kind]);
       return this.add.container(cx, bottom, [bubble, img]).setDepth(8);
     };
     return { idle: make('idle'), full: make('full'), upgrade: make('upgrade') };

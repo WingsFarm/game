@@ -1,5 +1,12 @@
 /**
- * Portrait screen layout (9:16), in base pixels. Scale.FIT letterboxes it on other shapes.
+ * Render pixels per layout pixel. The canvas is SCREEN x RES (540x960) and every camera zooms by
+ * RES, so all layout below stays in 360x640 units while the UI kit and font are drawn with 1.5x
+ * the pixels (render/resolution.ts).
+ */
+export const RES = 1.5;
+
+/**
+ * Portrait screen layout (9:16), in layout pixels. Scale.FIT letterboxes it on other shapes.
  * Every screen shares the same top bar, bottom nav and bottom-sheet style.
  */
 export const SCREEN = {
@@ -10,7 +17,8 @@ export const SCREEN = {
   view: { y: 24, h: 560 },
   nav: { y: 584, h: 56 },
   /** Bottom sheets open above the nav; rows of this height. Height fits the content up to maxH. */
-  sheet: { maxH: 430, rowH: 32, pad: 6 },
+  /** listMaxH: station pop-up with a recipe list; the list scrolls inside it. */
+  sheet: { maxH: 430, rowH: 32, pad: 6, listMaxH: 300 },
   button: { w: 60, h: 24 },
 };
 

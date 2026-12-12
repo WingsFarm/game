@@ -39,7 +39,7 @@ switches back to plain shapes.
 
 ## Palette
 
-`#21101b` ink (sprite) · `#39221d` plum (sprite) · `#4b261d` wood_dk (sprite) · `#714736` wood_md (sprite) · `#8d5738` wood (sprite) · `#ae8a71` wood_lt (sprite) · `#d9966e` skin_dk (sprite) · `#e3ab92` skin (sprite) · `#f7cab0` skin_lt (sprite) · `#233454` blue_dk (sprite) · `#3b6a90` blue (sprite) · `#5886a3` blue_lt (sprite) · `#403b45` gray_dk (sprite) · `#605d62` gray (sprite) · `#a59e98` gray_lt (sprite) · `#bec0c6` steel (sprite) · `#8a3510` rust (sprite) · `#cd6726` orange (sprite) · `#efc65a` gold (sprite) · `#f1dbd1` cream (sprite) · `#a8703c` oak (ui) · `#d49a5c` honey (ui) · `#3e6e34` green_dk (ui) · `#6aa84f` green (ui) · `#a3c55a` green_lt (ui) · `#f3e2bd` paper (ui) · `#e2c58f` paper_dk (ui) · `#2b1d22` ui_dark (ui) · `#c4413a` red (ui)
+`#21101b` ink (sprite) · `#39221d` plum (sprite) · `#4b261d` wood_dk (sprite) · `#714736` wood_md (sprite) · `#8d5738` wood (sprite) · `#ae8a71` wood_lt (sprite) · `#d9966e` skin_dk (sprite) · `#e3ab92` skin (sprite) · `#f7cab0` skin_lt (sprite) · `#233454` blue_dk (sprite) · `#3b6a90` blue (sprite) · `#5886a3` blue_lt (sprite) · `#403b45` gray_dk (sprite) · `#605d62` gray (sprite) · `#a59e98` gray_lt (sprite) · `#bec0c6` steel (sprite) · `#8a3510` rust (sprite) · `#cd6726` orange (sprite) · `#efc65a` gold (sprite) · `#f1dbd1` cream (sprite) · `#a8703c` oak (ui) · `#d49a5c` honey (ui) · `#3e6e34` green_dk (ui) · `#6aa84f` green (ui) · `#a3c55a` green_lt (ui) · `#f3e2bd` paper (ui) · `#e2c58f` paper_dk (ui) · `#2b1d22` ui_dark (ui) · `#c4413a` red (ui) · `#2c4c2e` green_xd (ui) · `#fcf4dc` paper_lt (ui)
 
 Sprite colors are sampled from the lumberjack sheet; ui colors extend it (warm woods, greens, paper, UI dark, red accent).
 
@@ -47,71 +47,71 @@ Sprite colors are sampled from the lumberjack sheet; ui colors extend it (warm w
 
 | Frame | Size | 9-slice L / R / T / B | Use |
 |---|---|---|---|
-| `ui_panel_sheet` | 24x24 | 6 / 6 / 7 / 2 | Bottom sheet: dark board, nailed wooden rim on top |
-| `ui_panel_popup` | 24x24 | 6 / 6 / 6 / 6 | Small popup: paper card in a wooden frame |
-| `ui_bar_top` | 24x24 | 1 / 1 / 1 / 5 | Top resource bar (24px tall), ledge at the bottom |
-| `ui_bar_nav` | 24x24 | 1 / 1 / 4 / 1 | Bottom nav bar background, bevelled top edge |
+| `ui_panel_sheet` | 36x36 | 8 / 8 / 12 / 4 | Bottom sheet: dark board, nailed oak rim on top |
+| `ui_panel_popup` | 36x36 | 10 / 10 / 10 / 10 | Small popup: paper card in an oak frame, brass studs |
+| `ui_bar_top` | 36x36 | 1 / 1 / 1 / 9 | Top resource bar (36px = 24 layout px), ledge at the bottom |
+| `ui_bar_nav` | 36x36 | 1 / 1 / 7 / 1 | Bottom nav bar background, bevelled top edge |
 
 ## Buttons (9-slice)
 
 | Frame | Size | 9-slice L / R / T / B | Use |
 |---|---|---|---|
-| `ui_button_normal` | 16x16 | 3 / 3 / 4 / 4 | Primary button (buy, collect) |
-| `ui_button_pressed` | 16x16 | 3 / 3 / 4 / 4 | Primary button, pressed (face drops 2px) |
-| `ui_button_disabled` | 16x16 | 3 / 3 / 4 / 4 | Any button, disabled |
-| `ui_button_wood` | 16x16 | 3 / 3 / 4 / 4 | Secondary button: nav tabs, recipe choices, station chips |
-| `ui_button_wood_pressed` | 16x16 | 3 / 3 / 4 / 4 | Secondary button, pressed |
-| `ui_button_active` | 16x16 | 3 / 3 / 4 / 4 | Selected tab / chosen recipe: lighter wood, pushed in |
-| `ui_button_icon` | 20x20 | 3 / 3 / 4 / 4 | Small square icon button (close); icon drawn on top |
+| `ui_button_normal` | 24x24 | 4 / 4 / 6 / 6 | Primary button (buy, collect) |
+| `ui_button_pressed` | 24x24 | 4 / 4 / 6 / 6 | Primary button, pressed (face drops 3px) |
+| `ui_button_disabled` | 24x24 | 4 / 4 / 6 / 6 | Any button, disabled |
+| `ui_button_wood` | 24x24 | 4 / 4 / 6 / 6 | Secondary button: nav tabs, recipe choices, station chips |
+| `ui_button_wood_pressed` | 24x24 | 4 / 4 / 6 / 6 | Secondary button, pressed |
+| `ui_button_active` | 24x24 | 4 / 4 / 6 / 6 | Selected tab / chosen recipe: light wood, pushed in |
+| `ui_button_icon` | 30x30 | 4 / 4 / 6 / 6 | Small square icon button (close); icon drawn on top |
 
 ## Progress bars (9-slice)
 
 | Frame | Size | 9-slice L / R / T / B | Use |
 |---|---|---|---|
-| `ui_progress_frame` | 6x5 | 1 / 1 / 1 / 1 | Progress bar frame (3px trough) |
-| `ui_progress_fill_green` | 4x3 | 1 / 1 / 1 / 1 | Progress fill: growth |
-| `ui_progress_fill_yellow` | 4x3 | 1 / 1 / 1 / 1 | Progress fill: work |
-| `ui_progress_fill_orange` | 4x3 | 1 / 1 / 1 / 1 | Progress fill: chopping |
-| `ui_progress_fill_lime` | 4x3 | 1 / 1 / 1 / 1 | Progress fill: replanting |
-| `ui_progress_fill_red` | 4x3 | 1 / 1 / 1 / 1 | Progress fill: storage nearly full |
+| `ui_progress_frame` | 8x8 | 2 / 2 / 2 / 2 | Progress bar frame (6px trough) |
+| `ui_progress_fill_green` | 6x6 | 2 / 1 / 2 / 2 | Progress fill: growth |
+| `ui_progress_fill_yellow` | 6x6 | 2 / 1 / 2 / 2 | Progress fill: work |
+| `ui_progress_fill_orange` | 6x6 | 2 / 1 / 2 / 2 | Progress fill: chopping |
+| `ui_progress_fill_lime` | 6x6 | 2 / 1 / 2 / 2 | Progress fill: replanting |
+| `ui_progress_fill_red` | 6x6 | 2 / 1 / 2 / 2 | Progress fill: storage nearly full |
 
 ## Map status bubble
 
 | Frame | Size | Use |
 |---|---|---|
-| `ui_bubble` | 22x23 | Map status bubble; put a 16x16 icon at (3, 2) |
+| `ui_bubble` | 34x34 | Map status bubble; put a 24x24 icon at (5, 3) |
 
 ## Icons 16x16
 
 | Frame | Size | Use |
 |---|---|---|
-| `icon_coins` | 16x16 | Coins |
-| `icon_log` | 16x16 | Log (pine and oak) |
-| `icon_plank` | 16x16 | Plank |
-| `icon_leg` | 16x16 | Chair leg (part) |
-| `icon_seat` | 16x16 | Seat (part): board with leg holes |
-| `icon_backrest` | 16x16 | Backrest (part) |
-| `icon_chair` | 16x16 | Chair (product) |
-| `icon_stool` | 16x16 | Stool (locked product) |
-| `icon_table` | 16x16 | Table (locked product) |
-| `icon_worker` | 16x16 | Worker (lumberjack bust) |
-| `icon_upgrade` | 16x16 | Upgrade available |
-| `icon_lock` | 16x16 | Locked |
-| `icon_full` | 16x16 | Warehouse full warning |
-| `icon_idle` | 16x16 | Idle / waiting (hourglass) |
-| `icon_settings` | 16x16 | Settings (gear) |
-| `icon_close` | 16x16 | Close (X) |
+| `icon_coins` | 24x24 | Coins: gold coin with an embossed pine |
+| `icon_log` | 24x24 | Log (pine and oak) |
+| `icon_plank` | 24x24 | Boards (cut lumber) |
+| `icon_leg` | 24x24 | Chair leg (part) |
+| `icon_seat` | 24x24 | Seat (part): board with leg holes |
+| `icon_backrest` | 24x24 | Backrest (part) |
+| `icon_chair` | 24x24 | Chair (product) |
+| `icon_stool` | 24x24 | Stool (locked product) |
+| `icon_table` | 24x24 | Table (locked product) |
+| `icon_worker` | 24x24 | Worker (lumberjack bust) |
+| `icon_upgrade` | 24x24 | Upgrade available (green arrow) |
+| `icon_lock` | 24x24 | Locked (padlock) |
+| `icon_full` | 24x24 | Warehouse full warning |
+| `icon_idle` | 24x24 | Idle / waiting (hourglass) |
+| `icon_settings` | 24x24 | Settings (gear) |
+| `icon_close` | 24x24 | Close (X) |
 
 ## Bottom nav icons 16x16
 
 | Frame | Size | Use |
 |---|---|---|
-| `icon_nav_map` | 16x16 | Nav: map |
-| `icon_nav_forest` | 16x16 | Nav: forest |
-| `icon_nav_sawmill` | 16x16 | Nav: sawmill (blade biting a plank) |
-| `icon_nav_workshop` | 16x16 | Nav: workshop (hammer) |
-| `icon_nav_warehouse` | 16x16 | Nav: warehouse (crate) |
-| `icon_nav_workers` | 16x16 | Nav: workers |
+| `icon_nav_map` | 24x24 | Nav: map |
+| `icon_nav_forest` | 24x24 | Nav: forest (pine) |
+| `icon_nav_sawmill` | 24x24 | Nav: sawmill (blade biting a board) |
+| `icon_nav_workshop` | 24x24 | Nav: workshop (hammer) |
+| `icon_nav_warehouse` | 24x24 | Nav: storage (crate) |
+| `icon_nav_workers` | 24x24 | Nav: crew (two lumberjacks) |
 
 ## Props: building shell (shown at 2x)
 

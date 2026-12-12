@@ -1,4 +1,5 @@
 -- Every UI asset: name (= atlas frame name), size, optional 9-slice margins {l, r, t, b}, and how to draw it.
+-- Drawn at render density (1.5 art px per layout px): a 24x24 icon shows as 16x16 in the layout.
 -- Add an asset here, run `npm run art:ui`, and it is generated, packed and documented.
 -- Hand-edited .aseprite files are never overwritten unless you pass --force.
 return function(W)
@@ -6,176 +7,303 @@ return function(W)
   local function add(group, name, w, h, slice, desc, draw)
     A[#A + 1] = { group = group, name = name, w = w, h = h, slice = slice, desc = desc, draw = draw }
   end
-  local function icon(group, name, desc, rows) add(group, name, 16, 16, nil, desc, function(c) W.asciiIcon(c, rows) end) end
-  local BTN = { 3, 3, 4, 4 }
+  local N = 24 -- icon size
+  local function icon(group, name, desc, draw) add(group, name, N, N, nil, desc, function(c) draw(c); c:outline('ink') end) end
+  local function ascii(group, name, desc, rows)
+    for i, r in ipairs(rows) do assert(#r == N, name .. ' row ' .. i .. ' is ' .. #r .. ' wide') end
+    add(group, name, N, N, nil, desc, function(c) W.asciiIcon(c, rows) end)
+  end
+  local BTN = W.BTN
 
   -- Panels ---------------------------------------------------------------------------------
-  add('panel', 'ui_panel_sheet', 24, 24, { 6, 6, 7, 2 }, 'Bottom sheet: dark board, nailed wooden rim on top', function(c) W.woodSheet(c, 24, 24) end)
-  add('panel', 'ui_panel_popup', 24, 24, { 6, 6, 6, 6 }, 'Small popup: paper card in a wooden frame', function(c) W.paperCard(c, 24, 24) end)
-  add('panel', 'ui_bar_top', 24, 24, { 1, 1, 1, 5 }, 'Top resource bar (24px tall), ledge at the bottom', function(c)
+  add('panel', 'ui_panel_sheet', 36, 36, { 8, 8, 12, 4 }, 'Bottom sheet: dark board, nailed oak rim on top', function(c) W.woodSheet(c, 36, 36) end)
+  add('panel', 'ui_panel_popup', 36, 36, { 10, 10, 10, 10 }, 'Small popup: paper card in an oak frame, brass studs', function(c) W.paperCard(c, 36, 36) end)
+  add('panel', 'ui_bar_top', 36, 36, { 1, 1, 1, 9 }, 'Top resource bar (36px = 24 layout px), ledge at the bottom', function(c)
     local rows = { 'plum' }
-    for _ = 1, 18 do rows[#rows + 1] = 'wood_dk' end
-    for _, r in ipairs({ 'wood_md', 'oak', 'wood', 'wood_md', 'ink' }) do rows[#rows + 1] = r end
-    W.strip(c, 24, rows)
+    for _ = 1, 26 do rows[#rows + 1] = 'wood_dk' end
+    for _, r in ipairs({ 'wood_md', 'honey', 'oak', 'oak', 'wood', 'wood', 'wood_md', 'plum', 'ink' }) do rows[#rows + 1] = r end
+    W.strip(c, 36, rows)
   end)
-  add('panel', 'ui_bar_nav', 24, 24, { 1, 1, 4, 1 }, 'Bottom nav bar background, bevelled top edge', function(c)
-    local rows = { 'ink', 'oak', 'wood', 'wood_md' }
-    for _ = 1, 19 do rows[#rows + 1] = 'wood_dk' end
+  add('panel', 'ui_bar_nav', 36, 36, { 1, 1, 7, 1 }, 'Bottom nav bar background, bevelled top edge', function(c)
+    local rows = { 'ink', 'honey', 'oak', 'oak', 'wood', 'wood_md', 'plum' }
+    for _ = 1, 28 do rows[#rows + 1] = 'wood_dk' end
     rows[#rows + 1] = 'plum'
-    W.strip(c, 24, rows)
+    W.strip(c, 36, rows)
   end)
 
   -- Buttons --------------------------------------------------------------------------------
-  add('button', 'ui_button_normal', 16, 16, BTN, 'Primary button (buy, collect)', function(c) W.button(c, 0, 0, 16, 16, W.STYLES.green) end)
-  add('button', 'ui_button_pressed', 16, 16, BTN, 'Primary button, pressed (face drops 2px)', function(c) W.button(c, 0, 0, 16, 16, W.STYLES.green, true) end)
-  add('button', 'ui_button_disabled', 16, 16, BTN, 'Any button, disabled', function(c) W.button(c, 0, 0, 16, 16, W.STYLES.disabled) end)
-  add('button', 'ui_button_wood', 16, 16, BTN, 'Secondary button: nav tabs, recipe choices, station chips', function(c) W.button(c, 0, 0, 16, 16, W.STYLES.wood) end)
-  add('button', 'ui_button_wood_pressed', 16, 16, BTN, 'Secondary button, pressed', function(c) W.button(c, 0, 0, 16, 16, W.STYLES.wood, true) end)
-  add('button', 'ui_button_active', 16, 16, BTN, 'Selected tab / chosen recipe: lighter wood, pushed in', function(c) W.button(c, 0, 0, 16, 16, W.STYLES.woodLit, true) end)
-  add('button', 'ui_button_icon', 20, 20, BTN, 'Small square icon button (close); icon drawn on top', function(c) W.button(c, 0, 0, 20, 20, W.STYLES.wood) end)
+  add('button', 'ui_button_normal', 24, 24, BTN, 'Primary button (buy, collect)', function(c) W.button(c, 0, 0, 24, 24, W.STYLES.green) end)
+  add('button', 'ui_button_pressed', 24, 24, BTN, 'Primary button, pressed (face drops 3px)', function(c) W.button(c, 0, 0, 24, 24, W.STYLES.green, true) end)
+  add('button', 'ui_button_disabled', 24, 24, BTN, 'Any button, disabled', function(c) W.button(c, 0, 0, 24, 24, W.STYLES.disabled) end)
+  add('button', 'ui_button_wood', 24, 24, BTN, 'Secondary button: nav tabs, recipe choices, station chips', function(c) W.button(c, 0, 0, 24, 24, W.STYLES.wood) end)
+  add('button', 'ui_button_wood_pressed', 24, 24, BTN, 'Secondary button, pressed', function(c) W.button(c, 0, 0, 24, 24, W.STYLES.wood, true) end)
+  add('button', 'ui_button_active', 24, 24, BTN, 'Selected tab / chosen recipe: light wood, pushed in', function(c) W.button(c, 0, 0, 24, 24, W.STYLES.woodLit, true) end)
+  add('button', 'ui_button_icon', 30, 30, BTN, 'Small square icon button (close); icon drawn on top', function(c) W.button(c, 0, 0, 30, 30, W.STYLES.wood) end)
 
   -- Progress bars ----------------------------------------------------------------------------
-  add('bar', 'ui_progress_frame', 6, 5, { 1, 1, 1, 1 }, 'Progress bar frame (3px trough)', function(c) W.barFrame(c, 6, 5) end)
+  add('bar', 'ui_progress_frame', 8, 8, { 2, 2, 2, 2 }, 'Progress bar frame (6px trough)', function(c) W.barFrame(c, 8, 8) end)
   for _, f in ipairs({ { 'green', 'growth' }, { 'yellow', 'work' }, { 'orange', 'chopping' }, { 'lime', 'replanting' }, { 'red', 'storage nearly full' } }) do
-    add('bar', 'ui_progress_fill_' .. f[1], 4, 3, { 1, 1, 1, 1 }, 'Progress fill: ' .. f[2], function(c) W.barFill(c, 4, W.STYLES[f[1]]) end)
+    add('bar', 'ui_progress_fill_' .. f[1], 6, 6, { 2, 1, 2, 2 }, 'Progress fill: ' .. f[2], function(c) W.barFill(c, 6, W.STYLES[f[1]]) end)
   end
 
   -- Map status bubble --------------------------------------------------------------------------
-  add('bubble', 'ui_bubble', 22, 23, nil, 'Map status bubble; put a 16x16 icon at (3, 2)', function(c) W.bubble(c, 22, 20) end)
+  add('bubble', 'ui_bubble', 34, 34, nil, 'Map status bubble; put a 24x24 icon at (5, 3)', function(c) W.bubble(c, 34, 30) end)
 
-  -- Icons ------------------------------------------------------------------------------------
-  add('icon', 'icon_coins', 16, 16, nil, 'Coins', function(c)
-    c:disc(8, 8, 6.6, 'orange'); c:disc(7.6, 7.6, 5.6, 'gold')
-    c:rect(7, 4, 2, 8, 'orange')   -- embossed bar
-    c:px(7, 4, 'cream'); c:px(7, 5, 'cream')
-    c:px(4, 5, 'cream'); c:px(5, 4, 'cream'); c:px(4, 6, 'cream')
-    c:outline('ink')
-  end)
-  icon('icon', 'icon_log', 'Log (pine and oak)', {
-    '................', '................', '................', '................',
-    '.WWWWWWWWWWhhh..', '.MMWMMMMWMhoooh.', '.MDMMMDMMMhohoh.', '.MMMDMMMMDhohoh.',
-    '.MDMMMMDMMhohoh.', '.DMMDMMMMDhoooh.', '.DDDDDDDDDDhhh..', '................',
-    '................', '................', '................', '................' })
-  icon('icon', 'icon_plank', 'Plank', {
-    '................', '................', '................', '................',
-    '................', '..hhhhhhhhhhhh..', '..oooMooooooMo..', '..WWWWWWWWWWWW..',
-    '................', '.hhhhhhhhhhhh...', '.ooooMoooooMo...', '.WWWWWWWWWWWW...',
-    '................', '................', '................', '................' })
-  icon('icon', 'icon_leg', 'Chair leg (part)', {
-    '................', '......hooW......', '......hooW......', '......hooW......',
-    '.......MM.......', '......hooW......', '.....hooooW.....', '.....hooooW.....',
-    '......hooW......', '.......hW.......', '.......hW.......', '.......hW.......',
-    '.......oW.......', '.......oW.......', '......hooW......', '................' })
-  icon('icon', 'icon_seat', 'Seat (part): board with leg holes', {
-    '................', '................', '................', '................',
-    '................', '..hhhhhhhhhhhh..', '..hoDooooooDoo..', '..hooooMoooooo..',
-    '..hoDooooooDoo..', '..WWWWWWWWWWWW..', '..MMMMMMMMMMMM..', '................',
-    '................', '................', '................', '................' })
-  icon('icon', 'icon_backrest', 'Backrest (part)', {
-    '................', '...ho......oW...', '...hhhhhhhhhW...', '...hooooooooW...',
-    '...hMMMMMMMMW...', '...ho......oW...', '...ho......oW...', '...hhhhhhhhhW...',
-    '...hMMMMMMMMW...', '...ho......oW...', '...ho......oW...', '...ho......oW...',
-    '...ho......oW...', '...ho......oW...', '...hM......MW...', '................' })
-  icon('icon', 'icon_chair', 'Chair (product)', {
-    '................', '...hW...........', '...hW...........', '...hW...........',
-    '...hW...........', '...hW...........', '...hW...........', '...hW...........',
-    '...hhhhhhhhhW...', '...MMMMMMMMMM...', '...hW......hW...', '...hW......hW...',
-    '...hW......hW...', '...hW......hW...', '...MW......MW...', '................' })
-  icon('icon', 'icon_stool', 'Stool (locked product)', {
-    '................', '................', '................', '....hhhhhhhh....',
-    '...hooooooooW...', '...WWWWWWWWWW...', '....hW....hW....', '....hW....hW....',
-    '...hW......hW...', '...hMMMMMMMMW...', '...hW......hW...', '..hW........hW..',
-    '..hW........hW..', '..MW........MW..', '................', '................' })
-  icon('icon', 'icon_table', 'Table (locked product)', {
-    '................', '................', '................', '................',
-    '.hhhhhhhhhhhhhh.', '.WWWWWWWWWWWWWW.', '.MMMMMMMMMMMMMM.', '..hW........hW..',
-    '..hW........hW..', '..hW........hW..', '..hW........hW..', '..hW........hW..',
-    '..hW........hW..', '..MW........MW..', '................', '................' })
-  icon('icon', 'icon_worker', 'Worker (lumberjack bust)', {
-    '................', '......MMMM......', '.....MWWWWM.....', '....MWWWWWWM....',
-    '...DDDDDDDDDD...', '....22222222....', '....2k2222k2....', '....12222221....',
-    '....OOO22OOO....', '....OOOOOOOO....', '.....rOOOOr.....', '...BBBrOOrBBB...',
-    '..BBBBBrrBBBBB..', '..BBcBBBBBBcBB..', '..bbbbbbbbbbbb..', '................' })
-  icon('icon', 'icon_upgrade', 'Upgrade available', {
-    '................', '.......lG.......', '......llGG......', '.....llGGGG.....',
-    '....llGGGGGG....', '...llGGGGGGGG...', '..lGGGGGGGGGGg..', '......lGGg......',
-    '......lGGg......', '......lGGg......', '......lGGg......', '......lGGg......',
-    '......lGGg......', '......lGGg......', '......gggg......', '................' })
-  icon('icon', 'icon_lock', 'Locked', {
-    '................', '.....tttttt.....', '....tS....St....', '....tS....St....',
-    '....tS....St....', '....tS....St....', '..yyyyyyyyyyyy..', '..yyyyyyyyyyyO..',
-    '..yyyyykkyyyyO..', '..yyyyykkyyyyO..', '..yyyyykkyyyyO..', '..yyyyyyyyyyyO..',
-    '..yyyyyyyyyyyO..', '..OOOOOOOOOOOO..', '..rrrrrrrrrrrr..', '................' })
-  icon('icon', 'icon_full', 'Warehouse full warning', {
-    '................', '.......RR.......', '.......RR.......', '......RRRR......',
-    '......RPPR......', '.....RRPPRR.....', '.....RRPPRR.....', '....RRRPPRRR....',
-    '....RRRPPRRR....', '...RRRRPPRRRR...', '...RRRRRRRRRR...', '..RRRRRPPRRRRR..',
-    '..RRRRRPPRRRRR..', '.RRRRRRRRRRRRRR.', '.rrrrrrrrrrrrrr.', '................' })
-  icon('icon', 'icon_idle', 'Idle / waiting (hourglass)', {
-    '................', '...DDDDDDDDDD...', '....wyyyyyyw....', '....wyyyyyyw....',
-    '.....wyyyyw.....', '......wyyw......', '.......wy.......', '.......yw.......',
-    '......wwyw......', '.....wwwyww.....', '....wwwwywww....', '....wwwyyyww....',
-    '....wyyyyyyw....', '...DDDDDDDDDD...', '................', '................' })
-  add('icon', 'icon_settings', 16, 16, nil, 'Settings (gear)', function(c)
-    c:disc(8, 8, 5.2, 'gray_lt')
-    for _, r in ipairs({ { 7, 1, 2, 3 }, { 7, 12, 2, 3 }, { 1, 7, 3, 2 }, { 12, 7, 3, 2 }, { 3, 3, 2, 2 }, { 11, 3, 2, 2 }, { 3, 11, 2, 2 }, { 11, 11, 2, 2 } }) do
-      c:rect(r[1], r[2], r[3], r[4], 'gray_lt')
+  -- Icons (24x24) ------------------------------------------------------------------------------
+  icon('icon', 'icon_coins', 'Coins: gold coin with an embossed pine', function(c)
+    c:disc(12, 12, 10, 'orange')
+    c:disc(11.5, 11.5, 9, 'gold')
+    c:shade('cream', function(x, y) local d = math.sqrt((x + 0.5 - 11.5) ^ 2 + (y + 0.5 - 11.5) ^ 2); return d > 7.5 and x + y < 18 end)
+    c:shade('rust', function(x, y) local d = math.sqrt((x + 0.5 - 12) ^ 2 + (y + 0.5 - 12) ^ 2); return d > 9 and x + y > 26 end)
+    c:disc(12, 12, 6.4, 'orange'); c:disc(11.6, 11.6, 5.6, 'gold')
+    for y, r in pairs({ [8] = { 11, 2 }, [9] = { 10, 4 }, [10] = { 11, 2 }, [11] = { 10, 4 }, [12] = { 9, 6 }, [13] = { 10, 4 }, [14] = { 11, 2 }, [15] = { 11, 2 } }) do
+      c:hline(r[1], y, r[2], 'orange')
     end
-    for y = 0, 15 do for x = 0, 15 do
-      if c:get(x, y) ~= 0 and x + y > 16 then c:px(x, y, 'gray') end
-    end end
-    c:disc(8, 8, 2, '.')
-    c:outline('ink')
+    c:px(11, 8, 'cream'); c:px(10, 9, 'cream'); c:px(9, 12, 'cream')
   end)
-  icon('icon', 'icon_close', 'Close (X)', {
-    '................', '................', '................', '...PP......PP...',
-    '....PP....PP....', '.....PP..PP.....', '......PPPP......', '.......PP.......',
-    '......PPPP......', '.....PP..PP.....', '....PP....PP....', '...PP......PP...',
-    '................', '................', '................', '................' })
+  icon('icon', 'icon_log', 'Log (pine and oak)', function(c)
+    for y = 6, 17 do
+      local col = y == 6 and 'oak' or y <= 8 and 'wood' or y <= 13 and 'wood_md' or y <= 16 and 'wood_dk' or 'plum'
+      local inset = (y == 6 or y == 17) and 1 or 0
+      c:hline(2 + inset, y, 16 - inset, col)
+    end
+    for _, d in ipairs({ { 4, 8, 5, 'wood_md' }, { 11, 7, 4, 'oak' }, { 8, 10, 6, 'wood_dk' }, { 3, 12, 3, 'wood_dk' }, { 10, 13, 5, 'wood_dk' }, { 5, 15, 4, 'plum' }, { 12, 16, 3, 'plum' } }) do
+      c:hline(d[1], d[2], d[3], d[4])
+    end
+    c:ellipse(18, 12, 4, 6, 'wood')
+    c:ellipse(18.3, 12, 3.1, 5, 'honey')
+    c:ellipse(18.3, 12, 2.1, 3.4, 'oak')
+    c:ellipse(18.3, 12, 1.2, 2, 'honey')
+    c:px(18, 11, 'wood'); c:px(18, 12, 'wood')
+  end)
+  icon('icon', 'icon_plank', 'Boards (cut lumber)', function(c)
+    local function board(x, y, w)
+      c:hline(x, y, w, 'paper_dk'); c:hline(x, y + 1, w, 'honey'); c:hline(x, y + 2, w, 'oak'); c:hline(x, y + 3, w, 'oak'); c:hline(x, y + 4, w, 'wood')
+      c:vline(x + w - 1, y, 5, 'wood_lt'); c:px(x + w - 1, y + 4, 'wood')
+      c:hline(x + 3, y + 2, 4, 'wood'); c:hline(x + 10, y + 3, 4, 'wood'); c:px(x + 8, y + 1, 'oak')
+    end
+    board(4, 6, 18)
+    board(2, 13, 18)
+  end)
+  icon('icon', 'icon_leg', 'Chair leg (part)', function(c)
+    local rows = {}
+    for y, hw in pairs({ [2] = 3, [3] = 3, [4] = 3, [5] = 3, [6] = 2, [7] = 3, [8] = 4, [9] = 4, [10] = 3, [11] = 2,
+      [12] = 2, [13] = 2, [14] = 2, [15] = 2, [16] = 2, [17] = 2, [18] = 2, [19] = 3, [20] = 3, [21] = 2 }) do rows[#rows + 1] = { y, hw } end
+    W.lathe(c, 12, rows, { 'honey', 'honey', 'oak', 'oak', 'wood', 'wood_md' })
+    c:hline(9, 5, 6, 'wood'); c:hline(10, 11, 4, 'wood')
+  end)
+  icon('icon', 'icon_seat', 'Seat (part): board with leg holes', function(c)
+    c:round(2, 6, 20, 9, 2, 'oak')
+    c:shade('honey', function(x, y) return y == 6 or x == 2 or (y == 7 and x == 3) end)
+    c:hline(5, 9, 6, 'wood'); c:hline(12, 11, 6, 'wood'); c:hline(7, 12, 3, 'wood')
+    for _, h in ipairs({ { 4, 8 }, { 18, 8 }, { 5, 12 }, { 17, 12 } }) do c:px(h[1], h[2], 'wood_dk'); c:px(h[1] + 1, h[2], 'wood_md') end
+    c:rect(3, 15, 18, 2, 'wood'); c:hline(3, 17, 18, 'wood_md')
+  end)
+  icon('icon', 'icon_backrest', 'Backrest (part)', function(c)
+    for _, px in ipairs({ 5, 17 }) do
+      c:rect(px, 3, 2, 19, 'oak'); c:vline(px, 3, 19, 'honey'); c:vline(px + 1, 3, 19, 'wood')
+      c:rect(px - 1, 1, 4, 2, 'honey'); c:hline(px - 1, 2, 4, 'oak')
+      c:px(px, 21, 'wood_md'); c:px(px + 1, 21, 'wood_md')
+    end
+    for _, sy in ipairs({ 5, 10, 15 }) do
+      c:rect(7, sy, 10, 3, 'oak'); c:hline(7, sy, 10, 'honey'); c:hline(7, sy + 2, 10, 'wood')
+    end
+  end)
+  icon('icon', 'icon_chair', 'Chair (product)', function(c)
+    for _, px in ipairs({ 6, 16 }) do c:rect(px, 2, 2, 11, 'oak'); c:vline(px, 2, 11, 'honey') end
+    for _, sy in ipairs({ 4, 8 }) do c:rect(8, sy, 8, 2, 'oak'); c:hline(8, sy, 8, 'honey') end
+    c:rect(7, 17, 1, 4, 'wood_md'); c:rect(16, 17, 1, 4, 'wood_md')   -- back legs
+    c:rect(4, 12, 16, 3, 'oak'); c:hline(4, 12, 16, 'honey'); c:hline(5, 13, 6, 'paper_dk')
+    c:hline(4, 15, 16, 'wood'); c:hline(4, 16, 16, 'wood_md')
+    for _, px in ipairs({ 4, 18 }) do c:rect(px, 17, 2, 5, 'oak'); c:vline(px, 17, 5, 'honey'); c:vline(px + 1, 21, 1, 'wood_md') end
+  end)
+  icon('icon', 'icon_stool', 'Stool (locked product)', function(c)
+    c:ellipse(12, 9.5, 9, 3.5, 'wood')
+    c:ellipse(12, 8, 9, 3.2, 'oak')
+    c:ellipse(11.5, 7.6, 6.5, 1.8, 'honey')
+    c:rect(11, 12, 2, 7, 'wood_md')
+    for y = 12, 21 do
+      local l = math.floor(5.5 - (y - 12) * 0.25); local r = math.floor(17.5 + (y - 12) * 0.25)
+      c:px(l, y, 'honey'); c:px(l + 1, y, 'wood'); c:px(r, y, 'oak'); c:px(r + 1, y, 'wood_md')
+    end
+    c:hline(6, 17, 12, 'wood_md')
+  end)
+  icon('icon', 'icon_table', 'Table (locked product)', function(c)
+    c:rect(6, 12, 2, 7, 'wood_md'); c:rect(16, 12, 2, 7, 'wood_md')
+    c:hline(1, 6, 22, 'honey'); c:rect(1, 7, 22, 2, 'oak'); c:hline(1, 9, 22, 'wood')
+    c:hline(4, 7, 5, 'honey'); c:hline(13, 8, 6, 'wood')
+    c:rect(3, 10, 18, 2, 'wood_md')
+    c:rect(3, 12, 2, 10, 'oak'); c:vline(3, 12, 10, 'honey')
+    c:rect(19, 12, 2, 10, 'oak'); c:vline(20, 12, 10, 'wood')
+  end)
+  ascii('icon', 'icon_worker', 'Worker (lumberjack bust)', {
+    '........................',
+    '........................',
+    '.........MMMMMM.........',
+    '........MWWWWWWM........',
+    '.......MWhhWWWWWM.......',
+    '.......MWWWWWWWWM.......',
+    '.....DDDDDDDDDDDDDD.....',
+    '......pMMMMMMMMMMp......',
+    '.......1222222221.......',
+    '.......2222222222.......',
+    '.......22k2222k22.......',
+    '.......22k2222k22.......',
+    '.......2222332222.......',
+    '.......O22rrrr22O.......',
+    '.......OOrOOOOrOO.......',
+    '.......OOOOOOOOOO.......',
+    '....BBBBrOOOOOOrBBBB....',
+    '...BBBBBBrOOOOrBBBBBB...',
+    '..BBcBBMBBrrrrBBMBBcBB..',
+    '..BBcBBMBBBBBBBBMBBcBB..',
+    '..BBBBBMBBBBBBBBMBBBBB..',
+    '..bbbbbbbbbbbbbbbbbbbb..',
+    '........................',
+    '........................',
+  })
+  icon('icon', 'icon_upgrade', 'Upgrade available (green arrow)', function(c)
+    for y = 2, 11 do local hw = y - 1; c:hline(12 - hw, y, 2 * hw, 'green') end
+    c:rect(8, 12, 8, 10, 'green')
+    c:shade('green_lt', function(x, y) return x <= 11 end)
+    c:shade('green_dk', function(x, y) return (y == 11 and (x < 8 or x > 15)) or y == 21 or (x == 15 and y > 11) or (y <= 11 and x == 10 + y) end)
+    c:px(11, 3, 'paper_lt'); c:px(10, 4, 'paper_lt'); c:px(9, 13, 'paper_lt')
+  end)
+  icon('icon', 'icon_lock', 'Locked (padlock)', function(c)
+    c:ellipse(12, 10, 6.5, 8, 'gray_lt')
+    c:shade('steel', function(x, y) return x < 10 end)
+    c:shade('gray', function(x, y) return x > 15 end)
+    c:ellipse(12, 10, 3.5, 5, '.')
+    c:round(4, 10, 16, 12, 2, 'gold')
+    c:shade('cream', function(x, y) return y == 10 or x == 4 end)
+    c:shade('orange', function(x, y) return x == 19 or y == 20 end)
+    c:shade('rust', function(x, y) return y == 21 end)
+    c:disc(12, 14.5, 1.7, 'plum'); c:rect(11, 15, 2, 3, 'plum')
+  end)
+  icon('icon', 'icon_full', 'Warehouse full warning', function(c)
+    for y = 2, 21 do
+      local hw = math.floor((y - 2) * 0.53) + 1
+      c:hline(12 - hw, y, 2 * hw, 'red')
+    end
+    c:shade('rust', function(x, y) return y == 21 or (x >= 12 and c:get(x + 1, y) == 0) end)
+    c:shade('orange', function(x, y) return x < 12 and c:get(x - 1, y) == 0 and y > 4 end)
+    c:rect(11, 8, 2, 7, 'paper'); c:px(12, 14, 'paper_dk')
+    c:rect(11, 17, 2, 2, 'paper')
+  end)
+  icon('icon', 'icon_idle', 'Idle / waiting (hourglass)', function(c)
+    for y = 4, 19 do
+      local d = math.abs(y - 11.5)
+      local hw = math.max(1, math.min(5, math.floor(d * 0.75 + 0.5)))
+      c:hline(12 - hw, y, 2 * hw, 'steel')
+    end
+    c:shade('paper_lt', function(x, y) return c:get(x - 1, y) == 0 end)
+    c:shade('gold', function(x, y) return (y >= 9 and y <= 11) or y >= 16 end)
+    c:shade('orange', function(x, y) return (y == 11 or y == 19) end)
+    c:px(11, 13, 'gold'); c:px(12, 14, 'gold'); c:px(11, 15, 'gold')
+    c:rect(5, 2, 14, 2, 'wood'); c:hline(5, 2, 14, 'honey')
+    c:rect(5, 20, 14, 2, 'wood'); c:hline(5, 21, 14, 'wood_md')
+    c:vline(5, 4, 16, 'wood_md'); c:vline(18, 4, 16, 'wood_md')
+  end)
+  icon('icon', 'icon_settings', 'Settings (gear)', function(c)
+    for k = 0, 7 do
+      local a = k * math.pi / 4
+      c:disc(12 + math.cos(a) * 8, 12 + math.sin(a) * 8, 2.3, 'gray_lt')
+    end
+    c:disc(12, 12, 7.5, 'gray_lt')
+    c:shade('steel', function(x, y) return x + y < 18 end)
+    c:shade('gray', function(x, y) return x + y > 28 end)
+    c:disc(12, 12, 3, '.')
+  end)
+  icon('icon', 'icon_close', 'Close (X)', function(c)
+    for i = 0, 13 do
+      for _, o in ipairs({ 0, 1, 2 }) do
+        c:px(5 + i + (o == 1 and 1 or 0), 5 + i + (o == 2 and 1 or 0), 'paper')
+        c:px(18 - i - (o == 1 and 1 or 0), 5 + i + (o == 2 and 1 or 0), 'paper')
+      end
+    end
+    c:shade('paper_dk', function(x, y) return y > 12 end)
+  end)
 
-  -- Bottom nav icons -------------------------------------------------------------------------
-  icon('nav', 'icon_nav_map', 'Nav: map', {
-    '................', '................', '..PPPPQQQQPPPP..', '..PGGPQQQQPPPP..',
-    '..GGGPQQQQPPPP..', '..PGPDQQQQPPPP..', '..PPPPQDQQPPPP..', '..PPPPQQDQPPPP..',
-    '..PPPPQQQQDPPP..', '..PPPPQQQQPPPP..', '..PPPPQQQQRPRP..', '..PBBPQQQQPRPP..',
-    '..BBBPQQQQRPRP..', '..PPPPQQQQPPPP..', '................', '................' })
-  icon('nav', 'icon_nav_forest', 'Nav: forest', {
-    '................', '.......lG.......', '......llGG......', '.....llGGGg.....',
-    '......lGGg......', '.....llGGGg.....', '....llGGGGGg....', '.....lGGGGg.....',
-    '....llGGGGGg....', '...llGGGGGGGg...', '..llGGGGGGGGGg..', '..gggggggggggg..',
-    '.......MD.......', '.......MD.......', '......DMDD......', '................' })
-  add('nav', 'icon_nav_sawmill', 16, 16, nil, 'Nav: sawmill (blade biting a plank)', function(c)
-    c:disc(8, 7, 5.3, 'steel')
-    for i = 0, 7 do
-      local a = i * math.pi / 4
-      c:px(math.floor(8 + math.cos(a) * 6), math.floor(7 + math.sin(a) * 6), 'gray_lt')
+  -- Bottom nav icons ---------------------------------------------------------------------------
+  icon('nav', 'icon_nav_map', 'Nav: map', function(c)
+    c:rect(2, 4, 7, 16, 'paper'); c:rect(9, 5, 6, 16, 'paper_dk'); c:rect(15, 4, 7, 16, 'paper')
+    c:vline(8, 4, 16, 'paper_dk'); c:vline(15, 4, 16, 'paper_lt')
+    c:disc(5.5, 8.5, 2.4, 'green'); c:px(4, 7, 'green_lt'); c:px(5, 7, 'green_lt'); c:px(6, 10, 'green_dk')
+    c:disc(5.5, 16, 2, 'blue'); c:px(4, 15, 'blue_lt')
+    for _, p in ipairs({ { 8, 10 }, { 10, 11 }, { 12, 12 }, { 14, 12 }, { 16, 11 } }) do c:px(p[1], p[2], 'wood') end
+    for i = 0, 3 do c:px(16 + i, 7 + i, 'red'); c:px(19 - i, 7 + i, 'red') end
+    c:hline(16, 16, 4, 'wood_lt'); c:hline(17, 17, 3, 'wood_lt')
+  end)
+  icon('nav', 'icon_nav_forest', 'Nav: forest (pine)', function(c)
+    -- three tiers, each wider than the one above, with a dark underside so they read as layers
+    local tiers = { { 2, 7, 1, 4 }, { 7, 12, 2, 7 }, { 12, 17, 3, 10 } }
+    local bottoms = {}
+    for _, t in ipairs(tiers) do
+      bottoms[t[2]] = true
+      for y = t[1], t[2] do
+        local hw = math.floor(t[3] + (t[4] - t[3]) * (y - t[1]) / (t[2] - t[1]) + 0.5)
+        c:hline(12 - hw, y, 2 * hw, 'green')
+      end
     end
-    for y = 0, 15 do for x = 0, 15 do
-      if c:get(x, y) ~= 0 and x + y > 16 then c:px(x, y, 'gray_lt') end
-    end end
-    c:disc(8, 7, 1.6, 'gray_dk')
-    c:hline(1, 11, 14, 'honey'); c:hline(1, 12, 14, 'oak'); c:hline(1, 13, 14, 'wood')
-    c:px(4, 12, 'wood_md'); c:px(11, 12, 'wood_md')
-    c:outline('ink')
+    c:shade('green_lt', function(x, y) return x < 12 and (c:get(x - 1, y) == 0 or c:get(x - 2, y) == 0) end)
+    c:shade('green_dk', function(x, y) return x >= 12 and c:get(x + 1, y) == 0 end)
+    c:shade('green_dk', function(x, y) return bottoms[y] and x > 6 end)
+    c:shade('green_xd', function(x, y) return bottoms[y] and x >= 12 end)
+    c:rect(11, 18, 2, 4, 'wood'); c:vline(12, 18, 4, 'wood_md')
   end)
-  icon('nav', 'icon_nav_workshop', 'Nav: workshop (hammer)', {
-    '................', '................', '...tttttttttS...', '...teeeeeeeeS...',
-    '...SSSSSSSSSs...', '.......hW.......', '.......hW.......', '.......hW.......',
-    '.......hW.......', '.......hW.......', '.......hW.......', '.......hW.......',
-    '.......hW.......', '.......MD.......', '................', '................' })
-  add('nav', 'icon_nav_warehouse', 16, 16, nil, 'Nav: warehouse (crate)', function(c)
-    c:rect(2, 3, 12, 11, 'oak')
-    c:hline(3, 4, 10, 'honey')
-    c:hline(3, 7, 10, 'wood'); c:hline(3, 10, 10, 'wood')
-    for i = 0, 8 do c:px(3 + i, 12 - i, 'wood_md') end
-    c:frame(2, 3, 12, 11, 'wood_md')
-    c:outline('ink')
+  icon('nav', 'icon_nav_sawmill', 'Nav: sawmill (blade biting a board)', function(c)
+    for k = 0, 11 do
+      local a = k * math.pi / 6
+      c:px(math.floor(12 + math.cos(a) * 8.6), math.floor(10 + math.sin(a) * 8.6), 'gray_lt')
+    end
+    c:disc(12, 10, 7.8, 'steel')
+    c:shade('gray_lt', function(x, y) return x + y > 24 end)
+    c:disc(12, 10, 2.6, 'gray'); c:disc(12, 10, 1.3, 'gray_dk')
+    c:px(9, 6, 'paper_lt'); c:px(8, 7, 'paper_lt')
+    c:hline(1, 16, 22, 'paper_dk'); c:hline(1, 17, 22, 'honey'); c:rect(1, 18, 22, 2, 'oak'); c:hline(1, 20, 22, 'wood')
+    c:px(12, 16, 'wood_md'); c:px(13, 16, 'wood_md'); c:hline(4, 19, 4, 'wood'); c:hline(15, 18, 4, 'wood')
   end)
-  icon('nav', 'icon_nav_workers', 'Nav: workers', {
-    '................', '................', '..WWW.....WWW...', '.MWWWM...MWWWM..',
-    '.DDDDDD..DDDDDD.', '.2k2k2...2k2k2..', '.22222...22222..', '.OOOOO...yyyyy..',
-    '..OOO.....yyy...', '.BBBBB...BBBBB..', '.BcBBB...BcBBB..', '.BBBBB...BBBBB..',
-    '.bbbbb...bbbbb..', '................', '................', '................' })
+  icon('nav', 'icon_nav_workshop', 'Nav: workshop (hammer)', function(c)
+    c:rect(11, 8, 2, 14, 'oak'); c:vline(11, 8, 14, 'honey'); c:rect(11, 17, 2, 5, 'wood_md'); c:px(11, 17, 'wood')
+    c:rect(4, 3, 14, 5, 'gray_lt'); c:hline(4, 3, 14, 'steel'); c:hline(4, 7, 14, 'gray')
+    c:rect(18, 4, 2, 3, 'gray'); c:px(18, 4, 'gray_lt')
+    c:px(3, 4, 'gray_lt'); c:px(3, 5, 'gray_lt'); c:px(3, 6, 'gray')
+  end)
+  icon('nav', 'icon_nav_warehouse', 'Nav: storage (crate)', function(c)
+    c:rect(3, 4, 18, 17, 'oak')
+    c:hline(3, 4, 18, 'honey'); c:vline(3, 4, 17, 'honey')
+    c:hline(5, 9, 14, 'wood'); c:hline(5, 15, 14, 'wood')
+    for i = 0, 12 do c:px(6 + i, 18 - i, 'wood_md'); c:px(7 + i, 18 - i, 'wood') end
+    c:rect(3, 4, 2, 17, 'wood'); c:rect(19, 4, 2, 17, 'wood_md'); c:vline(3, 4, 17, 'honey')
+    c:hline(3, 19, 18, 'wood_md'); c:hline(3, 20, 18, 'wood_dk')
+    for _, n in ipairs({ { 4, 5 }, { 19, 5 }, { 4, 18 }, { 19, 18 } }) do c:px(n[1], n[2], 'gray_lt') end
+  end)
+  ascii('nav', 'icon_nav_workers', 'Nav: crew (two lumberjacks)', {
+    '........................',
+    '........................',
+    '........................',
+    '....MMMM........MMMM....',
+    '...MWhWWM......MWhWWM...',
+    '..DDDDDDDD....DDDDDDDD..',
+    '...122221......122221...',
+    '...2k22k2......2k22k2...',
+    '...222222......222222...',
+    '...O2rr2O......y2ww2y...',
+    '...OOOOOO......yyyyyy...',
+    '....OOOO........yyyy....',
+    '..BBBrrBBB....BBBwwBBB..',
+    '.BBBBBBBBBB..BBBBBBBBBB.',
+    '.BcBMBBMBcB..BcBMBBMBcB.',
+    '.BcBMBBMBcB..BcBMBBMBcB.',
+    '.BBBMBBMBBB..BBBMBBMBBB.',
+    '.bbbbbbbbbb..bbbbbbbbbb.',
+    '........................',
+    '........................',
+    '........................',
+    '........................',
+    '........................',
+    '........................',
+  })
 
   return A
 end

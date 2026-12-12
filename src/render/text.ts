@@ -1,11 +1,13 @@
 import Phaser from 'phaser';
 import { USE_PLACEHOLDERS } from '../config/art';
+import { RES } from '../config/screens';
 import { TEXT_STYLE } from './visuals';
 
 /**
  * "Timber" pixel font (tools/aseprite/font_glyphs.lua -> public/assets/ui/font.png + .fnt):
- * 7px caps, proportional, drawn white so a tint gives the exact color, plus a 1px ink shadow
- * under light text so it reads on sky, wood and dark interiors alike.
+ * 11px caps with 2px rounded strokes in an 18px cell, drawn at render density and shown at size 12
+ * (12/18 = 1/RES, so one font px = one canvas px). White glyphs so a tint gives the exact color,
+ * plus a 1px ink shadow under light text so it reads on sky, wood and dark interiors alike.
  */
 export const PIXEL_FONT = { key: 'timber', png: 'assets/ui/font.png', fnt: 'assets/ui/font.fnt', size: 12 };
 const SHADOW = 0x21101b;
@@ -40,5 +42,5 @@ export function createText(scene: Phaser.Scene, x: number, y: number, text: stri
     scene.add.existing(t);
     return t.setColor(color ?? TEXT_STYLE.color);
   }
-  return scene.add.text(x, y, text, { ...TEXT_STYLE, ...(color ? { color } : {}), ...(size ? { fontSize: `${size}px` } : {}) });
+  return scene.add.text(x, y, text, { ...TEXT_STYLE, resolution: RES, ...(color ? { color } : {}), ...(size ? { fontSize: `${size}px` } : {}) });
 }

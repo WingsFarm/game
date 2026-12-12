@@ -6,6 +6,7 @@ import { GameContext, getContext } from '../GameContext';
 import { isBlocked } from '../render/ui/input';
 import { WorkerSpot, WorkerView } from '../render/views/WorkerView';
 import { COLORS } from '../render/visuals';
+import { layoutCamera, layoutPoint } from '../render/resolution';
 
 /**
  * Base for the map and building screens. Draws into the area between the top bar and the
@@ -25,7 +26,7 @@ export abstract class ScreenScene extends Phaser.Scene {
     this.workerViews = new Map();
     this.firstSync = true;
     const cam = this.cameras.main;
-    cam.setViewport(0, SCREEN.view.y, SCREEN.width, SCREEN.view.h);
+    layoutCamera(cam, SCREEN.view);
     cam.setBackgroundColor(COLORS.sky);
     this.build();
     cam.setBounds(0, 0, SCREEN.width, Math.max(this.worldH, SCREEN.view.h));
@@ -82,13 +83,15 @@ export abstract class ScreenScene extends Phaser.Scene {
     const cam = this.cameras.main;
     let lastY: number | null = null;
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
-      const inView = p.y >= SCREEN.view.y && p.y < SCREEN.view.y + SCREEN.view.h;
-      lastY = inView && !isBlocked(this, p) ? p.y : null;
+      const { y } = layoutPoint(p);
+      const inView = y >= SCREEN.view.y && y < SCREEN.view.y + SCREEN.view.h;
+      lastY = inView && !isBlocked(this, p) ? y : null;
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       if (!p.isDown || lastY === null) return;
-      cam.scrollY -= p.y - lastY;
-      lastY = p.y;
+      const { y } = layoutPoint(p);
+      cam.scrollY -= y - lastY;
+      lastY = y;
     });
     this.input.on('pointerup', () => (lastY = null));
     this.input.on('wheel', (_p: Phaser.Input.Pointer, _over: unknown, _dx: number, dy: number) => (cam.scrollY += dy * 0.5));

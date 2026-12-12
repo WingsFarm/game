@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { USE_PLACEHOLDERS } from '../../config/art';
+import { RES } from '../../config/screens';
 import { COLORS } from '../visuals';
 
 /**
@@ -7,8 +8,13 @@ import { COLORS } from '../visuals';
  * Phaser NineSlices; their margins come from the Aseprite slices stored in the atlas JSON, so editing
  * a slice in Aseprite + `npm run art:ui:export` is all it takes. With USE_PLACEHOLDERS (or if the
  * atlas failed to load) every helper falls back to the old flat shapes.
+ *
+ * The kit is drawn at render density: UI_DENSITY art px per layout px (a 24px icon is 16 layout px).
+ * The helpers below take layout sizes and do the conversion, so callers never see art pixels.
  */
 export const UI_ATLAS = { key: 'ui', png: 'assets/ui/ui.png', json: 'assets/ui/ui.json' };
+export const UI_DENSITY = RES;
+const densityOf = (key: string) => (key === UI_ATLAS.key ? UI_DENSITY : 1);
 
 export const useArt = (scene: Phaser.Scene) => !USE_PLACEHOLDERS && scene.textures.exists(UI_ATLAS.key);
 
@@ -32,17 +38,32 @@ function sliceOf(scene: Phaser.Scene, key: string, frame: string): Margins {
   return margins[key][frame] ?? { l: 0, r: 0, t: 0, b: 0 };
 }
 
-/** A NineSlice of an atlas frame, top-left at (x, y). Sizes are rounded so pixels stay square. */
+/** A NineSlice of an atlas frame, top-left at (x, y), w x h layout px (whole art px, so pixels stay square). */
 export function nine(scene: Phaser.Scene, x: number, y: number, w: number, h: number, frame: string, key = UI_ATLAS.key): Phaser.GameObjects.NineSlice {
   const m = sliceOf(scene, key, frame);
+  const d = densityOf(key);
   return scene.add
-    .nineslice(Math.round(x), Math.round(y), key, frame, Math.round(w), Math.round(h), m.l, m.r, m.t, m.b)
-    .setOrigin(0, 0);
+    .nineslice(Math.round(x), Math.round(y), key, frame, Math.round(w * d), Math.round(h * d), m.l, m.r, m.t, m.b)
+    .setOrigin(0, 0)
+    .setScale(1 / d);
 }
 
-/** 16x16 icon centered on (x, y). */
+/** Resize a NineSlice made by nine() to w x h layout px. */
+export function resizeNine(n: Phaser.GameObjects.NineSlice, w: number, h: number) {
+  const d = 1 / n.scaleX;
+  const aw = Math.round(w * d);
+  const ah = Math.round(h * d);
+  if (aw !== n.width || ah !== n.height) n.setSize(aw, ah);
+}
+
+/** UI kit icon (16x16 layout px) centered on (x, y). */
 export function icon(scene: Phaser.Scene, x: number, y: number, name: string): Phaser.GameObjects.Image {
-  return scene.add.image(Math.round(x), Math.round(y), UI_ATLAS.key, name);
+  return scene.add.image(Math.round(x), Math.round(y), UI_ATLAS.key, name).setScale(1 / UI_DENSITY);
+}
+
+/** Any other UI kit frame at layout size (e.g. the map bubble). */
+export function kitImage(scene: Phaser.Scene, x: number, y: number, frame: string): Phaser.GameObjects.Image {
+  return scene.add.image(Math.round(x), Math.round(y), UI_ATLAS.key, frame).setScale(1 / UI_DENSITY);
 }
 
 export type PanelKind = 'sheet' | 'popup' | 'top' | 'nav';
@@ -64,8 +85,8 @@ export const BUTTON_FRAMES: Record<ButtonStyle, { up: string; down: string }> = 
   active: { up: 'ui_button_active', down: 'ui_button_active' },
 };
 export const BUTTON_DISABLED = 'ui_button_disabled';
-/** Pressed frames drop the face by 2px; the label follows by this much. */
-export const PRESS_OFFSET = 1;
+/** Pressed frames drop the face by 3 art px (2 layout px); the label and icon follow. */
+export const PRESS_OFFSET = 2;
 export const PLACEHOLDER_BUTTON_COLORS: Record<ButtonStyle, number> = {
   primary: COLORS.uiButton,
   secondary: COLORS.uiTab,

@@ -6,14 +6,17 @@
 local lib = dofile('tools/aseprite/lib.lua')
 local glyphs = dofile('tools/aseprite/font_glyphs.lua')
 local outDir = app.params.out or 'public/assets/ui'
-local CELL_H, TOP = 12, 2 -- 2px above the caps so the cell's middle is the caps' middle
-local BASE = TOP + 7      -- baseline row
-local TEX_W = 128
+-- 18px cell (= 12 layout px at 1.5x): 4px above the 11px caps so the cell's middle is the caps'
+-- middle, 3px descenders below the baseline.
+local CELL_H, TOP = 18, 4
+local BASE = TOP + 11     -- baseline row
+local TEX_W = 256
 
 local list = {}
 for ch, rows in pairs(glyphs) do
   local w = 0
   for _, r in ipairs(rows) do w = math.max(w, #r) end
+  assert(TOP + #rows <= CELL_H, 'glyph ' .. ch .. ' is taller than the cell')
   list[#list + 1] = { ch = ch, code = utf8.codepoint(ch), rows = rows, w = w }
 end
 table.sort(list, function(a, b) return a.code < b.code end)
@@ -97,7 +100,7 @@ for i, l in ipairs(lines) do
     end
   end
 end
-local S = 4
+local S = 3
 local big = Image(spec.width * S, spec.height * S, ColorMode.RGB)
 for py = 0, spec.height - 1 do for px = 0, spec.width - 1 do
   local v = spec:getPixel(px, py)

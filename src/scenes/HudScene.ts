@@ -21,6 +21,7 @@ import { icon, PAPER_TEXT, panel, useArt } from '../render/ui/skin';
 import { recipeRow, roleRow, Row, stationUpgradeRow, textRow, upgradeRow } from '../render/ui/rows';
 import { statusText } from '../render/views/StationView';
 import { COLORS, KIND_ICONS, NAV_ICONS } from '../render/visuals';
+import { layoutCamera } from '../render/resolution';
 
 type SheetSpec = { kind: 'upgrades'; building: string } | { kind: 'workers' } | { kind: 'station'; id: string };
 
@@ -66,6 +67,7 @@ export class HudScene extends Phaser.Scene {
   }
 
   create() {
+    layoutCamera(this.cameras.main);
     this.ctx = getContext(this);
     this.art = useArt(this);
     this.lastCoins = this.ctx.state.coins;

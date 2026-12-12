@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { BUILDINGS } from './config/buildings';
-import { SCREEN } from './config/screens';
+import { RES, SCREEN } from './config/screens';
 import { LocalStorageAdapter } from './platform/localStorageAdapter';
 import { SaveManager } from './platform/SaveManager';
 import { pixelPerfectZoom } from './render/pixelScale';
@@ -29,18 +29,20 @@ const buildingScenes = Object.values(BUILDINGS).map((b) =>
   b.kind === 'plots' ? new PlotsScene(b.id) : b.kind === 'processor' ? new ProcessorScene(b.id) : new WarehouseScene(b.id),
 );
 
-const zoomForWindow = () => pixelPerfectZoom(SCREEN.width, SCREEN.height, window.innerWidth, window.innerHeight, window.devicePixelRatio || 1);
+const GAME_W = SCREEN.width * RES;
+const GAME_H = SCREEN.height * RES;
+const zoomForWindow = () => pixelPerfectZoom(GAME_W, GAME_H, window.innerWidth, window.innerHeight, window.devicePixelRatio || 1);
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
-  width: SCREEN.width,
-  height: SCREEN.height,
+  width: GAME_W,
+  height: GAME_H,
   backgroundColor: COLORS.uiPanel,
   pixelArt: true,
   roundPixels: true,
   scale: {
-    // Fixed 360x640 game, zoomed to whole device pixels where possible (see render/pixelScale.ts).
+    // Fixed 540x960 canvas (360x640 layout x RES), zoomed to whole device pixels where possible (see render/pixelScale.ts).
     mode: Phaser.Scale.NONE,
     zoom: zoomForWindow(),
     autoCenter: Phaser.Scale.CENTER_BOTH,

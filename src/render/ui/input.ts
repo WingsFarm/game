@@ -1,9 +1,11 @@
 import Phaser from 'phaser';
+import { layoutPoint } from '../resolution';
 
 /** HudScene publishes a hit test so taps under the top bar / nav / sheets / popup are ignored. */
 export function isBlocked(scene: Phaser.Scene, p: Phaser.Input.Pointer): boolean {
   const blocks = scene.registry.get('uiBlocks') as ((x: number, y: number) => boolean) | undefined;
-  return !!blocks?.(p.x, p.y);
+  const { x, y } = layoutPoint(p);
+  return !!blocks?.(x, y);
 }
 
 /**

@@ -41,4 +41,7 @@ return {
   { 'paper_dk', 'e2c58f', 'ui' },
   { 'ui_dark',  '2b1d22', 'ui' },     -- UI dark (bars behind text)
   { 'red',      'c4413a', 'ui' },     -- accent: warnings
+  -- hd ui extension (1.5x kit): one more step at each end of the green and paper ramps
+  { 'green_xd', '2c4c2e', 'ui' },     -- button lip shade
+  { 'paper_lt', 'fcf4dc', 'ui' },     -- paper highlight
 }
