@@ -145,6 +145,28 @@ export function returnUnneeded(state: GameState, st: StationState) {
   }
 }
 
+/**
+ * 0..1: how short the rest of the chain is on this station's output. For every other station whose
+ * recipe uses it, count the batches already covered (warehouse + on the way + in that station's tray);
+ * the worst-covered consumer decides. Nothing covered -> 1, plenty -> near 0. No consumer (furniture
+ * the truck sells) -> 0.5. Haulers feed the station making the shortest part first, so e.g. the legs
+ * bench gets boards before the seats bench while a chair waits on legs.
+ */
+export function outputNeed(state: GameState, st: StationState): number {
+  const r = currentRecipe(state, st);
+  const out = r ? Object.keys(r.output)[0] : undefined;
+  if (!out) return 0.5;
+  let worst = Infinity;
+  for (const other of state.stations) {
+    if (other.id === st.id || other.off) continue;
+    const need = currentRecipe(state, other)?.input[out];
+    if (!need) continue;
+    const have = stockOf(state, out) + pendingOf(state, out) + trayOf(other, out) + incomingTo(state, other.id, out);
+    worst = Math.min(worst, have / need);
+  }
+  return worst === Infinity ? 0.5 : 1 / (1 + worst);
+}
+
 /** Load being carried to a station's tray by haulers. */
 export function incomingTo(state: GameState, stationId: string, res: string): number {
   let n = 0;

@@ -4,7 +4,7 @@ import { mapDoorX } from '../../config/layout';
 import { TREES } from '../../config/trees';
 import { addItems } from '../GameState';
 import { addStock, kindOf, kindStock, stockOf, storageCap } from '../storage';
-import { currentRecipe, incomingTo, trayCap, trayOf } from './stationSystem';
+import { currentRecipe, incomingTo, outputNeed, stationStatus, trayCap, trayOf } from './stationSystem';
 import { lyingLog } from './treeSystem';
 import { GameState, Phase, Source } from '../types';
 
@@ -25,6 +25,8 @@ export interface HaulOption {
   toStation?: string;
   /** Tray runs only: the station can't start a batch until this arrives (haul it first). */
   urgent?: boolean;
+  /** Tray runs only: weight from how short the chain is on what the station makes (stationSystem.outputNeed). */
+  need?: number;
 }
 
 const sameSource = (a: Source, b: Source) => a.kind === b.kind && a.id === b.id;
@@ -103,11 +105,15 @@ export function haulOptions(state: GameState): HaulOption[] {
     if (st.off) continue;
     const r = currentRecipe(state, st);
     if (!r) continue;
-    for (const [resource, need] of Object.entries(r.input)) {
+    // Its output has nowhere to go (warehouse share full, dock full): don't feed it.
+    const status = stationStatus(state, st).kind;
+    if (status === 'full' || status === 'dockFull') continue;
+    const need = outputNeed(state, st);
+    for (const [resource, batch] of Object.entries(r.input)) {
       const have = trayOf(st, resource) + incomingTo(state, st.id, resource);
       const space = trayCap(r, resource) - have;
       const available = stockOf(state, resource) - reservedAt(state, store, resource);
-      if (space > 0 && available > 0) out.push({ from: store, resource, to: st.building, toStation: st.id, available, space, urgent: have < need });
+      if (space > 0 && available > 0) out.push({ from: store, resource, to: st.building, toStation: st.id, available, space, urgent: have < batch, need });
     }
   }
   return out;
@@ -127,15 +133,50 @@ export function deliver(state: GameState, buildingId: string, resource: string, 
   else addItems(state.buildings[buildingId].dock, resource, amount);
 }
 
-/** Player tap on a pile: move items straight to the warehouse. Returns items moved. */
+/**
+ * Player tap on a pile (or logs rolling in on their own): move items straight to the warehouse.
+ * Logs first top up the trays of saws that are short on them, so a lone early worker doesn't have
+ * to carry every log twice. Returns items moved.
+ */
 export function instantHaul(state: GameState, from: Source): number {
   let moved = 0;
   for (const opt of haulOptions(state).filter((o) => sameSource(o.from, from) && !o.toStation)) {
-    const n = takeFrom(state, from, opt.resource, Math.min(BALANCE.click.haul, opt.available, opt.space));
-    if (n > 0) deliver(state, opt.to, opt.resource, n);
+    const n = takeFrom(state, from, opt.resource, Math.min(BALANCE.click.haul, opt.available, opt.space + trayRoomFor(state, opt.resource)));
+    if (n <= 0) continue;
+    const rest = from.kind === 'plot' ? fillTrays(state, opt.resource, n) : n;
+    if (rest > 0) deliver(state, opt.to, opt.resource, rest);
     moved += n;
   }
   return moved;
+}
+
+/** Stations whose next batch uses this resource and can store their output (shortest tray first). */
+function traysWanting(state: GameState, resource: string) {
+  const out: { st: (typeof state.stations)[number]; room: number }[] = [];
+  for (const st of state.stations) {
+    if (st.off) continue;
+    const r = currentRecipe(state, st);
+    if (!r || !(resource in r.input)) continue;
+    const k = stationStatus(state, st).kind;
+    if (k === 'full' || k === 'dockFull') continue;
+    const room = trayCap(r, resource) - trayOf(st, resource) - incomingTo(state, st.id, resource);
+    if (room > 0) out.push({ st, room });
+  }
+  return out.sort((a, b) => trayOf(a.st, resource) - trayOf(b.st, resource));
+}
+
+const trayRoomFor = (state: GameState, resource: string) => traysWanting(state, resource).reduce((n, t) => n + t.room, 0);
+
+/** Put up to n items into wanting trays; returns what's left for the warehouse. */
+function fillTrays(state: GameState, resource: string, n: number): number {
+  let left = n;
+  for (const { st, room } of traysWanting(state, resource)) {
+    const k = Math.min(room, left);
+    addItems((st.tray ??= {}), resource, k);
+    left -= k;
+    if (left <= 0) break;
+  }
+  return left;
 }
 
 /**

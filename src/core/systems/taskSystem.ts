@@ -55,8 +55,10 @@ export function chooseTask(state: GameState, w: WorkerState): Task | null {
     for (const o of haulOptions(state)) {
       // Tray runs carry a crate: a whole tray load (up to trayBatches batches) per trip, not just what fits in their arms.
       const amount = Math.min(o.toStation ? Infinity : cap, o.available, o.space);
-      // A station that can't start its next batch gets its inputs first.
-      consider(Math.min(o.available, o.space) * W.haul * (o.urgent ? BALANCE.trayUrgency : 1), sourceBuilding(state, o.from), {
+      // A station that can't start its next batch gets its inputs first, and among those the one making
+      // what the chain is shortest on (legs before more seats for a chair).
+      const trayWeight = o.toStation ? (o.urgent ? BALANCE.trayUrgency : 1) * (0.2 + 2 * (o.need ?? 0.5)) : 1;
+      consider(Math.min(o.available, o.space) * W.haul * trayWeight, sourceBuilding(state, o.from), {
         kind: 'haul',
         from: o.from,
         to: o.to,
