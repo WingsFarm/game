@@ -107,6 +107,23 @@ export function instantHaul(state: GameState, from: Source): number {
   return moved;
 }
 
+/**
+ * Logs on the forest floor roll to the warehouse on their own BALANCE.forest.autoCollect seconds after
+ * they land (workers and taps can take them sooner). Logs a worker is walking to pick up stay put.
+ */
+export function autoCollectLogs(state: GameState, dt: number) {
+  for (const plot of state.plots) {
+    if (plot.logs <= 0) {
+      plot.collectIn = 0;
+      continue;
+    }
+    plot.collectIn = (plot.collectIn ?? 0) + dt;
+    if (plot.collectIn < BALANCE.forest.autoCollect) continue;
+    plot.collectIn = 0;
+    if (instantHaul(state, { kind: 'plot', id: plot.id }) > 0) plot.collected = (plot.collected ?? 0) + 1;
+  }
+}
+
 /** Items on the ground / docks of a building (for alerts and haul backlog). */
 export function waitingAt(state: GameState, building: string): number {
   if (BUILDINGS[building]?.kind === 'processor') return Object.values(state.buildings[building].dock).reduce((a, b) => a + b, 0);

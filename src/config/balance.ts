@@ -25,10 +25,11 @@ export const BALANCE = {
 
   start: {
     coins: 0,
-    /** Initial plots in slot order. stage: 0 sapling, 1 young, 2 grown. */
+    /** Initial plots in slot order (the front row). stage: 0 sapling, 1 young, 2 grown. */
     plots: [
       { tree: 'pine', stage: 2 },
       { tree: 'pine', stage: 2 },
+      { tree: 'pine', stage: 1 },
       { tree: 'pine', stage: 0 },
     ],
   },
@@ -106,14 +107,17 @@ export const BALANCE = {
    * unlockCost: coins to unlock planting it (plot pop-up); none = available from the start.
    */
   trees: {
-    pine: { growTimes: [8, 8] as [number, number], chopEffort: 5, logs: 2 },
+    pine: { growTimes: [8, 8] as [number, number], chopEffort: 4, logs: 2 },
     birch: { growTimes: [7, 7] as [number, number], chopEffort: 4, logs: 2, unlockCost: 1200 },
     oak: { growTimes: [20, 20] as [number, number], chopEffort: 12, logs: 3, unlockCost: 400 },
     maple: { growTimes: [28, 28] as [number, number], chopEffort: 16, logs: 4, unlockCost: 6000 },
   },
 
   /** Warehouse capacity per resource kind at level 0; each Warehouse level adds perLevel x base. */
-  storage: { base: { log: 12, material: 20, part: 16, product: 6 } as Record<string, number>, perLevel: 0.5 },
+  storage: { base: { log: 30, material: 20, part: 16, product: 6 } as Record<string, number>, perLevel: 0.5 },
+
+  /** Logs on the forest floor roll to the log pile on their own this many seconds after a tree falls (tapping them is quicker). */
+  forest: { autoCollect: 1.5 },
 
   /** Items a building's dock holds before its stations pause (haulers empty it into the warehouse). */
   dockCapacity: { sawmill: 12, workshop: 16 } as Record<string, number>,
@@ -183,7 +187,16 @@ export const BALANCE = {
   },
 
   /** The delivery truck sells up to `load` products from the warehouse every `interval` seconds. */
-  truck: { interval: 8, load: 2 },
+  truck: {
+    interval: 8,
+    load: 2,
+    /**
+     * Raw goods the truck also buys, cheaply (early income before the first chair), up to rawLoad per
+     * trip: only what no running station needs (truckSystem rawSurplus), and not reserved in the Warehouse.
+     */
+    raw: { pineLog: 1, board: 3 } as Record<string, number>,
+    rawLoad: 6,
+  },
 
   /**
    * Diamonds (premium currency, kept scarce). A free player should afford the first global upgrade
@@ -272,6 +285,8 @@ export const BALANCE = {
     recipeLevels: { table: 2, bench: 2, fence: 3, rockingChair: 3, roofKit: 4, bookshelf: 4, dresser: 5, cabinet: 5, picnicTable: 6 } as Record<string, number>,
     /** Guaranteed first order once the first chair is made (tutorial). No deadline. */
     tutorialOrder: { res: 'chair', qty: 1, reward: 40, xp: 25 },
+    /** Starter order offered instead when the Village is opened before the first chair. No deadline. */
+    starterOrder: { res: 'pineLog', qty: 3, reward: 12, xp: 25 },
     /** Seconds between ad-paid order refreshes. */
     refreshCooldown: 300,
   },
@@ -287,12 +302,13 @@ export const BALANCE = {
     carryCapacity: { cost: 50, costScale: 1.75, maxLevel: 10, perLevel: 1 },
     chopSpeed: { cost: 20, costScale: 1.65, maxLevel: 20, perLevel: 0.3 },
     treeGrowth: { cost: 25, costScale: 1.55, maxLevel: 20, perLevel: 0.25 },
-    /** One plot per level, bought from the next empty plot bed (12 beds, 3 planted at the start). */
+    /** One plot per level, bought from the next empty plot bed (8 beds, 4 planted at the start). */
     addPlot: { cost: 40, costScale: 1.5, maxLevel: 5 },
     sawmillSpeed: { cost: 40, costScale: 1.6, maxLevel: 20, perLevel: 0.25 },
-    addSaw: { cost: 120, costScale: 2.5, maxLevel: 2 },
+    /** The Sawmill starts empty: the first saw is cheap (an early goal), then 120, 1440. */
+    addSaw: { cost: 10, costScale: 12, maxLevel: 3 },
     workshopSpeed: { cost: 45, costScale: 1.6, maxLevel: 20, perLevel: 0.25 },
-    /** One workshop station per level, bought from the next empty slot (10 slots left after the start). */
+    /** One workshop station per level, bought from the next empty slot (9 slots left after the start). */
     addWorkshopStation: { cost: 60, costScale: 1.6, maxLevel: 10 },
     warehouseCapacity: { cost: 50, costScale: 1.7, maxLevel: 20, perLevel: 1 },
     truckLoad: { cost: 45, costScale: 1.7, maxLevel: 15, perLevel: 1 },

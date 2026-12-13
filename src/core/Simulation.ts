@@ -7,6 +7,8 @@ import { updateStations } from './systems/stationSystem';
 import { updateTrees } from './systems/treeSystem';
 import { updateTruck } from './systems/truckSystem';
 import { updateWorkers } from './systems/workerSystem';
+import { updateGoals } from './goals';
+import { autoCollectLogs } from './systems/logistics';
 import { GameState } from './types';
 
 /** One step of game logic. Used by the live fixed-timestep loop, offline catch-up and the dev bot. */
@@ -14,11 +16,13 @@ export function stepWorld(state: GameState, dt: number) {
   updateDay(state, dt);
   updateWeather(state, dt);
   updateTrees(state, dt);
+  autoCollectLogs(state, dt);
   updateStations(state, dt);
   updateWorkers(state, dt);
   updateTruck(state, dt);
   updateBoost(state, dt);
   updateCity(state, dt);
+  updateGoals(state);
 }
 
 /**

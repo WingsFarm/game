@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { FOREST, INSIDE_SCALE, PLOT_SLOTS } from '../config/layout';
-import { SCREEN } from '../config/screens';
+import { DESIGN_VIEW_H, SCREEN } from '../config/screens';
 import { TREES, treesFor } from '../config/trees';
 import { UPGRADES } from '../config/upgrades';
 import { tapPlot } from '../core/actions';
@@ -22,11 +22,15 @@ const S = INSIDE_SCALE;
 const BUY_W = 64;
 const BUY_H = 20;
 
+/** Design px of sky cropped off the top of the Forest (see viewTop). */
+const FOREST_SKY_CUT = 50;
+
 /**
  * Forest (any plots building), side view: thin sky, hills with small scenery trees, the back terrace
  * (row 2), a stone wall, the front terrace (row 1), the path workers walk along and the log pile with
  * its cart on the right (toward the sawmill). Locked beds show their price on the bed; the next one can
- * be bought. Tap a tree to chop, its logs to haul (they fly to the pile), a stump to replant.
+ * be bought. Tap a tree to chop, a stump to replant. Fallen logs roll to the pile on their own
+ * (tapping them is quicker).
  */
 export class PlotsScene extends ScreenScene {
   private plotViews = new Map<number, PlotView>();
@@ -50,7 +54,16 @@ export class PlotsScene extends ScreenScene {
     super.create();
   }
 
+  /**
+   * The forest shows less sky than its 560 design: the top FOREST_SKY_CUT px are cropped, and a taller
+   * phone's extra height goes mostly below (meadow under the log pile), a quarter above (sky).
+   */
+  protected viewTop() {
+    return Math.floor((FOREST_SKY_CUT - (SCREEN.view.h - DESIGN_VIEW_H) / 4) / 2) * 2;
+  }
+
   protected build() {
+    this.worldH = this.viewTop() + SCREEN.view.h;
     this.props = useProps(this);
     this.scenery();
     const trees = treesFor(this.building);
@@ -77,7 +90,7 @@ export class PlotsScene extends ScreenScene {
   /** Static backdrop: sky band, hills with scenery trees, terraces, wall, path, foreground decor. */
   private scenery() {
     const W = SCREEN.width;
-    const H = SCREEN.view.h;
+    const H = this.worldH;
     const { backTop, wallTop, pathTop } = FOREST;
     // Hills: a pale far ridge and a nearer one, filled down to the back terrace.
     this.add.ellipse(70, 180, 300, 120, COLORS.hill).setAlpha(0.55);
@@ -90,9 +103,9 @@ export class PlotsScene extends ScreenScene {
       return;
     }
     const clouds: [number, number, number][] = [
-      [96, 62, 0],
-      [262, 54, 1],
-      [330, 108, 1],
+      [96, 104, 0],
+      [262, 92, 1],
+      [330, 140, 1],
     ];
     clouds.forEach(([x, y, k], i) => {
       const c = propImage(this, x, y, FOREST_ART.clouds[k]);
@@ -127,6 +140,15 @@ export class PlotsScene extends ScreenScene {
       ['tuft', 150, FOREST.pileY - 12],
       ['tuft', 70, FOREST.pileY + 14],
       ['flowers', 168, FOREST.pileY + 16],
+      // Below the pile: only seen on taller views.
+      ['bush', 330, FOREST.pileY + 40],
+      ['tuft', 240, FOREST.pileY + 48],
+      ['flowers', 40, FOREST.pileY + 62],
+      ['rock', 300, FOREST.pileY + 92],
+      ['tuft', 120, FOREST.pileY + 100],
+      ['flowers', 220, FOREST.pileY + 120],
+      ['bush', 60, FOREST.pileY + 140],
+      ['tuft', 340, FOREST.pileY + 150],
     ];
     for (const [k, x, y] of decor) propImage(this, x, y, FOREST_ART.decor[k]).setOrigin(0.5, 1).setDepth(0.5);
   }

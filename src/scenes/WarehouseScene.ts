@@ -45,6 +45,9 @@ const TEXT_FULL = '#c4413a';
  * floor where the delivery truck picks up furniture. The rack grows with every resource that comes
  * into play; once it doesn't fit the screen it scrolls like the processor floors.
  */
+/** The truck sells it: products, and the raw goods it buys cheaply (BALANCE.truck.raw). */
+const sellable = (res: ResourceDef) => res.kind === 'product' || res.id in BALANCE.truck.raw;
+
 export class WarehouseScene extends ScreenScene {
   private cells: Cell[] = [];
   private shelfKey = '';
@@ -111,8 +114,9 @@ export class WarehouseScene extends ScreenScene {
       y += sectionH;
       const rows = Math.ceil(g.items.length / cols);
       for (let r = 0; r < rows; r++) {
-        this.rackRow(y);
-        g.items.slice(r * cols, (r + 1) * cols).forEach((res, c) => this.cells.push(this.cell(res, this.cellX(c), y)));
+        const items = g.items.slice(r * cols, (r + 1) * cols);
+        this.rackRow(y, items.length);
+        items.forEach((res, c) => this.cells.push(this.cell(res, this.cellX(c), y)));
         y += rowH;
       }
     }
@@ -155,11 +159,11 @@ export class WarehouseScene extends ScreenScene {
     return this.rackX0 + UPRIGHT_W + col * (this.cellW + UPRIGHT_W);
   }
 
-  /** One rack row: uprights between the cells and the shelf beam the stock stands on. */
-  private rackRow(y: number) {
-    const { cols, rowH } = WAREHOUSE;
+  /** One rack row of `cols` cells (only the shelves in use): uprights between them and the shelf beam. */
+  private rackRow(y: number, cols: number) {
+    const { rowH } = WAREHOUSE;
     const x0 = this.rackX0;
-    const w = SCREEN.width - 2 * x0;
+    const w = this.cellX(cols) - x0;
     const beamY = y + rowH - BEAM_H;
     if (this.props) {
       for (let c = 0; c <= cols; c++) propTile(this, Math.round(this.cellX(c) - UPRIGHT_W), y, UPRIGHT_W, rowH, WAREHOUSE_ART.rackUpright, 1);
@@ -194,10 +198,10 @@ export class WarehouseScene extends ScreenScene {
           : this.add.rectangle(ux + 1, uy, UNIT_W - 2, UNIT_H - 1, res.color).setOrigin(0, 1).setStrokeStyle(1, 0x000000, 0.4).setDepth(2),
       );
     }
-    // Products: tapping toggles "Reserve for orders"; a padlock marks reserved ones.
-    const lock = res.kind !== 'product' ? null : useArt(this) ? icon(this, x + tagW - 6, y + 3, 'icon_lock').setScale(0.6).setDepth(5) : this.add.rectangle(x + tagW - 6, y + 4, 6, 6, 0xc4413a).setDepth(5);
+    // Products (and raw goods the truck buys): tapping toggles the reserve; a padlock marks reserved ones.
+    const lock = !sellable(res) ? null : useArt(this) ? icon(this, x + tagW - 6, y + 3, 'icon_lock').setScale(0.6).setDepth(5) : this.add.rectangle(x + tagW - 6, y + 4, 6, 6, 0xc4413a).setDepth(5);
     onTap(this.add.zone(x + w / 2, y + rowH / 2, w, rowH).setDepth(5), () => {
-      if (res.kind === 'product') this.toggleReserve(res.id);
+      if (sellable(res)) this.toggleReserve(res.id);
       this.showResource(res, x + w / 2, y);
     });
     return { resource: res, units, count, bar, x, y, lock };
@@ -274,10 +278,11 @@ export class WarehouseScene extends ScreenScene {
     const trend = perMin > 0 ? `+${perMin}/min` : perMin < 0 ? `${perMin}/min` : 'steady';
     const lines = [res.name, `${n} / ${cap}  ${trend}`];
     if (res.kind === 'product') lines.push(state.reserve[res.id] ? 'Reserved for orders (tap: sell)' : 'The truck sells it (tap: reserve)');
+    else if (sellable(res)) lines.push(state.reserve[res.id] ? 'Kept for making things (tap: sell)' : 'The truck buys it cheaply (tap: keep)');
     this.time.delayedCall(0, () => this.showTooltip(lines, x, y));
   }
 
-  /** Reserve for orders: the truck won't sell this product. */
+  /** Reserve: the truck won't sell this product / raw good. */
   private toggleReserve(id: string) {
     const r = this.ctx.state.reserve;
     if (r[id]) delete r[id];

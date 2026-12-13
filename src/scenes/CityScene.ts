@@ -390,7 +390,8 @@ export class CityScene extends ScreenScene {
     const tut = city.orders.find((o) => o.template === TUTORIAL_TEMPLATE);
     if (state.tutorial.step === 'deliver' && tut) {
       const ready = canDeliver(state, tut);
-      this.hint.setText(ready ? 'Tap Deliver!' : 'Wait for the chair in the Warehouse');
+      const what = RESOURCE_BY_ID[tut.items[0].res]?.name ?? 'it';
+      this.hint.setText(ready ? 'Tap Deliver!' : `Get ${tut.items[0].qty} ${what} into the Warehouse`);
       this.hint.setAlpha(ready ? 0.55 + 0.45 * Math.abs(Math.sin(this.time.now / 300)) : 1);
     } else this.hint.setText('');
 

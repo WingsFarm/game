@@ -61,6 +61,8 @@ export class PlotView {
   private hideLogsUntil = 0;
   /** Set by a tap that hauled: the logs that leave fly to the pile (workers carry theirs). */
   private tapHauled = false;
+  /** plot.collected last seen: logs that rolled to the pile on their own fly there too. */
+  private seenCollected = -1;
   private hits = 0;
   private x: number;
   private y: number;
@@ -128,8 +130,11 @@ export class PlotView {
     else this.bar.update(this.x, barY, 0, false, d);
   }
 
-  /** Logs lying sideways in a stack right of the stump; tapped-away logs fly to the pile. */
+  /** Logs lying sideways in a stack right of the stump; tapped-away or auto-collected logs fly to the pile. */
   private updateLogs(plot: PlotState) {
+    const collected = plot.collected ?? 0;
+    if (this.seenCollected >= 0 && collected !== this.seenCollected) this.tapHauled = true;
+    this.seenCollected = collected;
     const visible = this.scene.time.now >= this.hideLogsUntil;
     const n = visible ? plot.logs : 0;
     const frame = TREE_ART[treeOfLog(lyingLog(plot))]?.log;

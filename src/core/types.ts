@@ -54,6 +54,10 @@ export interface PlotState {
   logs: number;
   /** Times this tree was felled (lets the renderer play the fall animation once per felling). */
   falls: number;
+  /** Seconds the logs here have waited to roll to the pile on their own (BALANCE.forest.autoCollect). */
+  collectIn?: number;
+  /** Times logs here rolled to the pile on their own (lets the renderer animate it). */
+  collected?: number;
   /** Worker chopping / replanting it. */
   claimedBy: number | null;
 }
@@ -194,6 +198,8 @@ export interface CityState {
 
 /** Tutorial: waitChair -> openCity -> deliver -> explain -> done (core/city.ts). */
 export type TutorialStep = 'waitChair' | 'openCity' | 'deliver' | 'explain' | 'done';
+/** Early "Next goal" chain (core/goals.ts): chop -> sell -> hire -> saw -> planks -> chair -> done. */
+export type EarlyGoal = 'chop' | 'sell' | 'hire' | 'saw' | 'planks' | 'chair' | 'done';
 
 export interface GameState {
   version: number;
@@ -223,5 +229,5 @@ export interface GameState {
   city: CityState;
   /** Products the truck won't sell (kept for City orders). */
   reserve: Record<string, boolean>;
-  tutorial: { step: TutorialStep };
+  tutorial: { step: TutorialStep; goal?: EarlyGoal };
 }

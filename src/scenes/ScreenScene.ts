@@ -33,7 +33,8 @@ export abstract class ScreenScene extends Phaser.Scene {
     layoutCamera(cam, SCREEN.view);
     cam.setBackgroundColor(COLORS.sky);
     this.build();
-    cam.setBounds(0, this.viewTop(), SCREEN.width, Math.max(this.worldH, SCREEN.view.h));
+    const top = this.viewTop();
+    cam.setBounds(0, top, SCREEN.width, Math.max(this.worldH - top, SCREEN.view.h));
     cam.scrollY = this.worldH; // clamped: start at the bottom (ground floor)
     if (this.worldH > SCREEN.view.h) this.setupScroll();
   }
@@ -43,7 +44,10 @@ export abstract class ScreenScene extends Phaser.Scene {
     this.syncWorkers(deltaMs / 1000);
   }
 
-  /** Top of the visible world when the view is taller than the world (negative), else 0. */
+  /**
+   * Top of the visible world: negative when the view is taller than the world (bottom-aligned),
+   * else 0. A screen may override it to crop its top (set worldH = viewTop() + view.h then).
+   */
   protected viewTop() {
     return Math.min(0, this.worldH - SCREEN.view.h);
   }

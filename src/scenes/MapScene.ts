@@ -5,6 +5,7 @@ import { SCREEN } from '../config/screens';
 import { RESOURCE_BY_ID } from '../config/resources';
 import { buildingAlerts } from '../core/alerts';
 import { canDeliver, cityProgress, urgentOrder, xpToNext } from '../core/city';
+import { goalText } from '../core/goals';
 import { builtFloors, stationsIn } from '../core/GameState';
 import { formatClock, StockSampler, timeToFull } from '../core/storage';
 import { dayProgress } from '../core/systems/daySystem';
@@ -369,12 +370,12 @@ export class MapScene extends ScreenScene {
       this.orderLine.setText(o.deadline ? `${items} · ${formatClock(Math.max(0, o.left))}` : items);
       return;
     }
-    const goal =
-      state.tutorial.step === 'waitChair'
-        ? 'Make your first chair in the Workshop'
-        : `Reach village level ${state.city.level + 1}  (${state.city.xp}/${xpToNext(state.city.level)} rep)`;
+    // The early goals first (chop, sell, hire, planks, chair), then village levels.
+    const early = goalText(state);
     this.orderTitle.setText('Next goal');
-    this.orderLine.setText(state.tutorial.step === 'waitChair' ? goal : `${goal} · ${Math.round(cityProgress(state) * 100)}%`);
+    this.orderLine.setText(
+      early ?? `Reach village level ${state.city.level + 1}  (${state.city.xp}/${xpToNext(state.city.level)} rep) · ${Math.round(cityProgress(state) * 100)}%`,
+    );
   }
 
   /** Placeholder status icon centered on (x, y). */

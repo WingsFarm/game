@@ -199,8 +199,12 @@ export function urgentOrder(state: GameState): OrderState | null {
 /** Nav badge: an order can be delivered, or a new one arrived since the City screen was opened. */
 export const cityBadge = (state: GameState) => state.city.unseen || state.city.orders.some((o) => canDeliver(state, o));
 
-/** The City screen was opened: clears the badge's "new" part and advances the tutorial. */
+/**
+ * The City screen was opened: clears the badge's "new" part and advances the tutorial. Opened before
+ * the first chair, it offers the small starter order (a few logs), so the board is never empty.
+ */
 export function cityOpened(state: GameState) {
+  if (state.tutorial.step === 'waitChair') offerTutorialOrder(state, C.starterOrder);
   state.city.unseen = false;
   if (state.tutorial.step === 'openCity') state.tutorial.step = 'deliver';
 }
@@ -215,10 +219,18 @@ export function finishTutorial(state: GameState) {
 /** The first chair exists (stock, on its way, or already sold): offer the guaranteed first order. */
 function startTutorial(state: GameState) {
   const T = C.tutorialOrder;
-  const made = stockOf(state, T.res) + pendingOf(state, T.res) > 0 || state.stats.sold > 0;
+  // The truck leaves chairs alone until then (truckSystem), so the first one always waits in stock.
+  const made = stockOf(state, T.res) + pendingOf(state, T.res) > 0;
   if (!made) return;
+  offerTutorialOrder(state, T);
+}
+
+/**
+ * The guaranteed first order (no deadline): a chair, or the starter logs if the Village came first.
+ * Its item stays off the truck until it's delivered (also shows what Reserve does).
+ */
+function offerTutorialOrder(state: GameState, T: { res: string; qty: number; reward: number; xp: number }) {
   state.city.orders.push({ id: state.city.nextId++, template: TUTORIAL_TEMPLATE, customer: 'Mayor', items: [{ res: T.res, qty: T.qty }], reward: T.reward, xp: T.xp, deadline: 0, left: 0, age: 0 });
-  // Keep chairs off the truck until the first order is delivered (also shows what Reserve does).
   state.reserve[T.res] = true;
   state.city.unseen = true;
   state.tutorial.step = 'openCity';

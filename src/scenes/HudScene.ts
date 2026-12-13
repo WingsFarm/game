@@ -202,11 +202,12 @@ export class HudScene extends Phaser.Scene {
   }
 
   private goTo(id: string) {
+    // Any tab or screen change closes the open sheet (also tapping the tab you're on).
+    this.closeSheet();
     if (id === 'region' && !mapUnlocked(this.ctx.state)) return this.toast(`Map unlocks at village level ${BALANCE.city.mapUnlockLevel}`);
     if (id === 'shop' && !this.scene.get('shop')) return this.toast('Shop coming soon');
     if (id === 'city') cityOpened(this.ctx.state);
     if (id === this.screenId) return;
-    this.closeSheet();
     this.scene.stop(this.screenId);
     this.screenId = id;
     this.scene.launch(id);

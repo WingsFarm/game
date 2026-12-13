@@ -24,7 +24,8 @@ export interface BuildingDef {
  */
 export const BUILDINGS: Record<string, BuildingDef> = {
   forest: { id: 'forest', name: 'Forest', kind: 'plots' },
-  sawmill: { id: 'sawmill', name: 'Sawmill', kind: 'processor', floors: [['saw', 'saw', 'saw']], startStations: 1, dockCapacity: BALANCE.dockCapacity.sawmill },
+  // No saw at the start: building the first one is an early goal (logs go to the truck until then).
+  sawmill: { id: 'sawmill', name: 'Sawmill', kind: 'processor', floors: [['saw', 'saw', 'saw']], startStations: 0, dockCapacity: BALANCE.dockCapacity.sawmill },
   workshop: {
     id: 'workshop',
     name: 'Workshop',
@@ -36,7 +37,8 @@ export const BUILDINGS: Record<string, BuildingDef> = {
       ['bench', 'bench', 'bench'],
       ['bench', 'bench', 'bench'],
     ],
-    startStations: 2,
+    // Three benches: they default to Legs, Seat and Backrest, the parts of the first chair.
+    startStations: 3,
     dockCapacity: BALANCE.dockCapacity.workshop,
   },
   warehouse: { id: 'warehouse', name: 'Warehouse', kind: 'storage' },
