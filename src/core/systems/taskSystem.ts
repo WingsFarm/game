@@ -53,13 +53,16 @@ export function chooseTask(state: GameState, w: WorkerState): Task | null {
   if (allowed.includes('haul')) {
     const cap = tripCapacity(state, w);
     for (const o of haulOptions(state)) {
-      const amount = Math.min(cap, o.available, o.space);
-      consider(Math.min(o.available, o.space) * W.haul, sourceBuilding(state, o.from), {
+      // Tray runs carry a crate: a whole tray load (up to trayBatches batches) per trip, not just what fits in their arms.
+      const amount = Math.min(o.toStation ? Infinity : cap, o.available, o.space);
+      // A station that can't start its next batch gets its inputs first.
+      consider(Math.min(o.available, o.space) * W.haul * (o.urgent ? BALANCE.trayUrgency : 1), sourceBuilding(state, o.from), {
         kind: 'haul',
         from: o.from,
         to: o.to,
         resource: o.resource,
         amount,
+        ...(o.toStation ? { toStation: o.toStation } : {}),
       });
     }
   }

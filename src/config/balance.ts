@@ -129,6 +129,10 @@ export const BALANCE = {
   /** Logs on the forest floor roll to the log pile on their own this many seconds after a tree falls (tapping them is quicker). */
   forest: { autoCollect: 1.5 },
 
+  /** A station's input tray holds this many batches of each input (haulers keep it topped up). */
+  trayBatches: 2,
+  /** Hauls that let a waiting station start count this many times more than a normal haul. */
+  trayUrgency: 4,
   /** Items a building's dock holds before its stations pause (haulers empty it into the warehouse). */
   dockCapacity: { sawmill: 12, workshop: 16 } as Record<string, number>,
 

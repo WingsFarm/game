@@ -4,7 +4,7 @@ import { findStation } from './GameState';
 import { chopMult } from './stats';
 import { productionBlocked } from './storage';
 import { instantHaul } from './systems/logistics';
-import { workStation } from './systems/stationSystem';
+import { fetchOneBatch, stationStatus, workStation } from './systems/stationSystem';
 import { canFell, chopPlot, growPlot, replantPlot } from './systems/treeSystem';
 import { GameState } from './types';
 
@@ -35,7 +35,10 @@ export function tapPlot(state: GameState, plotId: number): PlotTap {
 /** Tap on a station: a moment of work. */
 export function tapStation(state: GameState, stationId: string): boolean {
   const st = findStation(state, stationId);
-  return !!st && workStation(state, st, BALANCE.click.process);
+  if (!st) return false;
+  // Short on inputs at the station: the tap carries one batch over from the warehouse first.
+  if (stationStatus(state, st).kind === 'fetch') fetchOneBatch(state, st);
+  return workStation(state, st, BALANCE.click.process);
 }
 
 /** Tap on a building's dock: carry it to the warehouse. */

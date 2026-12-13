@@ -18,7 +18,8 @@ export type Phase = (typeof Phase)[keyof typeof Phase];
 export type TaskKind = 'chop' | 'replant' | 'haul' | 'operate' | 'assemble' | 'giant';
 
 /** Where hauled items are picked up: logs lying at a plot, or a building's dock. */
-export type Source = { kind: 'plot'; id: number } | { kind: 'dock'; id: string };
+/** Where a haul picks up: logs on a plot, a building's dock, or the warehouse stock (feeding a station tray). */
+export type Source = { kind: 'plot'; id: number } | { kind: 'dock'; id: string } | { kind: 'store'; id: string };
 
 export interface Task {
   kind: TaskKind;
@@ -28,6 +29,8 @@ export interface Task {
   from?: Source;
   to?: string;
   resource?: string;
+  /** Haul only: the station whose input tray gets the load (warehouse -> station). */
+  toStation?: string;
   /** Haul only: items reserved for this trip. */
   amount?: number;
 }
@@ -80,6 +83,8 @@ export interface StationState {
   workers: number[];
   /** Per-station upgrade level (speed). */
   level: number;
+  /** Inputs brought from the warehouse by haulers (or a tap); batches start from here only. */
+  tray?: Record<string, number>;
 }
 
 export interface BuildingState {

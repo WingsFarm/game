@@ -78,7 +78,7 @@ export function updateWorkers(state: GameState, dt: number) {
       case Phase.DELIVERING: {
         w.timer += dt;
         if (w.timer >= BALANCE.worker.depositTime) {
-          if (w.carrying) deliver(state, w.task!.to!, w.carrying.resource, w.carrying.amount);
+          if (w.carrying) deliver(state, w.task!.to!, w.carrying.resource, w.carrying.amount, w.task!.toStation);
           w.carrying = null;
           finish(state, w);
         }

@@ -3,13 +3,15 @@ import { BUILDINGS, STORAGE_ID } from '../../config/buildings';
 import { mapDoorX } from '../../config/layout';
 import { TREES } from '../../config/trees';
 import { addItems } from '../GameState';
-import { addStock, kindOf, kindStock, storageCap } from '../storage';
+import { addStock, kindOf, kindStock, stockOf, storageCap } from '../storage';
+import { currentRecipe, incomingTo, trayCap, trayOf } from './stationSystem';
 import { lyingLog } from './treeSystem';
 import { GameState, Phase, Source } from '../types';
 
 /**
  * Hauling: everything produced (logs on the forest floor, items on a building's dock) is carried
- * to the warehouse. Stations take their inputs straight from warehouse stock.
+ * to the warehouse, and station inputs are carried from the warehouse to each station's tray
+ * (stations only work from their tray).
  */
 export interface HaulOption {
   from: Source;
@@ -17,8 +19,12 @@ export interface HaulOption {
   to: string;
   /** Items at the source not yet reserved by another worker. */
   available: number;
-  /** Free warehouse room for this resource after counting loads already on the way. */
+  /** Free warehouse room for this resource after counting loads already on the way (tray room for tray runs). */
   space: number;
+  /** Warehouse -> station tray run: the station. */
+  toStation?: string;
+  /** Tray runs only: the station can't start a batch until this arrives (haul it first). */
+  urgent?: boolean;
 }
 
 const sameSource = (a: Source, b: Source) => a.kind === b.kind && a.id === b.id;
@@ -26,6 +32,7 @@ const sameSource = (a: Source, b: Source) => a.kind === b.kind && a.id === b.id;
 /** Building a source belongs to (plots: the tree's building). */
 export function sourceBuilding(state: GameState, source: Source): string {
   if (source.kind === 'dock') return source.id;
+  if (source.kind === 'store') return STORAGE_ID;
   const plot = state.plots.find((p) => p.id === source.id);
   return plot ? TREES[plot.tree].building : STORAGE_ID;
 }
@@ -36,6 +43,7 @@ export function sourceItems(state: GameState, source: Source): Record<string, nu
     const plot = state.plots.find((p) => p.id === source.id);
     return plot && plot.logs > 0 ? { [lyingLog(plot)]: plot.logs } : {};
   }
+  if (source.kind === 'store') return state.stock;
   return state.buildings[source.id]?.dock ?? {};
 }
 
@@ -45,6 +53,7 @@ export function takeFrom(state: GameState, source: Source, resource: string, amo
   const n = Math.min(have, amount);
   if (n <= 0) return 0;
   if (source.kind === 'plot') state.plots.find((p) => p.id === source.id)!.logs -= n;
+  else if (source.kind === 'store') addStock(state, resource, -n);
   else addItems(state.buildings[source.id].dock, resource, -n);
   return n;
 }
@@ -67,7 +76,7 @@ export function freeSpace(state: GameState, resource: string): number {
   const kind = kindOf(resource);
   let incoming = 0;
   for (const w of state.workers) {
-    if (w.task?.kind === 'haul' && w.task.resource && kindOf(w.task.resource) === kind) incoming += w.carrying?.amount ?? w.task.amount ?? 0;
+    if (w.task?.kind === 'haul' && !w.task.toStation && w.task.resource && kindOf(w.task.resource) === kind) incoming += w.carrying?.amount ?? w.task.amount ?? 0;
   }
   return storageCap(state, resource) - kindStock(state, kind) - incoming;
 }
@@ -88,11 +97,32 @@ export function haulOptions(state: GameState): HaulOption[] {
       if (available > 0 && space > 0) out.push({ from, resource, to: STORAGE_ID, available, space });
     }
   }
+  // Station trays: top up each input of the current recipe from the warehouse.
+  const store: Source = { kind: 'store', id: STORAGE_ID };
+  for (const st of state.stations) {
+    if (st.off) continue;
+    const r = currentRecipe(state, st);
+    if (!r) continue;
+    for (const [resource, need] of Object.entries(r.input)) {
+      const have = trayOf(st, resource) + incomingTo(state, st.id, resource);
+      const space = trayCap(r, resource) - have;
+      const available = stockOf(state, resource) - reservedAt(state, store, resource);
+      if (space > 0 && available > 0) out.push({ from: store, resource, to: st.building, toStation: st.id, available, space, urgent: have < need });
+    }
+  }
   return out;
 }
 
-/** Drop items at a building. The storage building adds them to stock. */
-export function deliver(state: GameState, buildingId: string, resource: string, amount: number) {
+/** Drop items at a building. The storage building adds them to stock; a tray run fills the station's tray. */
+export function deliver(state: GameState, buildingId: string, resource: string, amount: number, toStation?: string) {
+  const st = toStation ? state.stations.find((s) => s.id === toStation) : undefined;
+  if (st) {
+    // Recipe changed on the way: the load goes back on the shelf instead.
+    const r = currentRecipe(state, st);
+    if (r && resource in r.input) addItems((st.tray ??= {}), resource, amount);
+    else addStock(state, resource, amount);
+    return;
+  }
   if (BUILDINGS[buildingId]?.kind === 'storage') addStock(state, resource, amount);
   else addItems(state.buildings[buildingId].dock, resource, amount);
 }
@@ -100,7 +130,7 @@ export function deliver(state: GameState, buildingId: string, resource: string, 
 /** Player tap on a pile: move items straight to the warehouse. Returns items moved. */
 export function instantHaul(state: GameState, from: Source): number {
   let moved = 0;
-  for (const opt of haulOptions(state).filter((o) => sameSource(o.from, from))) {
+  for (const opt of haulOptions(state).filter((o) => sameSource(o.from, from) && !o.toStation)) {
     const n = takeFrom(state, from, opt.resource, Math.min(BALANCE.click.haul, opt.available, opt.space));
     if (n > 0) deliver(state, opt.to, opt.resource, n);
     moved += n;

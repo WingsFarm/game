@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { RECIPE_BY_ID } from '../../config/recipes';
 import { RESOURCE_BY_ID } from '../../config/resources';
 import { STATION_TYPES } from '../../config/stations';
-import { currentRecipe, jobProgress, StationStatus, stationStatus } from '../../core/systems/stationSystem';
+import { currentRecipe, jobProgress, StationStatus, stationStatus, trayCap, trayOf } from '../../core/systems/stationSystem';
 import { GameState, StationState } from '../../core/types';
 import { createText, UIText } from '../text';
 import { onTap } from '../ui/input';
@@ -26,6 +26,8 @@ export function statusText(s: StationStatus, workers: number, auto = false): { t
       return workers || auto ? { text: 'Starting', color: COLORS.good } : { text: 'Ready - tap or assign', color: '#f2c94c' };
     case 'waiting':
       return { text: `Needs ${resName(s.resource)}`, color: '#f2c94c' };
+    case 'fetch':
+      return { text: `Waiting for ${resName(s.resource)} (hauler)`, color: '#f2c94c' };
     case 'full':
       return { text: `Warehouse full: ${resName(s.resource)}`, color: COLORS.full };
     case 'dockFull':
@@ -52,6 +54,8 @@ export class StationView {
   private nextDust = 0;
   private chipText: UIText;
   private status: UIText;
+  /** Input tray: what haulers have brought (have/room per input). */
+  private tray: UIText;
   private bar: ProgressBar;
   private pips: (Phaser.GameObjects.Rectangle | Phaser.GameObjects.Image)[] = [];
   /** Work piece on the bench while a job runs (part bench / assembly art). */
@@ -93,6 +97,7 @@ export class StationView {
     }
     // Wrap inside the station column (~94px) so long statuses never run into the next station.
     this.status = createText(scene, x, chipY + 12, '', undefined, 8).setOrigin(0.5, 0).setDepth(4).setWordWrapWidth(88);
+    this.tray = createText(scene, x, chipY + 34, '', COLORS.muted, 8).setOrigin(0.5, 0).setDepth(4);
     this.bar = this.auto ? new ProgressBar(scene, 60, 4) : new ProgressBar(scene, 56, 3);
     const slots = STATION_TYPES[station.type].slots;
     const kit = useArt(scene);
@@ -160,6 +165,9 @@ export class StationView {
     const s = stationStatus(state, st);
     const { text, color } = statusText(s, st.workers.length, STATION_TYPES[st.type].auto);
     this.status.setText(text).setColor(color);
+    // Tray: e.g. "Tray: Board 2/2" (inputs of the recipe it runs next).
+    const tr = st.off ? null : r;
+    this.tray.setText(tr ? 'Tray: ' + Object.keys(tr.input).map((res) => `${RESOURCE_BY_ID[res]?.name ?? res} ${trayOf(st, res)}/${trayCap(tr, res)}`).join(', ') : '');
     this.bar.update(this.x, this.floorY - 62, jobProgress(st), this.auto || st.job !== null, 4);
     this.pips.forEach((p, i) => {
       const on = i < st.workers.length;

@@ -28,7 +28,7 @@ export function buildingAlerts(state: GameState, id: string): BuildingAlerts {
   if (def.kind === 'processor') {
     for (const st of stationsIn(state, id)) {
       const s = stationStatus(state, st);
-      if (s.kind === 'waiting' || s.kind === 'noRecipe' || (s.kind === 'ready' && st.workers.length === 0 && !STATION_TYPES[st.type].auto)) idle = true;
+      if (s.kind === 'waiting' || s.kind === 'fetch' || s.kind === 'noRecipe' || (s.kind === 'ready' && st.workers.length === 0 && !STATION_TYPES[st.type].auto)) idle = true;
       if (s.kind === 'full' || s.kind === 'dockFull') full = true;
     }
   } else if (def.kind === 'plots') {

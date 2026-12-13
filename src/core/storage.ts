@@ -37,7 +37,8 @@ export function pendingOf(state: GameState, resource: string): number {
   let n = 0;
   for (const b of Object.values(state.buildings)) n += b.dock[resource] ?? 0;
   for (const p of state.plots) if (lyingLog(p) === resource) n += p.logs;
-  for (const w of state.workers) if (w.carrying?.resource === resource) n += w.carrying.amount;
+  // Loads on their way to a station tray aren't coming back to the warehouse.
+  for (const w of state.workers) if (w.carrying?.resource === resource && !w.task?.toStation) n += w.carrying.amount;
   return n;
 }
 
