@@ -108,6 +108,7 @@ Sprite colors are sampled from the lumberjack sheet; ui colors extend it (warm w
 | `icon_dresser` | 24x24 | Dresser (product): three drawers |
 | `icon_cabinet` | 24x24 | Cabinet (product): two doors |
 | `icon_roof_kit` | 24x24 | Roof kit (product): bundled shingles |
+| `icon_picnic_table` | 24x24 | Picnic table (product): top, A-frame legs, benches |
 | `icon_worker` | 24x24 | Worker (lumberjack bust) |
 | `icon_upgrade` | 24x24 | Upgrade available (green arrow) |
 | `icon_lock` | 24x24 | Locked (padlock) |
@@ -168,13 +169,26 @@ Sprite colors are sampled from the lumberjack sheet; ui colors extend it (warm w
 | Frame | Size | Use |
 |---|---|---|
 | `prop_ws_bench` | 40x22 | Part bench: pegboard rack with tools, worktop, drawer, vise |
-| `prop_ws_table` | 40x14 | Assembly table with clamps |
 | `prop_piece_leg` | 14x5 | Work piece: turned leg lying down |
 | `prop_piece_seat` | 14x5 | Work piece: seat board |
 | `prop_piece_backrest` | 12x9 | Work piece: backrest frame |
 | `prop_build_chair` | 12x16 | Chair being assembled (side view) |
 | `prop_build_stool` | 12x10 | Stool being assembled |
 | `prop_build_table` | 18x10 | Small table being assembled |
+| `prop_piece_table_top` | 18x4 | Work piece: table top panel |
+| `prop_piece_spindle` | 14x5 | Work piece: turned spindle |
+| `prop_piece_shelf` | 16x7 | Work piece: shelf board with bracket |
+| `prop_piece_drawer` | 14x7 | Work piece: drawer box |
+| `prop_piece_frame` | 12x10 | Work piece: square frame |
+| `prop_piece_panel` | 12x10 | Work piece: raised panel standing up |
+| `prop_build_bench` | 20x8 | Bench being assembled |
+| `prop_build_fence` | 20x12 | Fence section being assembled |
+| `prop_build_rocking_chair` | 16x16 | Rocking chair being assembled (side view) |
+| `prop_build_roof_kit` | 16x9 | Roof kit: stacked shingles, strapped |
+| `prop_build_bookshelf` | 12x16 | Bookshelf being assembled |
+| `prop_build_dresser` | 14x13 | Dresser being assembled |
+| `prop_build_cabinet` | 12x15 | Cabinet being assembled |
+| `prop_build_picnic_table` | 20x11 | Picnic table being assembled: top, A-legs, bench boards |
 | `prop_saw_bench` | 40x14 | Saw bench: table, motor box, legs (blade drawn behind it) |
 | `prop_saw_blade_0` | 18x18 | Circular saw blade, spin frame 0 |
 | `prop_saw_blade_1` | 18x18 | Circular saw blade, spin frame 1 |

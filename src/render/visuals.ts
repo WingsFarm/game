@@ -147,6 +147,20 @@ export const STATION_ART: Record<string, StationArt> = {
       chair: 'prop_build_chair',
       stool: 'prop_build_stool',
       table: 'prop_build_table',
+      tableTop: 'prop_piece_table_top',
+      spindle: 'prop_piece_spindle',
+      shelf: 'prop_piece_shelf',
+      drawer: 'prop_piece_drawer',
+      frame: 'prop_piece_frame',
+      panel: 'prop_piece_panel',
+      bench: 'prop_build_bench',
+      fence: 'prop_build_fence',
+      rockingChair: 'prop_build_rocking_chair',
+      roofKit: 'prop_build_roof_kit',
+      bookshelf: 'prop_build_bookshelf',
+      dresser: 'prop_build_dresser',
+      cabinet: 'prop_build_cabinet',
+      picnicTable: 'prop_build_picnic_table',
       default: 'prop_piece_seat',
       defaultProduct: 'prop_build_chair',
     },
@@ -197,6 +211,7 @@ export const RESOURCE_ICONS: Record<string, string> = {
   dresser: 'icon_dresser',
   cabinet: 'icon_cabinet',
   roofKit: 'icon_roof_kit',
+  picnicTable: 'icon_picnic_table',
 };
 /** Bottom nav icon per nav id (config/screens.ts NAV + 'workers'). A new building adds one line. */
 export const NAV_ICONS: Record<string, string> = {

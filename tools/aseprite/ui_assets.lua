@@ -233,6 +233,12 @@ return function(W)
     end
     c:rect(10, 3, 3, 18, 'paper_dk'); c:vline(10, 3, 18, 'paper')
   end)
+  icon('icon', 'icon_picnic_table', 'Picnic table (product): top, A-frame legs, benches', function(c)
+    plank(c, 2, 6, 20, 3)
+    for y = 9, 21 do local d = math.floor((y - 9) / 2); c:rect(7 - d, y, 2, 1, 'oak'); c:rect(15 + d, y, 2, 1, 'oak'); c:px(7 - d, y, 'honey') end
+    plank(c, 0, 14, 24, 2)
+    c:hline(1, 16, 22, 'wood_md')
+  end)
   ascii('icon', 'icon_worker', 'Worker (lumberjack bust)', {
     '........................',
     '........................',

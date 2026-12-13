@@ -40,6 +40,7 @@
   {"name": "icon_dresser", "group": "icon", "desc": "Dresser (product): three drawers"},
   {"name": "icon_cabinet", "group": "icon", "desc": "Cabinet (product): two doors"},
   {"name": "icon_roof_kit", "group": "icon", "desc": "Roof kit (product): bundled shingles"},
+  {"name": "icon_picnic_table", "group": "icon", "desc": "Picnic table (product): top, A-frame legs, benches"},
   {"name": "icon_worker", "group": "icon", "desc": "Worker (lumberjack bust)"},
   {"name": "icon_upgrade", "group": "icon", "desc": "Upgrade available (green arrow)"},
   {"name": "icon_lock", "group": "icon", "desc": "Locked (padlock)"},
