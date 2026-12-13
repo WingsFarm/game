@@ -42,6 +42,8 @@ const PAD = SCREEN.sheet.pad;
 const HEADER_H = 30;
 /** Scrolling sheet bodies live at this x, drawn by their own clipping camera (off the main camera's view). */
 const LIST_X = 10000;
+/** Warehouse Storage/Sell switch: right of the "Full in" chip, under the title bar. */
+const SELL_SWITCH_Y = SCREEN.view.y + 32;
 
 /** The scrolling part of an open sheet: rows drawn by a camera clipped to the body area. */
 interface SheetScroll {
@@ -90,6 +92,8 @@ export class HudScene extends Phaser.Scene {
   private shopBadge!: Phaser.GameObjects.Container;
   /** Golden-bird sales boost: "x5 0:24" chip under the top bar's right end while it runs. */
   private boostChip!: Phaser.GameObjects.Container;
+  /** Warehouse only: [Storage | Sell] switch; Sell = the truck's sell list as a full-height page under it. */
+  private sellSwitch!: { storage: Button; sell: Button };
   private boostText!: UIText;
   private art = false;
   private navButtons: Record<string, Button> = {};
@@ -118,6 +122,7 @@ export class HudScene extends Phaser.Scene {
     this.registry.set('sampler', this.sampler);
     this.buildTopBar();
     this.buildNav();
+    this.buildSellSwitch();
     this.upgradesButton = makeButton(this, W - 88, SCREEN.view.y + 6, 82, 22, 'Upgrades', () => this.toggleSheet({ kind: 'upgrades', building: this.screenId }), {
       icon: 'icon_upgrade',
       iconPos: 'left',
@@ -138,7 +143,8 @@ export class HudScene extends Phaser.Scene {
     this.setupSheetScroll();
     this.time.addEvent({ delay: BALANCE.autosaveInterval * 1000, loop: true, callback: () => this.ctx.save() });
     // Back from the background (tab hidden / app paused): catch up like an offline session.
-    const onResume = (_game: Phaser.Game, pausedMs: number) => {
+    // Phaser's RESUME passes only the paused time (ms); 0 when resumed by code (game.resume()).
+    const onResume = (pausedMs: number) => {
       const report = applyOfflineProgress(this.ctx.state, pausedMs / 1000);
       if (report) this.showPopup(report);
     };
@@ -181,6 +187,7 @@ export class HudScene extends Phaser.Scene {
       this.nextSample = sim.time + 1;
     }
     this.updateTopBar(state);
+    this.updateSellSwitch();
     // Building screens belong to Base.
     // Buildings and the House sit on the Base street: Base stays lit.
     const tab = this.inBuilding() || this.screenId === 'house' ? 'map' : this.screenId;
@@ -231,6 +238,8 @@ export class HudScene extends Phaser.Scene {
     this.coinText = createText(this, this.art ? 21 : 18, cy, '').setOrigin(0, 0.5);
     this.diamondIcon = this.art ? icon(this, 0, cy, 'icon_diamond') : this.add.rectangle(0, cy, 6, 6, 0x4f9de0).setAngle(45);
     this.diamondText = createText(this, 0, cy, '').setOrigin(0, 0.5);
+    // Which build this is (commit + build time), small in the right corner: handy when testing on a phone.
+    createText(this, W - 4, cy, __BUILD__, COLORS.muted, 8).setOrigin(1, 0.5).setAlpha(0.7);
     this.buildBoostChip();
   }
 
@@ -260,6 +269,27 @@ export class HudScene extends Phaser.Scene {
     this.diamondIcon.setX(x + Math.floor(gemW / 2));
     this.diamondText.setX(x + gemW + 2).setText(String(state.meta.diamonds));
     // Only global currencies up here: item counts live in the Warehouse (there will be many products).
+  }
+
+  private buildSellSwitch() {
+    const w = 52;
+    const h = 20;
+    const x = W - 6 - w * 2;
+    const y = SELL_SWITCH_Y;
+    const opt = { style: 'secondary' as const, textSize: this.art ? 9 : undefined };
+    this.sellSwitch = {
+      storage: makeButton(this, x, y, w, h, 'Storage', () => this.sheet?.spec.kind === 'truck' && this.closeSheet(), opt),
+      sell: makeButton(this, x + w, y, w, h, 'Sell', () => this.sheet?.spec.kind !== 'truck' && this.openSheet({ kind: 'truck' }), opt),
+    };
+    // Above the sheets (depth 100): the switch stays visible over the sell page.
+    for (const b of Object.values(this.sellSwitch)) for (const o of b.objects) (o as unknown as Phaser.GameObjects.Components.Depth).setDepth(110);
+  }
+
+  private updateSellSwitch() {
+    const on = this.screenId === 'warehouse';
+    const selling = on && this.sheet?.spec.kind === 'truck';
+    this.sellSwitch.storage.setVisible(on).setStyle(selling ? 'secondary' : 'active');
+    this.sellSwitch.sell.setVisible(on).setStyle(selling ? 'active' : 'secondary');
   }
 
   private buildNav() {
@@ -422,6 +452,8 @@ export class HudScene extends Phaser.Scene {
     /** Rows from here down scroll when the sheet is taller than maxH. */
     let scrollFrom = HEADER_H;
     let maxH = SCREEN.sheet.maxH;
+    /** Fixed sheet height (a page), else it fits its rows up to maxH. */
+    let fullH = 0;
     const rowTops: number[] = [];
     const add = (row: Row) => {
       rows.push(row);
@@ -448,14 +480,16 @@ export class HudScene extends Phaser.Scene {
       // Giant crew: always (no Specialization needed); the other roles once unlocked.
       for (const role of ROLES) if (role.id === 'giant' || rolesUnlocked(state)) add(roleRow(this, y, W, role.id, (d) => this.changeRole(role.id, d)));
     } else if (spec.kind === 'truck') {
-      // The truck's sell list: every good in play with its price and an auto-sell switch.
-      title = 'Truck: what to sell';
+      // The truck's sell list (Warehouse "Sell" view): every good in play, its price and an auto-sell
+      // switch. A full page under the Storage/Sell switch.
+      title = 'Sell: what the truck takes';
+      fullH = SCREEN.nav.y - (SELL_SWITCH_Y + 24);
       add(textRow(this, y, (s) => {
         const left = Math.ceil(BALANCE.truck.interval - s.truck.timer);
         return `Next pickup ${left}s · takes ${truckLoad(s)} furniture + ${BALANCE.truck.rawLoad} other goods a trip. "Spare only": what no station needs right now.`;
       }, 30));
       scrollFrom = y;
-      maxH = SCREEN.sheet.listMaxH;
+      maxH = fullH;
       const goods = storedResources(state);
       for (const g of [...RESOURCE_GROUPS].reverse()) {
         const list = goods.filter((r) => r.kind === g.kind);
@@ -508,9 +542,9 @@ export class HudScene extends Phaser.Scene {
       add(stationUpgradeRow(this, y, W, st.id, () => buyStationUpgrade(this.ctx.state, st.id) && this.ctx.save()));
     }
 
-    const h = Math.min(maxH, y + PAD);
+    const h = fullH || Math.min(maxH, y + PAD);
     const top = SCREEN.nav.y - h;
-    const scrolls = y + PAD > maxH;
+    const scrolls = y + PAD > h;
     const fixedRows = scrolls ? rows.filter((_, i) => rowTops[i] < scrollFrom) : rows;
     const scrollRows = scrolls ? rows.filter((_, i) => rowTops[i] >= scrollFrom) : [];
     const bg = panel(this, 0, 0, W, h, 'sheet').setInteractive();

@@ -4,7 +4,7 @@ import { RECIPE_BY_ID, RecipeDef, recipesFor } from '../../config/recipes';
 import { STATION_TYPES } from '../../config/stations';
 import { addItems, findStation, sumItems } from '../GameState';
 import { roleMult, stationSpeed } from '../stats';
-import { addStock, productionBlocked, stockOf } from '../storage';
+import { addStock, kindOf, kindPending, kindStock, pendingOf, productionBlocked, stockOf, storageCap, storedResources } from '../storage';
 import { GameState, Phase, StationState } from '../types';
 import { isRecipeLocked } from '../unlocks';
 import { gearMult } from '../gear';
@@ -45,7 +45,7 @@ export function stationStatus(state: GameState, st: StationState): StationStatus
   if (st.off) return { kind: 'off' };
   const r = currentRecipe(state, st);
   if (!r) return { kind: 'noRecipe' };
-  const fullOut = Object.keys(r.output).find((res) => productionBlocked(state, res));
+  const fullOut = Object.keys(r.output).find((res) => productionBlocked(state, res) || overShare(state, res));
   if (fullOut) return { kind: 'full', resource: fullOut };
   const dock = state.buildings[st.building].dock;
   if (sumItems(dock) + sumItems(r.output) > (BUILDINGS[st.building].dockCapacity ?? Infinity)) return { kind: 'dockFull' };
@@ -56,6 +56,19 @@ export function stationStatus(state: GameState, st: StationState): StationStatus
     return trayOf(st, res) + stockOf(state, res) + incomingTo(state, st.id, res) >= n ? { kind: 'fetch', resource: res } : { kind: 'waiting', resource: res };
   }
   return { kind: 'ready' };
+}
+
+/**
+ * Shelves are shared per category: once one is half full, an item already holding its equal share
+ * (cap / items in play) stops being made, so the rest stays free for the others. Without it the Legs
+ * bench fills the Parts shelf and no Backrest can ever be made for the first chair.
+ */
+function overShare(state: GameState, res: string): boolean {
+  const kind = kindOf(res);
+  const cap = storageCap(state, res);
+  if (kindStock(state, kind) + kindPending(state, kind) < cap / 2) return false;
+  const items = storedResources(state).filter((r) => r.kind === kind).length;
+  return stockOf(state, res) + pendingOf(state, res) >= Math.ceil(cap / Math.max(1, items));
 }
 
 /** Has work right now (a batch in progress, or one can start). */

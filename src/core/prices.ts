@@ -7,14 +7,20 @@ import { truckPriceMult } from './stats';
 import { GameState } from './types';
 
 /**
- * What the truck pays per unit, before upgrades: furniture has its own price (products.ts); logs (and
- * Cut Boards, for early income) are listed in BALANCE.truck.raw; any other material or part is worth
- * its first recipe's inputs (the basic one: Backrest from a board, not slats) x BALANCE.truck.craftMarkup
- * per unit made - so selling parts always pays less than finishing the furniture they're for.
+ * What the truck pays per unit, before upgrades: furniture its own price (products.ts); anything else
+ * BALANCE.truck.bulkRate of its worth, so selling it is never as good as making furniture from it.
  */
-export const basePrice = (res: string): number => PRICES[res] ?? 0;
+export const basePrice = (res: string): number => {
+  const worth = WORTH[res] ?? 0;
+  return isFurniture(res) ? worth : Math.max(0.1, Math.round(worth * BALANCE.truck.bulkRate * 10) / 10);
+};
 
-const PRICES: Record<string, number> = (() => {
+/**
+ * Worth per unit: furniture its price; logs (and Cut Boards) from BALANCE.truck.raw; any other material
+ * or part its first recipe's inputs (the basic one: Backrest from a board, not slats) x craftMarkup per
+ * unit made.
+ */
+const WORTH: Record<string, number> = (() => {
   const out: Record<string, number> = { ...BALANCE.truck.raw };
   for (const p of Object.values(PRODUCT_BY_ID)) out[p.id] = p.price;
   // Materials before parts: a part's inputs are materials (and other parts), so a few passes settle it.

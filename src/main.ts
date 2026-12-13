@@ -6,6 +6,8 @@ import { SaveManager } from './platform/SaveManager';
 import { layoutHeightFor, pixelPerfectZoom } from './render/pixelScale';
 import { COLORS } from './render/visuals';
 import { startAnalytics } from './platform/analytics';
+import { gameBox, setupMobile } from './platform/mobile';
+import { registerSW } from 'virtual:pwa-register';
 import { BootScene } from './scenes/BootScene';
 import { CityScene, RegionScene } from './scenes/CityScene';
 import { HudScene } from './scenes/HudScene';
@@ -19,8 +21,14 @@ import { HouseScene } from './scenes/HouseScene';
 import { GiantScene } from './scenes/GiantScene';
 import { FxScene } from './scenes/FxScene';
 
-// Taller phones get a taller layout instead of black bars (before any scene is created).
-fitScreenHeight(layoutHeightFor(SCREEN.width, RES, window.innerWidth, window.innerHeight, window.devicePixelRatio || 1));
+setupMobile();
+// Offline play + home-screen app (production builds only; vite-plugin-pwa).
+if (import.meta.env.PROD) registerSW({ immediate: true });
+
+// Taller phones get a taller layout instead of black bars (before any scene is created). Sized to the
+// #game box, which leaves out the notch and home-indicator areas.
+const box0 = gameBox();
+fitScreenHeight(layoutHeightFor(SCREEN.width, RES, box0.w, box0.h, window.devicePixelRatio || 1));
 
 // Platform wiring: swap the adapter here for Steam Cloud / Capacitor builds.
 const storage = new LocalStorageAdapter();
@@ -42,7 +50,10 @@ const buildingScenes = Object.values(BUILDINGS).map((b) =>
 
 const GAME_W = SCREEN.width * RES;
 const GAME_H = SCREEN.height * RES;
-const zoomForWindow = () => pixelPerfectZoom(GAME_W, GAME_H, window.innerWidth, window.innerHeight, window.devicePixelRatio || 1);
+const zoomForWindow = () => {
+  const { w, h } = gameBox();
+  return pixelPerfectZoom(GAME_W, GAME_H, w, h, window.devicePixelRatio || 1);
+};
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -69,6 +80,9 @@ const game = new Phaser.Game({
   scene: [BootScene, new MapScene(), new CityScene(), new RegionScene(), ...buildingScenes, new ShopScene(), new HouseScene(), new GiantScene(), HudScene, NightScene, FxScene],
 });
 
-window.addEventListener('resize', () => game.scale.setZoom(zoomForWindow()));
+const rezoom = () => game.scale.setZoom(zoomForWindow());
+window.addEventListener('resize', rezoom);
+// Phones resize the visual viewport (browser bars, rotation) without always firing window resize.
+window.visualViewport?.addEventListener('resize', rezoom);
 
 if (import.meta.env.DEV) (window as unknown as { __phaser: Phaser.Game }).__phaser = game;

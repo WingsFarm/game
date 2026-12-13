@@ -1,0 +1,8 @@
+{
+  // Cloudflare Pages project for the static Vite build: `npm run deploy` builds and uploads dist/.
+  // One-time setup: `npx wrangler login`, then `npx wrangler pages project create idle-gatherer --production-branch main`.
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "idle-gatherer",
+  "pages_build_output_dir": "./dist",
+  "compatibility_date": "2026-12-01"
+}

@@ -216,10 +216,16 @@ export const BALANCE = {
      * trip, and only what no running station needs (truckSystem rawSurplus). Prices per unit: logs (and
      * Cut Boards, early income) here; other materials and parts from their recipe (core/prices.ts).
      */
-    raw: { pineLog: 1, birchLog: 2, oakLog: 3, cherryLog: 5, mapleLog: 6, board: 3 } as Record<string, number>,
+    // Worth; the truck pays bulkRate of it (pine log 1c, board 3c: the early income).
+    raw: { pineLog: 1.4, birchLog: 2.7, oakLog: 4, cherryLog: 6.7, mapleLog: 8, board: 4 } as Record<string, number>,
     rawLoad: 6,
-    /** A made material/part sells for its inputs' price x this, per unit made. */
+    /** A made material/part is worth its inputs' worth x this, per unit made. */
     craftMarkup: 1.1,
+    /**
+     * The truck pays this share of a non-furniture good's worth: selling logs, boards or parts is
+     * always a bit worse than making furniture from them (a chair's parts ~10c vs 16c for the chair).
+     */
+    bulkRate: 0.75,
     /** Non-furniture goods on auto-sell in a new game (furniture always starts on). */
     autoByDefault: ['pineLog', 'board'],
   },
