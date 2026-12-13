@@ -4,6 +4,7 @@ import { GROWN, STUMP, TREE_LIST, TREE_STAGES, TREES } from '../../config/trees'
 import { PlotTap } from '../../core/actions';
 import { chopProgress, growthProgress, lyingLog, plannedTree } from '../../core/systems/treeSystem';
 import { PlotState } from '../../core/types';
+import { playSound } from '../../platform/sound';
 import { createGroup } from '../shapes';
 import { createText, UIText } from '../text';
 import { onTap } from '../ui/input';
@@ -26,6 +27,8 @@ const STAKE_DX = -38;
 const BAR_DY = 11;
 /** Wood chips flying off on each hit (palette: honey, oak, wood). */
 const CHIP_COLORS = [0xd49a5c, 0xa8703c, 0x8d5738];
+/** Leaves bursting out on a grow tap (light, mid, dark green). */
+const LEAF_COLORS = [0x9be36b, 0x7ed957, 0x3e8a2c];
 
 type TreeObj = Phaser.GameObjects.Container | Phaser.GameObjects.Image;
 
@@ -92,6 +95,7 @@ export class PlotView {
     onTap(this.hit, () => {
       const result = hooks.tap(plot.id);
       if (result === 'replant') this.shake();
+      if (result === 'grow') this.growFx();
       if (result === 'haul') this.tapHauled = true;
       if (result === 'full') this.note(plot.logs > 0 ? 'Haul the logs first' : 'Warehouse full');
     });
@@ -217,6 +221,38 @@ export class PlotView {
     }
     const plus = createText(s, this.x + 14, this.y - 44, '+1').setOrigin(0.5, 1).setDepth(20);
     s.tweens.add({ targets: plus, y: plus.y - 16, alpha: 0, duration: 700, ease: 'Quad.easeOut', onComplete: () => plus.destroy() });
+  }
+
+  /** A tap on a growing tree: it springs up, green leaves burst out, a floating "-1s" and a pop. */
+  private growFx() {
+    const tree = this.tree;
+    const s = this.scene;
+    if (tree) {
+      const base = tree instanceof Phaser.GameObjects.Image ? S : TREE_SCALE;
+      s.tweens.killTweensOf(tree);
+      tree.x = this.x;
+      tree.setScale(base * 1.15, base * 0.85);
+      s.tweens.add({ targets: tree, scaleX: base, scaleY: base, duration: 260, ease: 'Back.easeOut' });
+    }
+    const y0 = this.y - 20;
+    for (let i = 0; i < 8; i++) {
+      const a = -Math.PI / 2 + ((i - 3.5) / 3.5) * 1.2;
+      const leaf = s.add.rectangle(this.x, y0, 3, 3, LEAF_COLORS[i % 3]).setDepth(this.depth + 0.6).setAngle(45);
+      const dist = 14 + ((i * 5) % 10);
+      s.tweens.add({
+        targets: leaf,
+        x: this.x + Math.cos(a) * dist,
+        y: y0 + Math.sin(a) * dist,
+        angle: 225,
+        alpha: 0,
+        duration: 520,
+        ease: 'Quad.easeOut',
+        onComplete: () => leaf.destroy(),
+      });
+    }
+    const t = createText(s, this.x + 14, this.y - 44, '-1s', '#7ed957').setOrigin(0.5, 1).setDepth(20);
+    s.tweens.add({ targets: t, y: t.y - 18, alpha: 0, duration: 750, ease: 'Quad.easeOut', onComplete: () => t.destroy() });
+    playSound('grow');
   }
 
   private note(text: string) {

@@ -49,6 +49,8 @@ export const BALANCE = {
     haul: 10,
     /** Fraction of a replant per tap on a stump. */
     replant: 0.5,
+    /** Seconds of growth skipped per tap on a growing tree. */
+    grow: 1,
   },
 
   /** Day / night cycle. Machines keep running at night; workers go home and sleep. */

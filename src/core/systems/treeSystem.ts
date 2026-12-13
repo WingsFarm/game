@@ -5,16 +5,20 @@ import { isTreeLocked } from '../unlocks';
 
 export function updateTrees(state: GameState, dt: number) {
   const mult = growthMult(state);
-  for (const plot of state.plots) {
-    if (plot.stage < 0 || plot.stage >= GROWN) continue;
-    const times = TREES[plot.tree].growTimes;
-    plot.growTime += dt * mult;
-    while (plot.stage < GROWN && plot.growTime >= times[plot.stage]) {
-      plot.growTime -= times[plot.stage];
-      plot.stage++;
-    }
-    if (plot.stage === GROWN) plot.growTime = 0;
+  for (const plot of state.plots) growPlot(plot, dt * mult);
+}
+
+/** Advance a sapling or young tree by this many seconds of growth. Returns true if it is growing. */
+export function growPlot(plot: PlotState, seconds: number): boolean {
+  if (plot.stage < 0 || plot.stage >= GROWN) return false;
+  const times = TREES[plot.tree].growTimes;
+  plot.growTime += seconds;
+  while (plot.stage < GROWN && plot.growTime >= times[plot.stage]) {
+    plot.growTime -= times[plot.stage];
+    plot.stage++;
   }
+  if (plot.stage === GROWN) plot.growTime = 0;
+  return true;
 }
 
 /** 0..1 progress from sapling to grown. */
