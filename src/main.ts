@@ -8,6 +8,7 @@ import { COLORS } from './render/visuals';
 import { BootScene } from './scenes/BootScene';
 import { HudScene } from './scenes/HudScene';
 import { MapScene } from './scenes/MapScene';
+import { NightScene } from './scenes/NightScene';
 import { PlotsScene } from './scenes/PlotsScene';
 import { ProcessorScene } from './scenes/ProcessorScene';
 import { WarehouseScene } from './scenes/WarehouseScene';
@@ -55,7 +56,7 @@ const game = new Phaser.Game({
     preBoot: (g) => g.registry.set('saves', saves),
   },
   // Hud is last so it draws above whichever screen scene is running.
-  scene: [BootScene, new MapScene(), ...buildingScenes, HudScene],
+  scene: [BootScene, new MapScene(), ...buildingScenes, HudScene, NightScene],
 });
 
 window.addEventListener('resize', () => game.scale.setZoom(zoomForWindow()));

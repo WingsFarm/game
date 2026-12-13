@@ -1,0 +1,181 @@
+{ "frames": {
+   "map_house": {
+    "frame": { "x": 147, "y": 1, "w": 36, "h": 38 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 36, "h": 38 },
+    "sourceSize": { "w": 36, "h": 38 },
+    "duration": 100
+   },
+   "map_warehouse": {
+    "frame": { "x": 63, "y": 91, "w": 60, "h": 46 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 60, "h": 46 },
+    "sourceSize": { "w": 60, "h": 46 },
+    "duration": 100
+   },
+   "map_workshop": {
+    "frame": { "x": 99, "y": 1, "w": 46, "h": 88 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 46, "h": 88 },
+    "sourceSize": { "w": 46, "h": 88 },
+    "duration": 100
+   },
+   "map_sawmill": {
+    "frame": { "x": 1, "y": 47, "w": 60, "h": 50 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 60, "h": 50 },
+    "sourceSize": { "w": 60, "h": 50 },
+    "duration": 100
+   },
+   "map_pine": {
+    "frame": { "x": 147, "y": 41, "w": 20, "h": 34 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 20, "h": 34 },
+    "sourceSize": { "w": 20, "h": 34 },
+    "duration": 100
+   },
+   "map_pine_s": {
+    "frame": { "x": 63, "y": 47, "w": 14, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 14, "h": 24 },
+    "sourceSize": { "w": 14, "h": 24 },
+    "duration": 100
+   },
+   "map_stump": {
+    "frame": { "x": 183, "y": 77, "w": 10, "h": 6 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 10, "h": 6 },
+    "sourceSize": { "w": 10, "h": 6 },
+    "duration": 100
+   },
+   "map_win_board": {
+    "frame": { "x": 185, "y": 29, "w": 8, "h": 8 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 8, "h": 8 },
+    "sourceSize": { "w": 8, "h": 8 },
+    "duration": 100
+   },
+   "map_lamp": {
+    "frame": { "x": 186, "y": 1, "w": 7, "h": 26 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 7, "h": 26 },
+    "sourceSize": { "w": 7, "h": 26 },
+    "duration": 100
+   },
+   "map_grass": {
+    "frame": { "x": 169, "y": 65, "w": 16, "h": 10 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 10 },
+    "sourceSize": { "w": 16, "h": 10 },
+    "duration": 100
+   },
+   "map_path": {
+    "frame": { "x": 165, "y": 77, "w": 16, "h": 8 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 8 },
+    "sourceSize": { "w": 16, "h": 8 },
+    "duration": 100
+   },
+   "map_soil": {
+    "frame": { "x": 79, "y": 47, "w": 16, "h": 16 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 16 },
+    "sourceSize": { "w": 16, "h": 16 },
+    "duration": 100
+   },
+   "map_fence": {
+    "frame": { "x": 63, "y": 73, "w": 12, "h": 9 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 12, "h": 9 },
+    "sourceSize": { "w": 12, "h": 9 },
+    "duration": 100
+   },
+   "map_bush": {
+    "frame": { "x": 147, "y": 77, "w": 16, "h": 9 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 9 },
+    "sourceSize": { "w": 16, "h": 9 },
+    "duration": 100
+   },
+   "map_flowers": {
+    "frame": { "x": 77, "y": 83, "w": 12, "h": 5 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 12, "h": 5 },
+    "sourceSize": { "w": 12, "h": 5 },
+    "duration": 100
+   },
+   "map_rock": {
+    "frame": { "x": 1, "y": 99, "w": 10, "h": 6 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 10, "h": 6 },
+    "sourceSize": { "w": 10, "h": 6 },
+    "duration": 100
+   },
+   "map_sun": {
+    "frame": { "x": 169, "y": 41, "w": 22, "h": 22 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 22, "h": 22 },
+    "sourceSize": { "w": 22, "h": 22 },
+    "duration": 100
+   },
+   "map_moon": {
+    "frame": { "x": 79, "y": 65, "w": 16, "h": 16 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 16 },
+    "sourceSize": { "w": 16, "h": 16 },
+    "duration": 100
+   },
+   "map_mountains": {
+    "frame": { "x": 1, "y": 1, "w": 96, "h": 44 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 96, "h": 44 },
+    "sourceSize": { "w": 96, "h": 44 },
+    "duration": 100
+   },
+   "map_hills_far": {
+    "frame": { "x": 125, "y": 119, "w": 64, "h": 22 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 22 },
+    "sourceSize": { "w": 64, "h": 22 },
+    "duration": 100
+   },
+   "map_hills_near": {
+    "frame": { "x": 125, "y": 91, "w": 64, "h": 26 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 64, "h": 26 },
+    "sourceSize": { "w": 64, "h": 26 },
+    "duration": 100
+   }
+ },
+ "meta": {
+  "app": "https://www.aseprite.org/",
+  "version": "1.3.17.2-x64",
+  "image": "map.png",
+  "format": "I8",
+  "size": { "w": 194, "h": 142 },
+  "scale": "1",
+  "slices": [
+  ]
+ }
+}

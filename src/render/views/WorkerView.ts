@@ -19,7 +19,7 @@ export interface WorkerSpot {
 /** Animation for the worker's phase / task once standing at its spot. */
 function actionFor(w: WorkerState): WorkerAction {
   if (w.carrying) return 'carry';
-  if (w.phase === Phase.MOVING) return 'walk';
+  if (w.phase === Phase.MOVING || w.phase === Phase.HOMEWARD) return 'walk';
   if (w.phase === Phase.WORKING && w.task) return TASK_ANIM[w.task.kind];
   return 'idle';
 }

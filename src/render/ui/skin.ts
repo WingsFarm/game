@@ -22,6 +22,10 @@ export const useArt = (scene: Phaser.Scene) => !USE_PLACEHOLDERS && scene.textur
 export const PROPS_ATLAS = { key: 'props', png: 'assets/props/props.png', json: 'assets/props/props.json' };
 export const useProps = (scene: Phaser.Scene) => !USE_PLACEHOLDERS && scene.textures.exists(PROPS_ATLAS.key);
 
+/** Main map art (tools/aseprite/map_assets.lua), drawn at MAP_SCALE. */
+export const MAP_ATLAS = { key: 'map', png: 'assets/map/map.png', json: 'assets/map/map.json' };
+export const useMapArt = (scene: Phaser.Scene) => !USE_PLACEHOLDERS && scene.textures.exists(MAP_ATLAS.key);
+
 type Margins = { l: number; r: number; t: number; b: number };
 type AsepriteSlice = { name: string; keys: { bounds: { w: number; h: number }; center?: { x: number; y: number; w: number; h: number } }[] };
 

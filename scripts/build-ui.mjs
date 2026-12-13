@@ -2,6 +2,7 @@
 //   npm run art:ui           generate missing art/ui/*.aseprite, pack the atlas, check palette, contact sheet, ART_UI.md
 //   npm run art:ui -- --force   regenerate every .aseprite from the Lua recipes (overwrites hand edits!)
 //   npm run art:ui:export    skip generation: only pack + check + document (after hand edits in Aseprite)
+//   node scripts/build-ui.mjs --only map   one kit only (generate + pack + check + contact sheet), no ART_UI.md / font
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { runAseprite } from './aseprite.mjs';
 
@@ -39,16 +40,25 @@ function buildKit(kit) {
   return { manifest, atlas: JSON.parse(readFileSync(`${out}/${kit}.json`, 'utf8')) };
 }
 
+const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : null;
+if (only) {
+  buildKit(only);
+  console.log(`Kit ${only} built (ART_UI.md not rewritten: run without --only for that).`);
+  process.exit(0);
+}
+
 const SRC = 'art/ui';
 const OUT = 'public/assets/ui';
 const ui = buildKit('ui');
 const props = buildKit('props');
-const manifest = [...ui.manifest, ...props.manifest];
+const map = buildKit('map');
+const manifest = [...ui.manifest, ...props.manifest, ...map.manifest];
 // Pixel font: always rebuilt from tools/aseprite/font_glyphs.lua (the glyph text is the source).
 runAseprite(['--script-param', `out=${OUT}`, '--script', 'tools/aseprite/build_font.lua']);
 
 // ART_UI.md: generated from the exported atlas (sizes, slices) + manifest (descriptions), so it matches hand edits.
-const atlas = { frames: { ...ui.atlas.frames, ...props.atlas.frames }, meta: { slices: [...(ui.atlas.meta.slices ?? []), ...(props.atlas.meta.slices ?? [])] } };
+const kits = [ui, props, map];
+const atlas = { frames: Object.assign({}, ...kits.map((k) => k.atlas.frames)), meta: { slices: kits.flatMap((k) => k.atlas.meta.slices ?? []) } };
 const slices = Object.fromEntries((atlas.meta.slices ?? []).map((s) => {
   const { bounds: b, center: c } = s.keys[0];
   return [s.name, c ? `${c.x} / ${b.w - c.x - c.w} / ${c.y} / ${b.h - c.y - c.h}` : ''];
@@ -56,6 +66,7 @@ const slices = Object.fromEntries((atlas.meta.slices ?? []).map((s) => {
 const GROUPS = {
   panel: 'Panels (9-slice)', button: 'Buttons (9-slice)', bar: 'Progress bars (9-slice)', bubble: 'Map status bubble', icon: 'Icons 16x16', nav: 'Bottom nav icons 16x16', item: 'Item icons (recipe lists)',
   shell: 'Props: building shell (shown at 2x)', machine: 'Props: machines (shown at 2x)', sky: 'Props: sky (shown at 2x)',
+  map_bld: 'Map: buildings and decor (shown at 4/3)', map_land: 'Map: land tiles and decor (shown at 4/3)', map_sky: 'Map: sky (shown at 4/3)',
 };
 let md = `# UI kit
 
@@ -117,4 +128,4 @@ for (const [group, title] of Object.entries(GROUPS)) {
   }
 }
 writeFileSync('ART_UI.md', md);
-console.log(`Atlases ui + props: ${Object.keys(atlas.frames).length} frames, ${Object.keys(slices).length} 9-slices. Wrote ART_UI.md`);
+console.log(`Atlases ui + props + map: ${Object.keys(atlas.frames).length} frames, ${Object.keys(slices).length} 9-slices. Wrote ART_UI.md`);

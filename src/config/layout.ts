@@ -6,13 +6,21 @@
 
 // --- Map strip (core movement uses mapDoorX) --------------------------------------
 export const MAP_GROUND_Y = 430;
-/** Buildings on the map, left -> right (flow reads right -> left: Forest -> Sawmill -> Workshop -> Warehouse). */
+/**
+ * Buildings on the map, left -> right (flow reads right -> left: Forest -> Sawmill -> Workshop -> Warehouse).
+ * w/h = sprite size on screen (map art at MAP_SCALE). The house is map-only: workers sleep there.
+ */
 export const MAP_BUILDINGS: Record<string, { x: number; w: number; h: number }> = {
-  warehouse: { x: 8, w: 76, h: 54 },
-  workshop: { x: 98, w: 62, h: 104 },
-  sawmill: { x: 176, w: 72, h: 60 },
-  forest: { x: 262, w: 92, h: 64 },
+  house: { x: 4, w: 48, h: 51 },
+  warehouse: { x: 56, w: 80, h: 61 },
+  workshop: { x: 140, w: 61, h: 117 },
+  sawmill: { x: 206, w: 80, h: 67 },
+  forest: { x: 290, w: 66, h: 64 },
 };
+/** Where workers sleep (a MAP_BUILDINGS entry, not a screen). */
+export const HOME_ID = 'house';
+/** Map art px -> screen px (4/3: each art px is 2 render px at RES 1.5). */
+export const MAP_SCALE = 4 / 3;
 /** Workers walk between building doors along the map ground. */
 export const mapDoorX = (id: string) => MAP_BUILDINGS[id].x + MAP_BUILDINGS[id].w / 2;
 

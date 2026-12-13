@@ -1,10 +1,11 @@
 import { BALANCE } from '../../config/balance';
-import { mapDoorX } from '../../config/layout';
+import { HOME_ID, mapDoorX } from '../../config/layout';
 import { GROWN, STUMP } from '../../config/trees';
 import { STATION_TYPES } from '../../config/stations';
 import { findStation } from '../GameState';
 import { chopMult, roleMult, workerSpeed } from '../stats';
 import { GameState, Phase, WorkerState } from '../types';
+import { isNight } from './daySystem';
 import { deliver, takeFrom } from './logistics';
 import { canRun } from './stationSystem';
 import { chooseTask, releaseTask, taskBuilding } from './taskSystem';
@@ -15,16 +16,26 @@ import { chopPlot, replantPlot } from './treeSystem';
  *   chop / replant / operate / assemble: IDLE -> MOVING -> WORKING -> IDLE
  *   haul:                                IDLE -> MOVING -> CARRYING -> DELIVERING -> IDLE
  * Walking happens on the map strip between building doors (`at` = null); arriving enters the building.
+ * At night a worker takes no new task: once idle it walks home (HOMEWARD) and sleeps until morning.
  */
 export function updateWorkers(state: GameState, dt: number) {
   const speed = workerSpeed(state);
   for (const w of state.workers) {
     switch (w.phase) {
       case Phase.IDLE: {
+        if (isNight(state)) {
+          w.phase = Phase.HOMEWARD;
+          break;
+        }
         w.task = chooseTask(state, w);
         if (w.task) w.phase = Phase.MOVING;
         break;
       }
+      case Phase.HOMEWARD:
+        if (walkTo(w, HOME_ID, speed * dt)) w.phase = Phase.SLEEPING;
+        break;
+      case Phase.SLEEPING:
+        break;
       case Phase.MOVING: {
         if (!taskStillValid(state, w)) {
           finish(state, w);

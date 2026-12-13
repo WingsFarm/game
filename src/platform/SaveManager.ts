@@ -79,6 +79,7 @@ function migrate(saved: Partial<GameState>): GameState {
     workers: Array.isArray(saved.workers) ? saved.workers : fresh.workers,
     nextId: saved.nextId ?? fresh.nextId,
     stats: { ...fresh.stats, ...saved.stats },
+    day: { ...fresh.day, ...saved.day },
   };
   applyRoles(state);
   return state;

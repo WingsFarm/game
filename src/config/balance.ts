@@ -45,6 +45,16 @@ export const BALANCE = {
     replant: 0.5,
   },
 
+  /** Day / night cycle. Machines keep running at night; workers go home and sleep. */
+  day: {
+    /** Seconds of daylight (sunrise to dusk). */
+    length: 360,
+    /** Night ends once every worker is home, or after this many seconds (stragglers keep walking). */
+    nightMax: 40,
+    /** Seconds the "new day" bar takes while everyone sleeps. */
+    sleepTime: 5,
+  },
+
   worker: {
     speed: 48,
     /** Items per trip before Carry Capacity upgrades. */
@@ -146,7 +156,8 @@ export const BALANCE = {
    * coins worth rewardSeconds of the average sales income over averageWindow seconds, at least minCoins.
    * diamondChance / diamonds: for the planned diamond currency (0 = coins only for now).
    */
-  birds: { minInterval: 30, maxInterval: 120, flyTime: 9, rewardSeconds: 60, minCoins: 15, averageWindow: 300, diamondChance: 0, diamonds: 1 },
+  birds: { minInterval: 10, maxInterval: 10, // TESTING: real values 30 / 120
+    flyTime: 9, rewardSeconds: 60, minCoins: 15, averageWindow: 300, diamondChance: 0, diamonds: 1 },
 
   /** cost in coins at level 0. */
   upgrades: {

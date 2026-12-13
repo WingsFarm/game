@@ -108,7 +108,8 @@ export class HudScene extends Phaser.Scene {
       const report = applyOfflineProgress(this.ctx.state, pausedMs / 1000);
       if (report) this.showPopup(report);
     };
-    const onGoto = (id: string) => this.goTo(id);
+    // 'workers' = the House (tapped on the map): it's a sheet, not a screen.
+    const onGoto = (id: string) => (id === 'workers' ? this.toggleSheet({ kind: 'workers' }) : this.goTo(id));
     const onStation = (id: string) => this.openSheet({ kind: 'station', id });
     this.game.events.on(Phaser.Core.Events.RESUME, onResume);
     this.game.events.on('ui:goto', onGoto);

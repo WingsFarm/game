@@ -204,3 +204,39 @@ Sprite colors are sampled from the lumberjack sheet; ui colors extend it (warm w
 | `prop_cloud_a` | 30x10 | Cloud, large |
 | `prop_cloud_b` | 18x8 | Cloud, small |
 | `prop_pine_far` | 9x16 | Distant pine silhouette |
+
+## Map: buildings and decor (shown at 4/3)
+
+| Frame | Size | Use |
+|---|---|---|
+| `map_house` | 36x38 | Workers' cottage: red tile roof, chimney, timber-framed walls, flower boxes |
+| `map_warehouse` | 60x46 | Warehouse: barn with slate roof, loft door, big X-braced doors |
+| `map_workshop` | 46x88 | Workshop: four clapboard floors, red tile roof, round window, hammer sign |
+| `map_sawmill` | 60x50 | Sawmill: slate-roofed hall with saw sign, lean-to log shed |
+| `map_pine` | 20x34 | Forest pine, three tiers |
+| `map_pine_s` | 14x24 | Small pine |
+| `map_stump` | 10x6 | Tree stump with an axe |
+| `map_win_board` | 8x8 | Boarded-up window (unbuilt workshop floor) |
+| `map_lamp` | 7x26 | Street lamp (the game adds a glow at night) |
+
+## Map: land tiles and decor (shown at 4/3)
+
+| Frame | Size | Use |
+|---|---|---|
+| `map_grass` | 16x10 | Grass edge: tufts on top, lit blades, dark drips (tiles horizontally) |
+| `map_path` | 16x8 | Cobbled road (tiles horizontally) |
+| `map_soil` | 16x16 | Soil with pebbles and roots (tiles both ways) |
+| `map_fence` | 12x9 | Picket fence (tiles horizontally) |
+| `map_bush` | 16x9 | Round bush with berries |
+| `map_flowers` | 12x5 | Flower patch |
+| `map_rock` | 10x6 | Mossy rock |
+
+## Map: sky (shown at 4/3)
+
+| Frame | Size | Use |
+|---|---|---|
+| `map_sun` | 22x22 | Sun with rays |
+| `map_moon` | 16x16 | Crescent moon |
+| `map_mountains` | 96x44 | Distant snowy mountains (tiles horizontally; tinted by the time of day) |
+| `map_hills_far` | 64x22 | Far hills (tiles horizontally; tinted by the time of day) |
+| `map_hills_near` | 64x26 | Near hills with a pine line (tiles horizontally) |

@@ -1,0 +1,23 @@
+[
+  {"name": "map_house", "group": "map_bld", "desc": "Workers' cottage: red tile roof, chimney, timber-framed walls, flower boxes"},
+  {"name": "map_warehouse", "group": "map_bld", "desc": "Warehouse: barn with slate roof, loft door, big X-braced doors"},
+  {"name": "map_workshop", "group": "map_bld", "desc": "Workshop: four clapboard floors, red tile roof, round window, hammer sign"},
+  {"name": "map_sawmill", "group": "map_bld", "desc": "Sawmill: slate-roofed hall with saw sign, lean-to log shed"},
+  {"name": "map_pine", "group": "map_bld", "desc": "Forest pine, three tiers"},
+  {"name": "map_pine_s", "group": "map_bld", "desc": "Small pine"},
+  {"name": "map_stump", "group": "map_bld", "desc": "Tree stump with an axe"},
+  {"name": "map_win_board", "group": "map_bld", "desc": "Boarded-up window (unbuilt workshop floor)"},
+  {"name": "map_lamp", "group": "map_bld", "desc": "Street lamp (the game adds a glow at night)"},
+  {"name": "map_grass", "group": "map_land", "desc": "Grass edge: tufts on top, lit blades, dark drips (tiles horizontally)"},
+  {"name": "map_path", "group": "map_land", "desc": "Cobbled road (tiles horizontally)"},
+  {"name": "map_soil", "group": "map_land", "desc": "Soil with pebbles and roots (tiles both ways)"},
+  {"name": "map_fence", "group": "map_land", "desc": "Picket fence (tiles horizontally)"},
+  {"name": "map_bush", "group": "map_land", "desc": "Round bush with berries"},
+  {"name": "map_flowers", "group": "map_land", "desc": "Flower patch"},
+  {"name": "map_rock", "group": "map_land", "desc": "Mossy rock"},
+  {"name": "map_sun", "group": "map_sky", "desc": "Sun with rays"},
+  {"name": "map_moon", "group": "map_sky", "desc": "Crescent moon"},
+  {"name": "map_mountains", "group": "map_sky", "desc": "Distant snowy mountains (tiles horizontally; tinted by the time of day)"},
+  {"name": "map_hills_far", "group": "map_sky", "desc": "Far hills (tiles horizontally; tinted by the time of day)"},
+  {"name": "map_hills_near", "group": "map_sky", "desc": "Near hills with a pine line (tiles horizontally)"}
+]

@@ -1,12 +1,17 @@
 /** Plain, JSON-serializable game state types. No Phaser imports allowed in core/. */
 
-/** Worker phases. chop/replant/operate/assemble: MOVING -> WORKING. haul: MOVING -> CARRYING -> DELIVERING. */
+/**
+ * Worker phases. chop/replant/operate/assemble: MOVING -> WORKING. haul: MOVING -> CARRYING -> DELIVERING.
+ * At night: (finish the current task) -> HOMEWARD (walk to the house) -> SLEEPING until morning.
+ */
 export const Phase = {
   IDLE: 'IDLE',
   MOVING: 'MOVING',
   WORKING: 'WORKING',
   CARRYING: 'CARRYING',
   DELIVERING: 'DELIVERING',
+  HOMEWARD: 'HOMEWARD',
+  SLEEPING: 'SLEEPING',
 } as const;
 export type Phase = (typeof Phase)[keyof typeof Phase];
 
@@ -96,6 +101,17 @@ export interface WorkerState {
   carrying: { resource: string; amount: number } | null;
 }
 
+/**
+ * Day clock. day: time = seconds since sunrise. night: workers head home (time = seconds since dusk).
+ * sleep: everyone is in bed, the "new day" bar fills (time = seconds asleep). Then the next day starts.
+ */
+export interface DayState {
+  phase: 'day' | 'night' | 'sleep';
+  time: number;
+  /** Day number, from 1. */
+  count: number;
+}
+
 export interface GameState {
   version: number;
   /** Wall-clock ms of the last save (offline progress is measured from here). */
@@ -114,4 +130,5 @@ export interface GameState {
   workers: WorkerState[];
   nextId: number;
   stats: { sold: number; earned: number };
+  day: DayState;
 }

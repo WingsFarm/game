@@ -7,7 +7,7 @@ import { onAppBackground } from '../platform/lifecycle';
 import { SaveManager } from '../platform/SaveManager';
 import { USE_PLACEHOLDERS } from '../config/art';
 import { PIXEL_FONT } from '../render/text';
-import { PROPS_ATLAS, UI_ATLAS } from '../render/ui/skin';
+import { MAP_ATLAS, PROPS_ATLAS, UI_ATLAS } from '../render/ui/skin';
 import { ASEPRITE_SHEETS, SPRITESHEETS, STATION_ART } from '../render/visuals';
 
 /** Loads sprite sheets and the save, then starts the game. */
@@ -24,6 +24,7 @@ export class BootScene extends Phaser.Scene {
       this.load.atlas(UI_ATLAS.key, UI_ATLAS.png, UI_ATLAS.json);
       this.load.bitmapFont(PIXEL_FONT.key, PIXEL_FONT.png, PIXEL_FONT.fnt);
       this.load.atlas(PROPS_ATLAS.key, PROPS_ATLAS.png, PROPS_ATLAS.json);
+      this.load.atlas(MAP_ATLAS.key, MAP_ATLAS.png, MAP_ATLAS.json);
     }
   }
 
@@ -53,6 +54,8 @@ export class BootScene extends Phaser.Scene {
       onAppBackground(ctx.save);
       if (import.meta.env.DEV) installDevTools(ctx);
       this.scene.start('Hud');
+      // Above the HUD: the "new day" bar while everyone sleeps.
+      this.scene.launch('Night');
     });
   }
 }
