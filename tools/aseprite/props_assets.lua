@@ -745,6 +745,185 @@ return function(W)
     end
   end)
 
+  -- Villagers (City screen) ---------------------------------------------------------------------
+  -- Side view, facing right (flipped in game to walk left), two walk frames each (_0 legs apart,
+  -- _1 legs together). person() draws a body from a few options so every type stays consistent.
+  local SIZES = {
+    adult = { w = 12, h = 19, hx = 4, hy = 3, hw = 4, ty = 7, tb = 12, lb = 16 },
+    kid = { w = 10, h = 15, hx = 3, hy = 3, hw = 4, ty = 7, tb = 9, lb = 12 },
+  }
+  local function person(c, o, f, ox, oy)
+    ox, oy = ox or 0, oy or 0
+    local S = SIZES[o.size or 'adult']
+    local P = function(x, y, col) if col then c:px(ox + x, oy + y, col) end end
+    local R = function(x, y, w, h, col) if col then c:rect(ox + x, oy + y, w, h, col) end end
+    local hx, hy, hw = S.hx, S.hy, S.hw
+    local tx0, tx1 = hx, hx + hw - 1
+    local shoe = o.shoes or 'wood_dk'
+    -- legs
+    local lt = S.tb + 1
+    if o.skirt then
+      for y = lt - 1, lt + 1 do R(tx0 - 1, y, hw + 2, 1, o.skirt) end
+      R(tx0 - 1, lt + 1, hw + 2, 1, o.skirt2 or o.skirt)
+      local ly = lt + 2
+      if f == 0 then P(tx0, ly, o.legs or 'skin'); P(tx1, ly, o.legs or 'skin'); P(tx0 - 1, S.lb, shoe); P(tx1 + 1, S.lb, shoe); P(tx0, S.lb, shoe); P(tx1, S.lb, shoe)
+      else for y = ly, S.lb - 1 do P(tx0 + 1, y, o.legs or 'skin'); P(tx1 - 1, y, o.legs or 'skin') end; P(tx0 + 1, S.lb, shoe); P(tx1, S.lb, shoe) end
+    else
+      local pc = o.pants or 'wood_md'
+      local n = S.lb - lt
+      for k = 0, n - 1 do
+        local y = lt + k
+        if f == 0 then P(tx0 + 1 - (k * 2) // n, y, pc); P(tx1 - 1 + (k * 2) // n, y, pc)
+        else P(tx0 + 1, y, pc); P(tx1 - 1, y, pc) end
+      end
+      if f == 0 then P(tx0 - 1, S.lb, shoe); P(tx0, S.lb, shoe); P(tx1 + 1, S.lb, shoe); P(tx1 + 2, S.lb, shoe)
+      else P(tx0 + 1, S.lb, shoe); P(tx1 - 1, S.lb, shoe); P(tx1, S.lb, shoe) end
+    end
+    -- torso
+    R(tx0, S.ty, hw, S.tb - S.ty + 1, o.shirt)
+    if o.shirt2 then for y = S.ty, S.tb do P(tx0, y, o.shirt2) end end
+    if o.apron then R(tx0 + 1, S.ty + 2, hw - 1, S.tb - S.ty, o.apron) end
+    if o.belt then R(tx0, S.tb, hw, 1, o.belt) end
+    -- back arm (swings back on frame 0)
+    local arm = o.shirt2 or o.shirt
+    if f == 0 and not o.hold then P(tx0 - 1, S.ty + 1, arm); P(tx0 - 1, S.ty + 2, arm); P(tx0 - 1, S.ty + 3, o.skin or 'skin') end
+    -- head
+    local sk = o.skin or 'skin'
+    R(hx, hy, hw, 4, sk)
+    P(hx + hw - 1, hy + 1, 'ink')                                -- eye
+    if o.cheek then P(hx + hw - 2, hy + 2, o.cheek) end
+    if o.beard then R(hx + 1, hy + 3, hw - 1, 2, o.beard); P(hx + hw - 1, hy + 2, o.beard) end
+    if o.hair then
+      R(hx, hy - 1, hw, 1, o.hair); P(hx, hy, o.hair); P(hx, hy + 1, o.hair)
+      if o.hairStyle == 'long' then for y = hy, hy + 4 do P(hx - 1, y, o.hair) end; P(hx, hy + 2, o.hair); P(hx, hy + 3, o.hair) end
+      if o.hairStyle == 'bun' then R(hx - 2, hy - 1, 2, 2, o.hair) end
+      if o.hairStyle == 'pigtails' then P(hx - 1, hy + 1, o.hair); P(hx - 2, hy + 2, o.hair); P(hx - 1, hy + 3, o.ribbon or 'red') end
+    end
+    -- hats
+    local h = o.hat
+    if h == 'cap' then R(hx, hy - 1, hw, 1, o.hatc); P(hx + hw, hy - 1, o.hatc); P(hx + hw + 1, hy - 1, o.hatc)
+    elseif h == 'straw' then R(hx - 1, hy - 1, hw + 2, 1, 'gold'); R(hx, hy - 2, hw, 1, 'honey'); P(hx + hw + 1, hy - 1, 'gold')
+    elseif h == 'bonnet' then R(hx - 1, hy - 1, hw + 1, 1, o.hatc); for y = hy, hy + 3 do P(hx - 1, y, o.hatc) end; P(hx, hy, o.hatc)
+    elseif h == 'top' then R(hx - 1, hy - 1, hw + 2, 1, 'ink'); R(hx, hy - 4, hw, 3, 'ink'); R(hx, hy - 2, hw, 1, o.hatc or 'red')
+    elseif h == 'chef' then R(hx, hy - 3, hw, 3, 'paper_lt'); P(hx - 1, hy - 3, 'paper_lt'); P(hx + hw, hy - 3, 'paper_lt')
+    elseif h == 'kerchief' then R(hx, hy - 1, hw, 1, o.hatc); P(hx - 1, hy, o.hatc); P(hx - 2, hy + 1, o.hatc)
+    elseif h == 'tricorn' then R(hx - 2, hy - 1, hw + 4, 1, 'ink'); R(hx, hy - 2, hw, 1, 'ink'); P(hx + 1, hy - 1, 'gold')
+    elseif h == 'hood' then R(hx - 1, hy - 1, hw + 1, 1, o.hatc); for y = hy, hy + 4 do P(hx - 1, y, o.hatc) end end
+    -- front arm (forward on frame 0, or holding something)
+    if o.hold then P(tx1, S.ty + 1, arm); P(tx1 + 1, S.ty + 2, arm); P(tx1 + 2, S.ty + 2, sk)
+    elseif f == 0 then P(tx1, S.ty + 1, arm); P(tx1 + 1, S.ty + 2, arm); P(tx1 + 1, S.ty + 3, sk)
+    else P(tx1, S.ty + 1, arm); P(tx1, S.ty + 2, arm); P(tx1, S.ty + 3, sk) end
+    if o.extra then o.extra(c, ox, oy, S, f) end
+  end
+  local function npc(id, w, h, desc, draw)
+    for f = 0, 1 do
+      add('npc', 'prop_npc_' .. id .. '_' .. f, w, h, nil, f == 0 and ('Villager: ' .. desc .. ' (walk frames _0/_1)') or ('Villager: ' .. desc .. ', frame 2'), function(c) draw(c, f); c:outline('ink') end)
+    end
+  end
+  local function P(c, x, y, col) c:px(x, y, col) end
+  -- Accessories, in front of the body (x right of the torso = held forward)
+  local function basket(col) return function(c, ox, oy, S) c:rect(ox + 9, oy + S.ty + 3, 3, 2, 'oak'); c:hline(ox + 9, oy + S.ty + 2, 3, col or 'wood'); P(c, ox + 10, oy + S.ty + 2, 'red') end end
+  local function cane() return function(c, ox, oy, S) c:vline(ox + 10, oy + S.ty + 2, S.lb - S.ty - 1, 'wood'); P(c, ox + 9, oy + S.ty + 2, 'wood') end end
+
+  -- People
+  npc('farmer', 12, 19, 'farmer in a straw hat', function(c, f) person(c, { hat = 'straw', shirt = 'green', shirt2 = 'green_dk', pants = 'blue', hair = 'wood', belt = 'wood_dk' }, f) end)
+  npc('farmwife', 12, 19, 'farmer with a bonnet and a basket', function(c, f) person(c, { hat = 'bonnet', hatc = 'paper_lt', shirt = 'red', shirt2 = 'rust', skirt = 'red', skirt2 = 'rust', apron = 'paper', hold = true, extra = basket('gold') }, f) end)
+  npc('baker', 12, 19, 'baker with a loaf', function(c, f) person(c, { hat = 'chef', shirt = 'paper_lt', shirt2 = 'paper_dk', pants = 'gray', apron = 'paper', hair = 'wood_md', hold = true, extra = function(c, ox, oy, S) c:round(ox + 8, oy + S.ty + 2, 4, 2, 1, 'honey'); P(c, ox + 9, oy + S.ty + 2, 'gold') end }, f) end)
+  npc('smith', 12, 19, 'blacksmith with a hammer', function(c, f) person(c, { shirt = 'gray', shirt2 = 'gray_dk', apron = 'wood_dk', pants = 'wood_dk', hair = 'ink', beard = 'ink', skin = 'skin_dk', hold = true, extra = function(c, ox, oy, S) c:vline(ox + 10, oy + S.ty - 1, 4, 'wood'); c:rect(ox + 9, oy + S.ty - 2, 3, 2, 'steel') end }, f) end)
+  npc('milkmaid', 12, 19, 'milkmaid with a bucket', function(c, f) person(c, { hat = 'kerchief', hatc = 'blue_lt', shirt = 'blue', shirt2 = 'blue_dk', skirt = 'blue', apron = 'paper_lt', hair = 'gold', hold = true, extra = function(c, ox, oy, S) c:rect(ox + 9, oy + S.ty + 4, 3, 3, 'gray_lt'); c:hline(ox + 9, oy + S.ty + 4, 3, 'paper_lt') end }, f) end)
+  npc('oldman', 12, 19, 'old man with a cane', function(c, f) person(c, { shirt = 'wood', shirt2 = 'wood_md', pants = 'gray_dk', hair = 'gray_lt', beard = 'paper', hat = 'cap', hatc = 'gray', hold = true, extra = cane() }, f) end)
+  npc('oldwoman', 12, 19, 'grandmother with a shawl', function(c, f) person(c, { shirt = 'plum', shirt2 = 'wood_dk', skirt = 'gray_dk', hair = 'gray_lt', hairStyle = 'bun', apron = 'blue_lt', hold = true, extra = cane() }, f) end)
+  npc('woodcutter', 12, 19, 'woodcutter with an axe', function(c, f) person(c, { shirt = 'red', shirt2 = 'rust', pants = 'blue_dk', hair = 'orange', beard = 'orange', hat = 'cap', hatc = 'green_dk', extra = function(c, ox, oy, S) c:vline(ox + 3, oy + S.ty - 3, 6, 'wood'); c:rect(ox + 1, oy + S.ty - 4, 2, 3, 'steel') end }, f) end)
+  npc('fisher', 12, 19, 'fisherman with a rod and a fish', function(c, f) person(c, { hat = 'cap', hatc = 'blue_dk', shirt = 'cream', shirt2 = 'paper_dk', pants = 'wood_md', hair = 'wood', beard = 'wood_lt', extra = function(c, ox, oy, S) for k = 0, 6 do P(c, ox + 2 - k // 3, oy + S.ty + 3 - k, 'wood') end; c:hline(ox + 9, oy + S.ty + 5, 3, 'steel'); P(c, ox + 8, oy + S.ty + 5, 'blue_lt') end }, f) end)
+  npc('merchant', 12, 19, 'merchant with a sack on his back', function(c, f) person(c, { shirt = 'oak', shirt2 = 'wood', pants = 'wood_dk', hair = 'ink', hat = 'cap', hatc = 'rust', extra = function(c, ox, oy, S) c:round(ox + 0, oy + S.ty - 1, 4, 5, 1, 'paper_dk'); P(c, ox + 1, oy + S.ty, 'paper') end }, f) end)
+  npc('priest', 12, 19, 'priest in a dark robe', function(c, f) person(c, { shirt = 'gray_dk', shirt2 = 'ink', skirt = 'gray_dk', skirt2 = 'ink', legs = 'gray_dk', hair = 'gray', extra = function(c, ox, oy, S) c:vline(ox + 6, oy + S.ty, 2, 'paper_lt'); P(c, ox + 6, oy + S.ty + 4, 'gold') end }, f) end)
+  npc('mayor', 12, 19, 'mayor in a top hat with a gold chain', function(c, f) person(c, { hat = 'top', hatc = 'red', shirt = 'plum', shirt2 = 'ink', pants = 'ink', hair = 'gray', beard = 'gray_lt', extra = function(c, ox, oy, S) P(c, ox + 5, oy + S.ty + 1, 'gold'); P(c, ox + 6, oy + S.ty + 2, 'gold'); P(c, ox + 7, oy + S.ty + 1, 'gold') end }, f) end)
+  npc('crier', 12, 19, 'town crier ringing a bell', function(c, f) person(c, { hat = 'tricorn', shirt = 'red', shirt2 = 'rust', pants = 'paper', hair = 'paper', belt = 'gold', hold = true, extra = function(c, ox, oy, S) c:rect(ox + 9, oy + S.ty + 1 - f, 2, 2, 'gold'); P(c, ox + 9, oy + S.ty + 3 - f, 'oak') end }, f) end)
+  npc('postman', 12, 19, 'postman with a satchel', function(c, f) person(c, { hat = 'cap', hatc = 'blue_dk', shirt = 'blue', shirt2 = 'blue_dk', pants = 'blue_dk', hair = 'wood', extra = function(c, ox, oy, S) c:rect(ox + 2, oy + S.ty + 3, 3, 3, 'oak'); P(c, ox + 5, oy + S.ty, 'oak'); P(c, ox + 6, oy + S.ty + 1, 'oak'); P(c, ox + 3, oy + S.ty + 4, 'paper_lt') end }, f) end)
+  npc('student', 12, 19, 'student reading a book', function(c, f) person(c, { shirt = 'green_lt', shirt2 = 'green', pants = 'wood_md', hair = 'gold', hairStyle = 'long', hold = true, extra = function(c, ox, oy, S) c:rect(ox + 9, oy + S.ty, 2, 3, 'red'); P(c, ox + 9, oy + S.ty, 'paper_lt') end }, f) end)
+  npc('flowergirl', 12, 19, 'young woman with flowers', function(c, f) person(c, { shirt = 'paper_lt', shirt2 = 'paper_dk', skirt = 'green', skirt2 = 'green_dk', hair = 'rust', hairStyle = 'long', cheek = 'skin_dk', hold = true, extra = function(c, ox, oy, S) c:vline(ox + 10, oy + S.ty, 2, 'green'); P(c, ox + 10, oy + S.ty - 1, 'red'); P(c, ox + 11, oy + S.ty, 'gold'); P(c, ox + 9, oy + S.ty, 'paper_lt') end }, f) end)
+  npc('shepherd', 12, 19, 'shepherd with a crook', function(c, f) person(c, { hat = 'hood', hatc = 'wood', shirt = 'wood_lt', shirt2 = 'wood', pants = 'wood_md', hair = 'wood_dk', beard = 'wood_dk', hold = true, extra = function(c, ox, oy, S) c:vline(ox + 10, oy + S.ty - 3, S.lb - S.ty + 3, 'wood'); P(c, ox + 11, oy + S.ty - 4, 'wood'); P(c, ox + 11, oy + S.ty - 3, 'wood') end }, f) end)
+  npc('painter', 12, 19, 'painter carrying a canvas', function(c, f) person(c, { hat = 'cap', hatc = 'red', shirt = 'paper', shirt2 = 'paper_dk', pants = 'gray', hair = 'ink', extra = function(c, ox, oy, S) c:rect(ox + 0, oy + S.ty - 1, 3, 5, 'paper_lt'); P(c, ox + 1, oy + S.ty, 'blue_lt'); P(c, ox + 1, oy + S.ty + 2, 'green') end }, f) end)
+  -- Kids
+  npc('boy', 10, 15, 'boy in a cap', function(c, f) person(c, { size = 'kid', hat = 'cap', hatc = 'red', shirt = 'blue', shirt2 = 'blue_dk', pants = 'wood_md', hair = 'wood' }, f) end)
+  npc('girl', 10, 15, 'girl with pigtails', function(c, f) person(c, { size = 'kid', shirt = 'red', skirt = 'red', skirt2 = 'rust', hair = 'gold', hairStyle = 'pigtails', ribbon = 'blue_lt', cheek = 'skin_dk' }, f) end)
+  npc('balloonkid', 10, 22, 'kid with a red balloon', function(c, f) person(c, { size = 'kid', shirt = 'green', shirt2 = 'green_dk', pants = 'blue', hair = 'ink', hold = true, extra = function(c, ox, oy, S) c:vline(ox + 8, oy + 2, S.ty, 'paper_dk'); c:disc(8.5, 2.5 - f * 0.5, 2, 'red'); P(c, 8, 1, 'paper_lt') end }, f, 0, 7) end)
+  npc('hoopkid', 14, 15, 'kid rolling a hoop', function(c, f) person(c, { size = 'kid', shirt = 'gold', shirt2 = 'orange', pants = 'wood_md', hair = 'rust', hold = true, extra = function(c, ox, oy, S)
+      for a = 0, 15 do local t = a / 16 * 6.283; P(c, ox + 10 + math.floor(math.cos(t) * 2.6 + 0.5), oy + S.lb - 2 + math.floor(math.sin(t) * 2.6 + 0.5), 'wood') end
+    end }, f) end)
+  npc('toddler', 9, 13, 'toddler wobbling along', function(c, f) person(c, { size = 'kid', shirt = 'paper_lt', shirt2 = 'paper_dk', pants = 'blue_lt', hair = 'gold', cheek = 'skin_dk' }, f, 0, -2) end)
+  -- Family and animals with people
+  npc('pram', 20, 19, 'mother pushing a pram', function(c, f) person(c, { shirt = 'blue_lt', shirt2 = 'blue', skirt = 'blue', hair = 'wood_dk', hairStyle = 'bun', hold = true, extra = function(c, ox, oy, S)
+      c:round(12, 9, 7, 5, 2, 'cream'); c:hline(12, 9, 7, 'paper_dk'); c:hline(11, 9, 2, 'gray_dk')
+      c:disc(13, 16, 1.4, 'gray_dk'); c:disc(18, 16, 1.4, 'gray_dk'); P(c, 16, 10, 'skin')
+    end }, f) end)
+  local function horse(c, f, ox, oy)
+    -- 16x12 horse facing right, legs swap per frame
+    c:rect(ox + 2, oy + 3, 11, 5, 'wood'); c:hline(ox + 2, oy + 7, 11, 'wood_md')
+    c:rect(ox + 12, oy, 3, 5, 'wood'); c:rect(ox + 14, oy + 1, 2, 3, 'wood'); P(c, ox + 15, oy + 3, 'wood_md'); P(c, ox + 13, oy + 1, 'ink')
+    for y = 0, 4 do P(c, ox + 11, oy + y, 'wood_dk') end
+    c:vline(ox + 1, oy + 3, 4, 'wood_dk'); P(c, ox, oy + 6, 'wood_dk')
+    local lg = f == 0 and { 2, 5, 9, 12 } or { 3, 4, 10, 11 }
+    for _, x in ipairs(lg) do c:vline(ox + x, oy + 8, 3, 'wood_md'); P(c, ox + x, oy + 11, 'ink') end
+  end
+  npc('horseman', 28, 20, 'man walking his horse', function(c, f)
+    horse(c, f, 11, 7)
+    person(c, { shirt = 'green_dk', shirt2 = 'green_xd', pants = 'wood_md', hat = 'straw', hair = 'wood', hold = true }, f, 0, 0)
+    c:hline(10, 9, 13, 'wood_dk')
+  end)
+  npc('rider', 18, 24, 'rider on a horse', function(c, f)
+    horse(c, f, 1, 12)
+    c:rect(5, 8, 4, 6, 'red'); c:vline(5, 8, 6, 'rust'); c:rect(5, 4, 4, 4, 'skin'); P(c, 8, 5, 'ink')
+    c:hline(4, 3, 6, 'ink'); c:rect(5, 1, 4, 2, 'ink'); c:vline(6, 14, 3, 'blue_dk'); P(c, 6, 17, 'wood_dk')
+  end)
+  -- Animals
+  npc('dog', 12, 8, 'dog', function(c, f)
+    c:rect(2, 2, 7, 3, 'wood_lt'); c:hline(2, 4, 7, 'wood')
+    c:rect(8, 0, 3, 3, 'wood_lt'); P(c, 10, 2, 'ink'); P(c, 8, 0, 'wood'); P(c, 11, 2, 'wood_dk')
+    P(c, 1, 1 + f, 'wood_lt'); P(c, 0, f, 'wood_lt')
+    local lg = f == 0 and { 2, 4, 6, 8 } or { 3, 3, 7, 7 }
+    for _, x in ipairs(lg) do c:vline(x, 5, 2, 'wood') end
+  end)
+  npc('cat', 10, 8, 'orange cat', function(c, f)
+    c:rect(2, 3, 5, 2, 'orange'); c:hline(2, 4, 5, 'rust')
+    c:rect(6, 1, 3, 3, 'orange'); P(c, 6, 0, 'orange'); P(c, 8, 0, 'orange'); P(c, 8, 2, 'ink')
+    c:vline(1, 0 + f, 3, 'orange'); P(c, 0, f, 'orange')
+    local lg = f == 0 and { 2, 6 } or { 3, 5 }
+    for _, x in ipairs(lg) do c:vline(x, 5, 2, 'orange') end
+  end)
+  npc('chicken', 8, 8, 'chicken', function(c, f)
+    c:round(1, 2 + f, 5, 4, 1, 'paper_lt'); c:hline(1, 5 + f, 5, 'paper_dk')
+    c:rect(4, f, 2, 3, 'paper_lt'); P(c, 6, 1 + f, 'gold'); P(c, 4, f - 1 >= 0 and f - 1 or 0, 'red'); P(c, 5, 1 + f, 'ink')
+    if f == 0 then c:vline(3, 6, 1, 'orange'); P(c, 4, 6, 'orange') end
+  end)
+  npc('goose', 9, 10, 'white goose', function(c, f)
+    c:round(1, 4, 6, 4, 1, 'paper_lt'); c:hline(1, 7, 6, 'gray_lt')
+    c:vline(6, 1, 4, 'paper_lt'); P(c, 7, 1, 'paper_lt'); P(c, 8, 2, 'orange'); P(c, 7, 1, 'ink')
+    local lg = f == 0 and { 3, 5 } or { 4, 4 }
+    for _, x in ipairs(lg) do P(c, x, 8, 'orange'); P(c, x + 1, 9, 'orange') end
+  end)
+  npc('sheep', 12, 9, 'woolly sheep', function(c, f)
+    for _, d in ipairs({ { 3, 3.5, 2.4 }, { 6, 3, 2.6 }, { 8, 4, 2.2 }, { 5, 5, 2.4 } }) do c:disc(d[1], d[2], d[3], 'paper_lt') end
+    c:hline(2, 6, 8, 'paper_dk')
+    c:rect(9, 2, 2, 3, 'gray_dk'); P(c, 10, 2, 'ink')
+    local lg = f == 0 and { 3, 8 } or { 4, 7 }
+    for _, x in ipairs(lg) do c:vline(x, 7, 2, 'gray_dk') end
+  end)
+  -- Speech bubbles (reactions)
+  local function bubble(id, desc, sym)
+    add('npc', 'prop_npc_say_' .. id, 9, 9, nil, 'Villager bubble: ' .. desc, function(c)
+      c:round(0, 0, 9, 7, 2, 'paper_lt'); P(c, 2, 7, 'paper_lt'); P(c, 2, 8, 'paper_lt')
+      sym(c)
+      c:outline('ink')
+    end)
+  end
+  bubble('heart', 'heart', function(c) P(c, 3, 2, 'red'); P(c, 5, 2, 'red'); c:hline(3, 3, 3, 'red'); P(c, 4, 4, 'red') end)
+  bubble('note', 'humming a tune', function(c) c:vline(5, 1, 4, 'ink'); P(c, 6, 1, 'ink'); P(c, 4, 4, 'ink'); P(c, 3, 4, 'ink') end)
+  bubble('excl', 'exclamation', function(c) c:vline(4, 1, 3, 'red'); P(c, 4, 5, 'red') end)
+  bubble('coin', 'coin (business)', function(c) c:disc(4.5, 3, 1.8, 'gold'); P(c, 4, 2, 'paper_lt') end)
+  bubble('zzz', 'sleepy', function(c) c:hline(2, 2, 3, 'blue'); P(c, 3, 3, 'blue'); c:hline(2, 4, 3, 'blue'); P(c, 6, 1, 'blue_lt') end)
+  bubble('chair', 'wants a chair', function(c) c:vline(3, 1, 5, 'wood'); c:hline(3, 3, 3, 'wood'); c:vline(5, 3, 3, 'wood') end)
+
   -- Sky ----------------------------------------------------------------------------------------
   add('sky', 'prop_cloud_a', 30, 10, nil, 'Cloud, large', function(c)
     for _, d in ipairs({ { 7, 6, 4 }, { 13, 4.5, 4.5 }, { 20, 5, 4 }, { 25, 7, 3 } }) do c:disc(d[1], d[2], d[3], 'paper') end

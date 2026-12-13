@@ -17,6 +17,7 @@ import { ProgressBar } from '../render/views/ProgressBar';
 import { WorkerSpot } from '../render/views/WorkerView';
 import { COLORS, FOREST_ART, KIND_ICONS, RESOURCE_ICONS, VILLAGE_ART } from '../render/visuals';
 import { ScreenScene } from './ScreenScene';
+import { VillageCrowd } from '../render/views/VillageCrowd';
 
 const W = SCREEN.width;
 const STREET_Y = 172; // ground line of the city street
@@ -78,6 +79,8 @@ export class CityScene extends ScreenScene {
   /** Village street objects, rebuilt when the City level changes. */
   private street: Phaser.GameObjects.GameObject[] = [];
   private streetLevel = 0;
+  /** Villagers walking the street (front: on the cobbles; back: the lane behind the front row). */
+  private crowd!: VillageCrowd;
 
   constructor() {
     super('city');
@@ -94,6 +97,8 @@ export class CityScene extends ScreenScene {
     cityOpened(this.ctx.state);
     this.ctx.save();
     this.buildStreet();
+    this.crowd = new VillageCrowd(this, { y: STREET_Y + 10, depth: -5 }, { y: BACK_Y + 4, depth: -7 }, W);
+    if (useProps(this)) this.crowd.populate(this.ctx.state.city.level);
     this.buildHeader();
     this.buildBoard();
   }
@@ -260,6 +265,11 @@ export class CityScene extends ScreenScene {
   }
 
   // --- Per frame ------------------------------------------------------------------------------
+
+  update(time: number, deltaMs: number) {
+    super.update(time, deltaMs);
+    if (useProps(this)) this.crowd.update(Math.min(deltaMs, 100) / 1000, this.ctx.state.city.level);
+  }
 
   protected refresh() {
     const { state } = this.ctx;

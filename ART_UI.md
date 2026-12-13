@@ -298,6 +298,79 @@ Sprite colors are sampled from the lumberjack sheet; ui colors extend it (warm w
 | `prop_vl_lamp` | 6x20 | Village: street lamp |
 | `prop_vl_road` | 16x10 | Village street: cobblestones (tiles horizontally) |
 
+## Props: villagers and their bubbles (shown at 2x)
+
+| Frame | Size | Use |
+|---|---|---|
+| `prop_npc_farmer_0` | 12x19 | Villager: farmer in a straw hat (walk frames _0/_1) |
+| `prop_npc_farmer_1` | 12x19 | Villager: farmer in a straw hat, frame 2 |
+| `prop_npc_farmwife_0` | 12x19 | Villager: farmer with a bonnet and a basket (walk frames _0/_1) |
+| `prop_npc_farmwife_1` | 12x19 | Villager: farmer with a bonnet and a basket, frame 2 |
+| `prop_npc_baker_0` | 12x19 | Villager: baker with a loaf (walk frames _0/_1) |
+| `prop_npc_baker_1` | 12x19 | Villager: baker with a loaf, frame 2 |
+| `prop_npc_smith_0` | 12x19 | Villager: blacksmith with a hammer (walk frames _0/_1) |
+| `prop_npc_smith_1` | 12x19 | Villager: blacksmith with a hammer, frame 2 |
+| `prop_npc_milkmaid_0` | 12x19 | Villager: milkmaid with a bucket (walk frames _0/_1) |
+| `prop_npc_milkmaid_1` | 12x19 | Villager: milkmaid with a bucket, frame 2 |
+| `prop_npc_oldman_0` | 12x19 | Villager: old man with a cane (walk frames _0/_1) |
+| `prop_npc_oldman_1` | 12x19 | Villager: old man with a cane, frame 2 |
+| `prop_npc_oldwoman_0` | 12x19 | Villager: grandmother with a shawl (walk frames _0/_1) |
+| `prop_npc_oldwoman_1` | 12x19 | Villager: grandmother with a shawl, frame 2 |
+| `prop_npc_woodcutter_0` | 12x19 | Villager: woodcutter with an axe (walk frames _0/_1) |
+| `prop_npc_woodcutter_1` | 12x19 | Villager: woodcutter with an axe, frame 2 |
+| `prop_npc_fisher_0` | 12x19 | Villager: fisherman with a rod and a fish (walk frames _0/_1) |
+| `prop_npc_fisher_1` | 12x19 | Villager: fisherman with a rod and a fish, frame 2 |
+| `prop_npc_merchant_0` | 12x19 | Villager: merchant with a sack on his back (walk frames _0/_1) |
+| `prop_npc_merchant_1` | 12x19 | Villager: merchant with a sack on his back, frame 2 |
+| `prop_npc_priest_0` | 12x19 | Villager: priest in a dark robe (walk frames _0/_1) |
+| `prop_npc_priest_1` | 12x19 | Villager: priest in a dark robe, frame 2 |
+| `prop_npc_mayor_0` | 12x19 | Villager: mayor in a top hat with a gold chain (walk frames _0/_1) |
+| `prop_npc_mayor_1` | 12x19 | Villager: mayor in a top hat with a gold chain, frame 2 |
+| `prop_npc_crier_0` | 12x19 | Villager: town crier ringing a bell (walk frames _0/_1) |
+| `prop_npc_crier_1` | 12x19 | Villager: town crier ringing a bell, frame 2 |
+| `prop_npc_postman_0` | 12x19 | Villager: postman with a satchel (walk frames _0/_1) |
+| `prop_npc_postman_1` | 12x19 | Villager: postman with a satchel, frame 2 |
+| `prop_npc_student_0` | 12x19 | Villager: student reading a book (walk frames _0/_1) |
+| `prop_npc_student_1` | 12x19 | Villager: student reading a book, frame 2 |
+| `prop_npc_flowergirl_0` | 12x19 | Villager: young woman with flowers (walk frames _0/_1) |
+| `prop_npc_flowergirl_1` | 12x19 | Villager: young woman with flowers, frame 2 |
+| `prop_npc_shepherd_0` | 12x19 | Villager: shepherd with a crook (walk frames _0/_1) |
+| `prop_npc_shepherd_1` | 12x19 | Villager: shepherd with a crook, frame 2 |
+| `prop_npc_painter_0` | 12x19 | Villager: painter carrying a canvas (walk frames _0/_1) |
+| `prop_npc_painter_1` | 12x19 | Villager: painter carrying a canvas, frame 2 |
+| `prop_npc_boy_0` | 10x15 | Villager: boy in a cap (walk frames _0/_1) |
+| `prop_npc_boy_1` | 10x15 | Villager: boy in a cap, frame 2 |
+| `prop_npc_girl_0` | 10x15 | Villager: girl with pigtails (walk frames _0/_1) |
+| `prop_npc_girl_1` | 10x15 | Villager: girl with pigtails, frame 2 |
+| `prop_npc_balloonkid_0` | 10x22 | Villager: kid with a red balloon (walk frames _0/_1) |
+| `prop_npc_balloonkid_1` | 10x22 | Villager: kid with a red balloon, frame 2 |
+| `prop_npc_hoopkid_0` | 14x15 | Villager: kid rolling a hoop (walk frames _0/_1) |
+| `prop_npc_hoopkid_1` | 14x15 | Villager: kid rolling a hoop, frame 2 |
+| `prop_npc_toddler_0` | 9x13 | Villager: toddler wobbling along (walk frames _0/_1) |
+| `prop_npc_toddler_1` | 9x13 | Villager: toddler wobbling along, frame 2 |
+| `prop_npc_pram_0` | 20x19 | Villager: mother pushing a pram (walk frames _0/_1) |
+| `prop_npc_pram_1` | 20x19 | Villager: mother pushing a pram, frame 2 |
+| `prop_npc_horseman_0` | 28x20 | Villager: man walking his horse (walk frames _0/_1) |
+| `prop_npc_horseman_1` | 28x20 | Villager: man walking his horse, frame 2 |
+| `prop_npc_rider_0` | 18x24 | Villager: rider on a horse (walk frames _0/_1) |
+| `prop_npc_rider_1` | 18x24 | Villager: rider on a horse, frame 2 |
+| `prop_npc_dog_0` | 12x8 | Villager: dog (walk frames _0/_1) |
+| `prop_npc_dog_1` | 12x8 | Villager: dog, frame 2 |
+| `prop_npc_cat_0` | 10x8 | Villager: orange cat (walk frames _0/_1) |
+| `prop_npc_cat_1` | 10x8 | Villager: orange cat, frame 2 |
+| `prop_npc_chicken_0` | 8x8 | Villager: chicken (walk frames _0/_1) |
+| `prop_npc_chicken_1` | 8x8 | Villager: chicken, frame 2 |
+| `prop_npc_goose_0` | 9x10 | Villager: white goose (walk frames _0/_1) |
+| `prop_npc_goose_1` | 9x10 | Villager: white goose, frame 2 |
+| `prop_npc_sheep_0` | 12x9 | Villager: woolly sheep (walk frames _0/_1) |
+| `prop_npc_sheep_1` | 12x9 | Villager: woolly sheep, frame 2 |
+| `prop_npc_say_heart` | 9x9 | Villager bubble: heart |
+| `prop_npc_say_note` | 9x9 | Villager bubble: humming a tune |
+| `prop_npc_say_excl` | 9x9 | Villager bubble: exclamation |
+| `prop_npc_say_coin` | 9x9 | Villager bubble: coin (business) |
+| `prop_npc_say_zzz` | 9x9 | Villager bubble: sleepy |
+| `prop_npc_say_chair` | 9x9 | Villager bubble: wants a chair |
+
 ## Map: buildings and decor (shown at 4/3)
 
 | Frame | Size | Use |
