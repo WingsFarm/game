@@ -72,6 +72,8 @@ export interface StationState {
   slot: number;
   /** Chosen recipe (choosable stations), or null = first unlocked recipe it has inputs for. */
   recipe: string | null;
+  /** Switched off by the player: makes nothing (a batch in progress still finishes). */
+  off?: boolean;
   /** Batch in progress (inputs already taken from stock). */
   job: { recipe: string; progress: number } | null;
   /** Workers assigned (at most the type's slots). */
@@ -250,7 +252,9 @@ export interface GameState {
   /** Sales income boost (golden birds): sale coins x mult while left > 0 (seconds). */
   boost: { mult: number; left: number };
   city: CityState;
-  /** Products the truck won't sell (kept for City orders). */
+  /** Items the truck won't sell while an order needs them (the first Village order). */
   reserve: Record<string, boolean>;
+  /** Auto-sell switches set by the player (truck list); unset = the default (core/prices.ts autoSellOn). */
+  autoSell: Record<string, boolean>;
   tutorial: { step: TutorialStep; goal?: EarlyGoal };
 }

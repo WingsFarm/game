@@ -4,7 +4,12 @@
  */
 type Items = Record<string, number>;
 /** unlockCost: coins to unlock it in the station popup; omitted = available from the start. */
-const recipe = (input: Items, output: Items, time: number, unlockCost?: number) => ({ input, output, time, unlockCost });
+/**
+ * Saw and Workbench batches are slow at first: the times below are x STATION_TIME, and speed upgrades
+ * (building speed, station levels) bring them back down.
+ */
+const STATION_TIME = 4;
+const recipe = (input: Items, output: Items, time: number, unlockCost?: number) => ({ input, output, time: time * STATION_TIME, unlockCost });
 
 export const BALANCE = {
   /** Simulation ticks per second (fixed timestep). */
@@ -116,7 +121,8 @@ export const BALANCE = {
   },
 
   /** Warehouse capacity per resource kind at level 0; each Warehouse level adds perLevel x base. */
-  storage: { base: { log: 30, material: 20, part: 16, product: 6 } as Record<string, number>, perLevel: 0.5 },
+  /** Shared space per category (all logs together, all boards, all parts, all furniture). */
+  storage: { base: { log: 40, material: 60, part: 48, product: 16 } as Record<string, number>, perLevel: 0.5 },
 
   /** Logs on the forest floor roll to the log pile on their own this many seconds after a tree falls (tapping them is quicker). */
   forest: { autoCollect: 1.5 },
@@ -200,11 +206,16 @@ export const BALANCE = {
     interval: 8,
     load: 2,
     /**
-     * Raw goods the truck also buys, cheaply (early income before the first chair), up to rawLoad per
-     * trip: only what no running station needs (truckSystem rawSurplus), and not reserved in the Warehouse.
+     * Besides furniture the truck buys any other good the player has on auto-sell, up to rawLoad per
+     * trip, and only what no running station needs (truckSystem rawSurplus). Prices per unit: logs (and
+     * Cut Boards, early income) here; other materials and parts from their recipe (core/prices.ts).
      */
-    raw: { pineLog: 1, board: 3 } as Record<string, number>,
+    raw: { pineLog: 1, birchLog: 2, oakLog: 3, cherryLog: 5, mapleLog: 6, board: 3 } as Record<string, number>,
     rawLoad: 6,
+    /** A made material/part sells for its inputs' price x this, per unit made. */
+    craftMarkup: 1.1,
+    /** Non-furniture goods on auto-sell in a new game (furniture always starts on). */
+    autoByDefault: ['pineLog', 'board'],
   },
 
   /**

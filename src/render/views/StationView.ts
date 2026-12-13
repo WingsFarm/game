@@ -32,6 +32,8 @@ export function statusText(s: StationStatus, workers: number, auto = false): { t
       return { text: 'Dock full', color: COLORS.full };
     case 'noRecipe':
       return { text: 'Pick a recipe', color: '#f2c94c' };
+    case 'off':
+      return { text: 'Off', color: COLORS.muted };
   }
 }
 
@@ -152,7 +154,7 @@ export class StationView {
   update(state: GameState, st: StationState) {
     const r = currentRecipe(state, st);
     const choosable = STATION_TYPES[st.type].choosable;
-    const name = st.job ? RECIPE_BY_ID[st.job.recipe].name : r?.name ?? 'No recipe';
+    const name = st.job ? RECIPE_BY_ID[st.job.recipe].name : st.off ? 'Off' : r?.name ?? 'No recipe';
     const label = `${choosable ? name : STATION_TYPES[st.type].name}${st.level ? ` L${st.level}` : ''}`;
     this.chipText.setText(this.auto ? label : `${label} ▾`);
     const s = stationStatus(state, st);

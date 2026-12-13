@@ -46,7 +46,7 @@ const CHAIR_PARTS: [string, number, string][] = [
 ];
 function chairHint(state: GameState): string {
   const benches = stationsIn(state, 'workshop');
-  const set = (r: string) => benches.some((b) => b.recipe === r || b.job?.recipe === r);
+  const set = (r: string) => benches.some((b) => (!b.off && b.recipe === r) || b.job?.recipe === r);
   const short = (r: string, n: number) => stockOf(state, r) + pendingOf(state, r) < n;
   const missing = CHAIR_PARTS.find(([r, n]) => short(r, n) && !set(r));
   if (missing) return `First chair: set a Workbench to ${missing[2]}`;

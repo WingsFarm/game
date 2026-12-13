@@ -1,5 +1,5 @@
 import { BALANCE } from '../config/balance';
-import { RESOURCE_BY_ID, RESOURCES } from '../config/resources';
+import { RESOURCE_BY_ID, RESOURCE_GROUPS, ResourceKind, RESOURCES } from '../config/resources';
 import { addItems } from './GameState';
 import { modMult } from './modifiers';
 import { warehouseLevel } from './stats';
@@ -7,16 +7,30 @@ import { GameState } from './types';
 import { isResourceUnlocked } from './unlocks';
 import { lyingLog } from './systems/treeSystem';
 
-/** Max warehouse stock of a resource at the current Warehouse level. */
-export function storageCap(state: GameState, resource: string): number {
-  const base = BALANCE.storage.base[RESOURCE_BY_ID[resource]?.kind] ?? 0;
+/**
+ * The warehouse stores by category, not per item: Logs, Boards (materials), Parts, Furniture
+ * (RESOURCE_GROUPS). Every item of a category shares one capacity, e.g. pine and oak logs fill the
+ * same Logs space.
+ */
+export const kindOf = (resource: string): ResourceKind => RESOURCE_BY_ID[resource]?.kind ?? 'material';
+
+/** Capacity of a category at the current Warehouse level. */
+export function kindCap(state: GameState, kind: ResourceKind): number {
+  const base = BALANCE.storage.base[kind] ?? 0;
   return Math.floor(base * (1 + BALANCE.storage.perLevel * warehouseLevel(state)) * modMult(state, 'storage'));
 }
 
+/** Everything of a category in the warehouse. */
+export const kindStock = (state: GameState, kind: ResourceKind) =>
+  RESOURCES.reduce((n, r) => (r.kind === kind ? n + (state.stock[r.id] ?? 0) : n), 0);
+
+/** Capacity shared by a resource's category (callers that think per item get the shared number). */
+export const storageCap = (state: GameState, resource: string) => kindCap(state, kindOf(resource));
+
 export const stockOf = (state: GameState, resource: string) => state.stock[resource] ?? 0;
 
-/** Warehouse shelf is at capacity. */
-export const isFull = (state: GameState, resource: string) => stockOf(state, resource) >= storageCap(state, resource);
+/** The resource's category is at capacity. */
+export const isFull = (state: GameState, resource: string) => kindStock(state, kindOf(resource)) >= storageCap(state, resource);
 
 /** Items already produced but not stored yet: on docks, on the forest floor, being carried. */
 export function pendingOf(state: GameState, resource: string): number {
@@ -32,7 +46,11 @@ export function pendingOf(state: GameState, resource: string): number {
  * warehouse too, so whatever gets produced always has room — a dock can never clog with unstorable items.
  */
 export const productionBlocked = (state: GameState, resource: string) =>
-  stockOf(state, resource) + pendingOf(state, resource) >= storageCap(state, resource);
+  kindStock(state, kindOf(resource)) + kindPending(state, kindOf(resource)) >= storageCap(state, resource);
+
+/** Items of a category on their way to the warehouse. */
+export const kindPending = (state: GameState, kind: ResourceKind) =>
+  RESOURCES.reduce((n, r) => (r.kind === kind ? n + pendingOf(state, r.id) : n), 0);
 
 export const addStock = (state: GameState, resource: string, amount: number) => addItems(state.stock, resource, amount);
 
@@ -66,14 +84,16 @@ export class StockSampler {
   }
 }
 
-/** The first resource to hit its cap at current rates: already full (seconds 0), filling, or null. */
-export function timeToFull(state: GameState, rates: Record<string, number>): { resource: string; seconds: number } | null {
-  let best: { resource: string; seconds: number } | null = null;
-  for (const r of storedResources(state)) {
-    const cap = storageCap(state, r.id);
-    const left = cap - stockOf(state, r.id);
-    const seconds = left <= 0 ? 0 : (rates[r.id] ?? 0) > 0.001 ? left / rates[r.id] : Infinity;
-    if (seconds < Infinity && (!best || seconds < best.seconds)) best = { resource: r.id, seconds };
+/** The first category to fill at current rates: already full (seconds 0), filling, or null. */
+export function timeToFull(state: GameState, rates: Record<string, number>): { kind: ResourceKind; label: string; seconds: number } | null {
+  let best: { kind: ResourceKind; label: string; seconds: number } | null = null;
+  const inPlay = new Set(storedResources(state).map((r) => r.kind));
+  for (const g of RESOURCE_GROUPS) {
+    if (!inPlay.has(g.kind)) continue;
+    const left = kindCap(state, g.kind) - kindStock(state, g.kind);
+    const rate = RESOURCES.reduce((sum, r) => (r.kind === g.kind ? sum + (rates[r.id] ?? 0) : sum), 0);
+    const seconds = left <= 0 ? 0 : rate > 0.001 ? left / rate : Infinity;
+    if (seconds < Infinity && (!best || seconds < best.seconds)) best = { kind: g.kind, label: g.label, seconds };
   }
   return best;
 }

@@ -88,8 +88,19 @@ function migrate(saved: Partial<GameState>): GameState {
     boost: { ...fresh.boost, ...saved.boost },
     city: { ...fresh.city, ...saved.city, orders: Array.isArray(saved.city?.orders) ? saved.city.orders : [] },
     reserve: { ...saved.reserve },
+    autoSell: { ...saved.autoSell },
     tutorial: { ...fresh.tutorial, ...saved.tutorial },
   };
+  // Saves from before auto-sell: items the player reserved in the Warehouse become auto-sell off (the
+  // reserve now only holds the first Village order's item).
+  if (!saved.autoSell) {
+    const held = state.tutorial.step === 'openCity' || state.tutorial.step === 'deliver' ? state.city.orders[0]?.items[0]?.res : undefined;
+    for (const [res, on] of Object.entries(state.reserve)) {
+      if (!on || res === held) continue;
+      state.autoSell[res] = false;
+      delete state.reserve[res];
+    }
+  }
   // Tree species update: "Unlock Oak" (which planted an oak plot) became the oak tree unlock; old saves
   // with oak plots keep oak unlocked.
   if ((saved.upgrades?.unlockOak ?? 0) > 0 || state.plots.some((p) => p.tree === 'oak')) state.upgrades.tree_oak = 1;

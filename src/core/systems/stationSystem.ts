@@ -15,11 +15,16 @@ export type StationStatus =
   | { kind: 'waiting'; resource: string } // input missing in the warehouse
   | { kind: 'full'; resource: string } // warehouse full of the output
   | { kind: 'dockFull' } // dock waiting for a hauler
-  | { kind: 'noRecipe' };
+  | { kind: 'noRecipe' }
+  | { kind: 'off' }; // switched off by the player
 
-/** Recipe the station would run now: the batch in progress, the chosen recipe, or (auto) the first it has inputs for. */
+/**
+ * Recipe the station would run now: the batch in progress, the chosen recipe, or (auto) the first it
+ * has inputs for. None while switched off.
+ */
 export function currentRecipe(state: GameState, st: StationState): RecipeDef | null {
   if (st.job) return RECIPE_BY_ID[st.job.recipe];
+  if (st.off) return null;
   if (st.recipe) return RECIPE_BY_ID[st.recipe] ?? null;
   const options = recipesFor(st.type).filter((r) => !isRecipeLocked(state, r));
   return options.find((r) => hasInputs(state, r)) ?? options[0] ?? null;
@@ -29,6 +34,7 @@ const hasInputs = (state: GameState, r: RecipeDef) => Object.entries(r.input).ev
 
 export function stationStatus(state: GameState, st: StationState): StationStatus {
   if (st.job) return { kind: 'working' };
+  if (st.off) return { kind: 'off' };
   const r = currentRecipe(state, st);
   if (!r) return { kind: 'noRecipe' };
   const fullOut = Object.keys(r.output).find((res) => productionBlocked(state, res));
@@ -98,5 +104,14 @@ export function setRecipe(state: GameState, stationId: string, recipeId: string)
   const r = RECIPE_BY_ID[recipeId];
   if (!st || !r || r.station !== st.type || !STATION_TYPES[st.type].choosable || isRecipeLocked(state, r)) return false;
   st.recipe = recipeId;
+  st.off = false;
+  return true;
+}
+
+/** Player switches a station off (makes nothing, keeps its inputs in stock) or back on. */
+export function setStationOff(state: GameState, stationId: string, off: boolean): boolean {
+  const st = findStation(state, stationId);
+  if (!st || !STATION_TYPES[st.type].choosable) return false;
+  st.off = off;
   return true;
 }

@@ -3,7 +3,7 @@ import { BUILDINGS, STORAGE_ID } from '../../config/buildings';
 import { mapDoorX } from '../../config/layout';
 import { TREES } from '../../config/trees';
 import { addItems } from '../GameState';
-import { addStock, stockOf, storageCap } from '../storage';
+import { addStock, kindOf, kindStock, storageCap } from '../storage';
 import { lyingLog } from './treeSystem';
 import { GameState, Phase, Source } from '../types';
 
@@ -62,13 +62,14 @@ function reservedAt(state: GameState, source: Source, resource: string): number 
   return n;
 }
 
-/** Warehouse room left for a resource, counting loads already on their way. */
+/** Warehouse room left in a resource's category, counting loads of that category already on their way. */
 export function freeSpace(state: GameState, resource: string): number {
+  const kind = kindOf(resource);
   let incoming = 0;
   for (const w of state.workers) {
-    if (w.task?.kind === 'haul' && w.task.resource === resource) incoming += w.carrying?.amount ?? w.task.amount ?? 0;
+    if (w.task?.kind === 'haul' && w.task.resource && kindOf(w.task.resource) === kind) incoming += w.carrying?.amount ?? w.task.amount ?? 0;
   }
-  return storageCap(state, resource) - stockOf(state, resource) - incoming;
+  return storageCap(state, resource) - kindStock(state, kind) - incoming;
 }
 
 /** Every pile with something that can be hauled right now. */

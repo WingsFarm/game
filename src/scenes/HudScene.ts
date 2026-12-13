@@ -13,8 +13,10 @@ import { onGameEvent } from '../core/events';
 import { dateKey, shopBadge } from '../core/meta';
 import { changeRole, findStation, rolesUnlocked } from '../core/GameState';
 import { applyOfflineProgress, OfflineReport } from '../core/offline';
-import { StockSampler } from '../core/storage';
-import { setRecipe, stationStatus } from '../core/systems/stationSystem';
+import { StockSampler, storedResources } from '../core/storage';
+import { truckLoad } from '../core/stats';
+import { setAutoSell } from '../core/prices';
+import { setRecipe, setStationOff, stationStatus } from '../core/systems/stationSystem';
 import { isRecipeLocked, isTreeLocked, treeUnlock } from '../core/unlocks';
 import { buyStationUpgrade, buyUpgrade, isMaxed, isVisible } from '../core/systems/upgradeSystem';
 import { recipeUnlock } from '../core/unlocks';
@@ -23,7 +25,7 @@ import { GameContext, getContext } from '../GameContext';
 import { createText, UIText } from '../render/text';
 import { Button, makeButton } from '../render/ui/Button';
 import { icon, nine, PAPER_TEXT, panel, useArt } from '../render/ui/skin';
-import { currentRecipeRow, recipeListRow, recipeRow, roleRow, Row, sectionRow, stationUpgradeRow, textRow, treeListRow, upgradeRow } from '../render/ui/rows';
+import { currentRecipeRow, recipeListRow, recipeRow, roleRow, Row, sectionRow, stationOffRow, truckSellRow, stationUpgradeRow, textRow, treeListRow, upgradeRow } from '../render/ui/rows';
 import { GROWN, STUMP, TREES, treesFor } from '../config/trees';
 import { growthProgress, plannedTree, plantTree } from '../core/systems/treeSystem';
 import { BirdFlyby } from '../render/views/BirdFlyby';
@@ -33,7 +35,7 @@ import { layoutCamera, layoutPoint } from '../render/resolution';
 import { currentGiant, formatBig } from '../core/giant';
 import { GIANTS } from '../config/giantTrees';
 
-type SheetSpec = { kind: 'upgrades'; building: string } | { kind: 'workers' } | { kind: 'station'; id: string } | { kind: 'plot'; id: number };
+type SheetSpec = { kind: 'upgrades'; building: string } | { kind: 'workers' } | { kind: 'station'; id: string } | { kind: 'plot'; id: number } | { kind: 'truck' };
 
 const W = SCREEN.width;
 const PAD = SCREEN.sheet.pad;
@@ -144,6 +146,7 @@ export class HudScene extends Phaser.Scene {
     const onGoto = (id: string) => (id === 'workers' ? this.toggleSheet({ kind: 'workers' }) : this.goTo(id));
     const onStation = (id: string) => this.openSheet({ kind: 'station', id });
     const onPlot = (id: number) => this.openSheet({ kind: 'plot', id });
+    const onTruck = () => this.openSheet({ kind: 'truck' });
     // Level-up toast.
     const offEvents = onGameEvent((name, data) => {
       if (name === 'giant_felled') this.toast(`TIMBER! The ${GIANTS[Number(data.index)]?.name ?? 'giant'} fell: new trees and recipes unlocked`);
@@ -154,11 +157,13 @@ export class HudScene extends Phaser.Scene {
     this.game.events.on('ui:goto', onGoto);
     this.game.events.on('ui:station', onStation);
     this.game.events.on('ui:plot', onPlot);
+    this.game.events.on('ui:truck', onTruck);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.game.events.off(Phaser.Core.Events.RESUME, onResume);
       this.game.events.off('ui:goto', onGoto);
       this.game.events.off('ui:station', onStation);
       this.game.events.off('ui:plot', onPlot);
+      this.game.events.off('ui:truck', onTruck);
     });
 
     this.scene.launch(this.screenId);
@@ -402,6 +407,8 @@ export class HudScene extends Phaser.Scene {
       const plot = state.plots.find((p) => p.id === spec.id);
       return `p:${spec.id}:` + (plot ? treesFor(TREES[plot.tree].building).filter((t) => !isTreeLocked(state, t.id)).map((t) => t.id).join(',') : '');
     }
+    // Truck: rebuild when a new good comes into play.
+    if (spec.kind === 'truck') return 't:' + storedResources(state).map((r) => r.id).join(',');
     // Station: rebuild when a recipe unlocks (picker buttons show the lock state).
     const st = findStation(state, spec.id);
     return `s:${spec.id}:` + (st ? recipesFor(st.type).filter((r) => !isRecipeLocked(state, r)).map((r) => r.id).join(',') : '');
@@ -440,6 +447,22 @@ export class HudScene extends Phaser.Scene {
       for (const def of sheetUpgrades(state, 'workers')) add(upgradeRow(this, y, W, def, () => this.buy(def.id)));
       // Giant crew: always (no Specialization needed); the other roles once unlocked.
       for (const role of ROLES) if (role.id === 'giant' || rolesUnlocked(state)) add(roleRow(this, y, W, role.id, (d) => this.changeRole(role.id, d)));
+    } else if (spec.kind === 'truck') {
+      // The truck's sell list: every good in play with its price and an auto-sell switch.
+      title = 'Truck: what to sell';
+      add(textRow(this, y, (s) => {
+        const left = Math.ceil(BALANCE.truck.interval - s.truck.timer);
+        return `Next pickup ${left}s · takes ${truckLoad(s)} furniture + ${BALANCE.truck.rawLoad} other goods a trip. "Spare only": what no station needs right now.`;
+      }, 30));
+      scrollFrom = y;
+      maxH = SCREEN.sheet.listMaxH;
+      const goods = storedResources(state);
+      for (const g of [...RESOURCE_GROUPS].reverse()) {
+        const list = goods.filter((r) => r.kind === g.kind);
+        if (!list.length) continue;
+        add(sectionRow(this, y, g.label));
+        for (const r of list) add(truckSellRow(this, y, W, r.id, (on) => (setAutoSell(this.ctx.state, r.id, on), this.ctx.save())));
+      }
     } else if (spec.kind === 'plot') {
       // Plot pop-up: every tree the plot can grow, locked ones with their unlock price.
       const plot = state.plots.find((p) => p.id === spec.id);
@@ -470,6 +493,7 @@ export class HudScene extends Phaser.Scene {
         const kindOf = (r: RecipeDef) => RESOURCE_BY_ID[Object.keys(r.output)[0]]?.kind;
         const list = recipesFor(st.type);
         const kinds = RESOURCE_GROUPS.filter((g) => list.some((r) => kindOf(r) === g.kind));
+        add(stationOffRow(this, y, W, st.id, (off) => setStationOff(this.ctx.state, st.id, off) && this.ctx.save()));
         for (const g of kinds) {
           if (kinds.length > 1) add(sectionRow(this, y, g.label));
           for (const r of list.filter((x) => kindOf(x) === g.kind)) {

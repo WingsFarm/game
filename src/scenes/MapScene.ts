@@ -527,7 +527,7 @@ export class MapScene extends ScreenScene {
     this.refreshOrderCard(state);
     const sampler = this.registry.get('sampler') as StockSampler | undefined;
     const t = sampler ? timeToFull(state, sampler.rates()) : null;
-    this.eta.setText(!t ? '' : t.seconds <= 0 ? `Warehouse FULL: ${RESOURCE_BY_ID[t.resource].name}` : `Warehouse full in ${formatClock(t.seconds)}`);
+    this.eta.setText(!t ? '' : t.seconds <= 0 ? `Warehouse FULL: ${t.label}` : `Warehouse full in ${formatClock(t.seconds)}`);
     this.eta.setColor(t && t.seconds <= 0 ? '#b3261e' : PAPER_TEXT.body);
     const day = state.day;
     this.dayLabel.setText(day.phase === 'day' ? `Day ${day.count}` : `Night ${day.count}`);

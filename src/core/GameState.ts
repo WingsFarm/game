@@ -38,6 +38,7 @@ export function createInitialState(now = Date.now()): GameState {
     boost: { mult: 1, left: 0 },
     city: { xp: 0, level: 1, orders: [], nextOrderIn: BALANCE.city.firstArrival, nextId: 1, unseen: false, refreshIn: 0, delivered: 0 },
     reserve: {},
+    autoSell: {},
     tutorial: { step: 'waitChair' },
   };
   for (const p of BALANCE.start.plots) addPlot(state, p.tree, p.stage);

@@ -5,7 +5,7 @@ import { STATION_TYPES } from '../../config/stations';
 import { STUMP, TREES } from '../../config/trees';
 import { findStation } from '../GameState';
 import { tripCapacity } from '../stats';
-import { pendingOf, productionBlocked, stockOf, storageCap } from '../storage';
+import { kindOf, kindPending, kindStock, productionBlocked, storageCap } from '../storage';
 import { canFell } from './treeSystem';
 import { GameState, PlotState, Task, TaskKind, WorkerState } from '../types';
 import { batchesAvailable, currentRecipe } from './stationSystem';
@@ -78,7 +78,8 @@ function outputRoom(state: GameState, stationId: string): number {
   const out = Object.keys(currentRecipe(state, st)?.output ?? {})[0];
   if (!out) return 1;
   const cap = storageCap(state, out);
-  return cap > 0 ? Math.max(0.05, 1 - (stockOf(state, out) + pendingOf(state, out)) / cap) : 1;
+  const kind = kindOf(out);
+  return cap > 0 ? Math.max(0.05, 1 - (kindStock(state, kind) + kindPending(state, kind)) / cap) : 1;
 }
 
 function claim(state: GameState, w: WorkerState, task: Task) {

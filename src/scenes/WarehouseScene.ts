@@ -2,10 +2,10 @@ import Phaser from 'phaser';
 import { BALANCE } from '../config/balance';
 import { BUILDINGS } from '../config/buildings';
 import { INSIDE_SCALE, INTERIOR, WAREHOUSE } from '../config/layout';
-import { RESOURCE_BY_ID, RESOURCE_GROUPS, ResourceDef } from '../config/resources';
+import { RESOURCE_GROUPS, ResourceDef, ResourceKind } from '../config/resources';
 import { SCREEN } from '../config/screens';
-import { truckLoad, truckPriceMult } from '../core/stats';
-import { formatClock, stockOf, StockSampler, storageCap, storedResources, timeToFull } from '../core/storage';
+import { formatClock, kindCap, kindStock, stockOf, StockSampler, storedResources, timeToFull } from '../core/storage';
+import { autoSellOn, sellPrice, setAutoSell } from '../core/prices';
 import { truckProgress } from '../core/systems/truckSystem';
 import { Phase, WorkerState } from '../core/types';
 import { createText, UIText } from '../render/text';
@@ -17,16 +17,18 @@ import { WorkerSpot } from '../render/views/WorkerView';
 import { BUILDING_LOOK, COLORS, INTERIOR_COLORS, KIND_ICONS, RESOURCE_ICONS, TRUCK_LOOK, WAREHOUSE_ART } from '../render/visuals';
 import { ScreenScene } from './ScreenScene';
 
-/** One rack cell: a resource's stock units, its count tag and capacity bar. */
+/** One rack row per category (Logs, Boards, Parts, Furniture): shared space, its items as chips. */
 interface Cell {
-  resource: ResourceDef;
+  kind: ResourceKind;
+  items: ResourceDef[];
   units: Phaser.GameObjects.GameObject[];
   count: UIText;
   bar: ProgressBar;
-  /** Padlock on product tags kept for City orders (the truck skips them). */
-  lock: Phaser.GameObjects.GameObject | null;
+  /** One chip per item in the category: icon + count; a padlock on ones the truck leaves (auto-sell off). */
+  chips: { res: ResourceDef; text: UIText; lock: Phaser.GameObjects.GameObject | null }[];
   x: number;
   y: number;
+  w: number;
 }
 
 const SLAB = 6;
@@ -38,15 +40,17 @@ const UNIT_H = 8 * S;
 const UPRIGHT_W = 4 * S;
 const BEAM_H = 4 * S;
 const TEXT_FULL = '#c4413a';
+/** A category row: count tag, item chips, two layers of stock units, shelf beam. */
+const CAT_H = 92;
+const CHIP_Y = TAG_H + 4;
+const CHIP_H = 18;
 
 /**
- * Warehouse cutaway: pallet racks along the back wall, one cell per stored resource grouped by kind
- * (logs at the top, furniture at the bottom, next to the truck), and the loading bay on the ground
- * floor where the delivery truck picks up furniture. The rack grows with every resource that comes
- * into play; once it doesn't fit the screen it scrolls like the processor floors.
+ * Warehouse cutaway: pallet racks along the back wall, one wide rack per category in play (Logs at
+ * the top, Furniture at the bottom next to the truck). Each category has one shared space; its items
+ * show as chips with their counts. The loading bay on the ground floor is where the delivery truck
+ * picks up what it sells.
  */
-/** The truck sells it: products, and the raw goods it buys cheaply (BALANCE.truck.raw). */
-const sellable = (res: ResourceDef) => res.kind === 'product' || res.id in BALANCE.truck.raw;
 
 export class WarehouseScene extends ScreenScene {
   private cells: Cell[] = [];
@@ -76,15 +80,15 @@ export class WarehouseScene extends ScreenScene {
   protected build() {
     const W = SCREEN.width;
     const { margin, groundH } = INTERIOR;
-    const { cols, rowH, sectionH, bayH } = WAREHOUSE;
+    const { sectionH, bayH } = WAREHOUSE;
     const art = WAREHOUSE_ART;
     this.props = useProps(this);
     const resources = storedResources(this.ctx.state);
     this.shelfKey = resources.map((r) => r.id).join(',');
 
-    // Rack sections, top to bottom: one per resource kind in play, `cols` cells per row.
+    // Rack sections, top to bottom: one wide rack per category in play.
     const sections = RESOURCE_GROUPS.map((g) => ({ ...g, items: resources.filter((r) => r.kind === g.kind) })).filter((g) => g.items.length);
-    const hallH = 6 * S + 8 + sections.reduce((h, g) => h + sectionH + Math.ceil(g.items.length / cols) * rowH, 0);
+    const hallH = 6 * S + 8 + sections.reduce((h) => h + sectionH + CAT_H, 0);
     const contentH = hallH + SLAB + bayH + groundH;
     this.worldH = Math.max(SCREEN.view.h, contentH + 84);
     this.groundY = this.worldH - groundH;
@@ -112,13 +116,9 @@ export class WarehouseScene extends ScreenScene {
     for (const g of sections) {
       createText(this, margin + 8, y + 3, g.label.toUpperCase(), COLORS.muted, 8).setDepth(2);
       y += sectionH;
-      const rows = Math.ceil(g.items.length / cols);
-      for (let r = 0; r < rows; r++) {
-        const items = g.items.slice(r * cols, (r + 1) * cols);
-        this.rackRow(y, items.length);
-        items.forEach((res, c) => this.cells.push(this.cell(res, this.cellX(c), y)));
-        y += rowH;
-      }
+      this.rackRow(y, 1, CAT_H);
+      this.cells.push(this.cell(g.kind, g.items, this.cellX(0), y, this.wideW));
+      y += CAT_H;
     }
 
     this.bay(bayTop);
@@ -154,57 +154,74 @@ export class WarehouseScene extends ScreenScene {
     const { cols } = WAREHOUSE;
     return (SCREEN.width - 2 * this.rackX0 - (cols + 1) * UPRIGHT_W) / cols;
   }
+  /** Inner width of a full-width rack (one category). */
+  private get wideW() {
+    return SCREEN.width - 2 * this.rackX0 - 2 * UPRIGHT_W;
+  }
   /** Left edge of a cell's inner space. */
   private cellX(col: number) {
     return this.rackX0 + UPRIGHT_W + col * (this.cellW + UPRIGHT_W);
   }
 
-  /** One rack row of `cols` cells (only the shelves in use): uprights between them and the shelf beam. */
-  private rackRow(y: number, cols: number) {
-    const { rowH } = WAREHOUSE;
+  /** One rack row: uprights at both ends and the shelf beam (one cell spanning the width). */
+  private rackRow(y: number, cols: number, rowH: number) {
     const x0 = this.rackX0;
-    const w = this.cellX(cols) - x0;
+    const w = cols === 1 ? this.wideW + 2 * UPRIGHT_W : this.cellX(cols) - x0;
     const beamY = y + rowH - BEAM_H;
     if (this.props) {
-      for (let c = 0; c <= cols; c++) propTile(this, Math.round(this.cellX(c) - UPRIGHT_W), y, UPRIGHT_W, rowH, WAREHOUSE_ART.rackUpright, 1);
+      for (const ux of [x0, x0 + w - UPRIGHT_W]) propTile(this, Math.round(ux), y, UPRIGHT_W, rowH, WAREHOUSE_ART.rackUpright, 1);
       propTile(this, x0, beamY, w, BEAM_H, WAREHOUSE_ART.rackBeam, 2);
     } else {
-      for (let c = 0; c <= cols; c++) this.add.rectangle(this.cellX(c) - UPRIGHT_W, y, UPRIGHT_W, rowH, 0x3b6a90).setOrigin(0, 0).setDepth(1);
+      for (const ux of [x0, x0 + w - UPRIGHT_W]) this.add.rectangle(ux, y, UPRIGHT_W, rowH, 0x3b6a90).setOrigin(0, 0).setDepth(1);
       this.add.rectangle(x0, beamY, w, BEAM_H, 0xcd6726).setOrigin(0, 0).setDepth(2);
     }
   }
 
-  /** A resource's cell: count tag on top (icon, n/cap, bar), stock units stacked on the beam. */
-  private cell(res: ResourceDef, x: number, y: number): Cell {
-    const { stockCols, stockRows, rowH } = WAREHOUSE;
-    const w = this.cellW;
+  /**
+   * A category's rack: tag on top (category icon, total/space, bar), a chip per item (icon, count; tap:
+   * info, and reserve for things the truck sells), stock units stacked on the beam.
+   */
+  private cell(kind: ResourceKind, items: ResourceDef[], x: number, y: number, w: number): Cell {
+    const art = useArt(this);
     // Tag
     const tagW = w - 4;
-    if (useArt(this)) nine(this, x + 2, y + 1, tagW, TAG_H, 'ui_slot').setDepth(3);
+    if (art) nine(this, x + 2, y + 1, tagW, TAG_H, 'ui_slot').setDepth(3);
     else this.add.rectangle(x + 2, y + 1, tagW, TAG_H, 0xf3e2bd).setOrigin(0, 0).setDepth(3);
-    if (useArt(this)) icon(this, x + 13, y + 1 + TAG_H / 2, RESOURCE_ICONS[res.id] ?? KIND_ICONS[res.kind]).setDepth(4);
-    const count = createText(this, x + 24, y + 7, '', PAPER_TEXT.title, 8).setOrigin(0, 0.5).setDepth(4);
-    const bar = new ProgressBar(this, tagW - 30, 2, 'grow');
-    // Stock units, filled bottom row first, left to right.
+    if (art) icon(this, x + 13, y + 1 + TAG_H / 2, KIND_ICONS[kind]).setDepth(4);
+    const count = createText(this, x + 24, y + 1 + TAG_H / 2, '', PAPER_TEXT.title, 8).setOrigin(0, 0.5).setDepth(4);
+    const bar = new ProgressBar(this, tagW - 90, 3, 'grow');
+    // Item chips.
+    const chipW = Math.min(44, Math.floor((w - 4) / Math.max(1, items.length)));
+    const chips = items.map((res, k) => {
+      const cx = x + 2 + k * chipW;
+      const cy = y + CHIP_Y;
+      if (art) nine(this, cx, cy, chipW - 2, CHIP_H, 'ui_slot').setDepth(3);
+      else this.add.rectangle(cx, cy, chipW - 2, CHIP_H, 0xf3e2bd).setOrigin(0, 0).setDepth(3);
+      if (art) icon(this, cx + 9, cy + CHIP_H / 2, RESOURCE_ICONS[res.id] ?? KIND_ICONS[res.kind]).setDepth(4);
+      else this.add.rectangle(cx + 9, cy + CHIP_H / 2, 8, 8, res.color).setDepth(4);
+      const text = createText(this, cx + 18, cy + CHIP_H / 2, '', PAPER_TEXT.title, 8).setOrigin(0, 0.5).setDepth(4);
+      const lock = art ? icon(this, cx + chipW - 8, cy + 3, 'icon_lock').setScale(0.5).setDepth(5) : this.add.rectangle(cx + chipW - 8, cy + 4, 5, 5, 0xc4413a).setDepth(5);
+      onTap(this.add.zone(cx + chipW / 2, cy + CHIP_H / 2, chipW, CHIP_H + 4).setDepth(5), () => {
+        this.toggleAutoSell(res.id);
+        this.showResource(res, cx + chipW / 2, cy);
+      });
+      return { res, text, lock };
+    });
+    // Stock units across the shelf, bottom row first.
+    const unitCols = Math.floor((w - 8) / UNIT_W);
+    const floor = y + CAT_H - BEAM_H;
+    const x0 = x + Math.round((w - unitCols * UNIT_W) / 2);
     const units: Phaser.GameObjects.GameObject[] = [];
-    const floor = y + rowH - BEAM_H;
-    const x0 = x + Math.round((w - stockCols * UNIT_W) / 2);
-    for (let k = 0; k < stockCols * stockRows; k++) {
-      const ux = x0 + (k % stockCols) * UNIT_W;
-      const uy = floor - Math.floor(k / stockCols) * UNIT_H;
+    for (let k = 0; k < unitCols * 2; k++) {
+      const ux = x0 + (k % unitCols) * UNIT_W;
+      const uy = floor - Math.floor(k / unitCols) * UNIT_H;
       units.push(
         this.props
-          ? propImage(this, ux, uy, WAREHOUSE_ART.stock[res.kind]).setOrigin(0, 1).setDepth(2)
-          : this.add.rectangle(ux + 1, uy, UNIT_W - 2, UNIT_H - 1, res.color).setOrigin(0, 1).setStrokeStyle(1, 0x000000, 0.4).setDepth(2),
+          ? propImage(this, ux, uy, WAREHOUSE_ART.stock[kind]).setOrigin(0, 1).setDepth(2)
+          : this.add.rectangle(ux + 1, uy, UNIT_W - 2, UNIT_H - 1, 0xa8703c).setOrigin(0, 1).setStrokeStyle(1, 0x000000, 0.4).setDepth(2),
       );
     }
-    // Products (and raw goods the truck buys): tapping toggles the reserve; a padlock marks reserved ones.
-    const lock = !sellable(res) ? null : useArt(this) ? icon(this, x + tagW - 6, y + 3, 'icon_lock').setScale(0.6).setDepth(5) : this.add.rectangle(x + tagW - 6, y + 4, 6, 6, 0xc4413a).setDepth(5);
-    onTap(this.add.zone(x + w / 2, y + rowH / 2, w, rowH).setDepth(5), () => {
-      if (sellable(res)) this.toggleReserve(res.id);
-      this.showResource(res, x + w / 2, y);
-    });
-    return { resource: res, units, count, bar, x, y, lock };
+    return { kind, items, units, count, bar, chips, x, y, w };
   }
 
   // --- Loading bay -------------------------------------------------------------------------------
@@ -230,7 +247,7 @@ export class WarehouseScene extends ScreenScene {
     }
     this.truck.setDepth(4);
     const truckW = this.props ? 52 * S : 84;
-    onTap(this.add.zone(truckX + truckW / 2, floor - 26, truckW, 52).setDepth(5), () => this.showTruck(truckX + truckW / 2, floor - 56));
+    onTap(this.add.zone(truckX + truckW / 2, floor - 26, truckW, 52).setDepth(5), () => this.game.events.emit('ui:truck'));
 
     // Status board hanging from the ceiling above the truck.
     const cx = truckX + truckW / 2;
@@ -272,29 +289,25 @@ export class WarehouseScene extends ScreenScene {
   private showResource(res: ResourceDef, x: number, y: number) {
     const { state } = this.ctx;
     const n = stockOf(state, res.id);
-    const cap = storageCap(state, res.id);
+    const cap = kindCap(state, res.kind);
+    const total = kindStock(state, res.kind);
     const rate = (this.registry.get('sampler') as StockSampler | undefined)?.rates()[res.id] ?? 0;
     const perMin = Math.round(rate * 60);
     const trend = perMin > 0 ? `+${perMin}/min` : perMin < 0 ? `${perMin}/min` : 'steady';
-    const lines = [res.name, `${n} / ${cap}  ${trend}`];
-    if (res.kind === 'product') lines.push(state.reserve[res.id] ? 'Reserved for orders (tap: sell)' : 'The truck sells it (tap: reserve)');
-    else if (sellable(res)) lines.push(state.reserve[res.id] ? 'Kept for making things (tap: sell)' : 'The truck buys it cheaply (tap: keep)');
+    const label = RESOURCE_GROUPS.find((g) => g.kind === res.kind)?.label ?? '';
+    const lines = [res.name, `${n} here  ${trend}`, `${label}: ${total} / ${cap} shared`];
+    const price = sellPrice(state, res.id);
+    lines.push(`Truck pays ${price >= 10 ? Math.round(price) : Math.round(price * 10) / 10}c each`);
+    if (state.reserve[res.id]) lines.push('Kept for a Village order');
+    else lines.push(autoSellOn(state, res.id) ? 'Auto-sell ON (tap: keep)' : 'Kept (tap: auto-sell)');
     this.time.delayedCall(0, () => this.showTooltip(lines, x, y));
   }
 
-  /** Reserve: the truck won't sell this product / raw good. */
-  private toggleReserve(id: string) {
-    const r = this.ctx.state.reserve;
-    if (r[id]) delete r[id];
-    else r[id] = true;
-    this.ctx.save();
-  }
-
-  private showTruck(x: number, y: number) {
+  /** Auto-sell switch (same as the truck list): the truck takes this item whenever it comes, or keeps it. */
+  private toggleAutoSell(id: string) {
     const { state } = this.ctx;
-    const bonus = Math.round((truckPriceMult(state) - 1) * 100);
-    const lines = ['Delivery truck', `Takes ${truckLoad(state)} furniture / ${BALANCE.truck.interval}s`, bonus > 0 ? `Prices +${bonus}%` : 'Sells at base price'];
-    this.time.delayedCall(0, () => this.showTooltip(lines, x, y));
+    setAutoSell(state, id, !autoSellOn(state, id));
+    this.ctx.save();
   }
 
   // --- Per frame -----------------------------------------------------------------------------------
@@ -307,14 +320,18 @@ export class WarehouseScene extends ScreenScene {
       return;
     }
     for (const c of this.cells) {
-      const cap = storageCap(state, c.resource.id);
-      const n = stockOf(state, c.resource.id);
+      const cap = kindCap(state, c.kind);
+      const n = kindStock(state, c.kind);
       const full = n >= cap;
       const shown = n <= 0 ? 0 : Math.max(1, Math.round((c.units.length * Math.min(n, cap)) / cap));
       c.units.forEach((u, i) => (u as unknown as Phaser.GameObjects.Components.Visible).setVisible(i < shown));
-      c.count.setText(`${n}/${cap}`).setColor(full ? TEXT_FULL : PAPER_TEXT.title);
-      (c.lock as unknown as Phaser.GameObjects.Components.Visible | null)?.setVisible(!!state.reserve[c.resource.id]);
-      c.bar.update(c.x + 24 + (this.cellW - 30) / 2 - 2, c.y + TAG_H - 6, n / cap, true, 4, n >= cap * 0.9 ? 'warn' : 'grow');
+      c.count.setText(`${n} / ${cap}`).setColor(full ? TEXT_FULL : PAPER_TEXT.title);
+      c.bar.update(c.x + 84 + (c.w - 94) / 2, c.y + 1 + TAG_H / 2, n / cap, true, 4, n >= cap * 0.9 ? 'warn' : 'grow');
+      for (const chip of c.chips) {
+        chip.text.setText(String(stockOf(state, chip.res.id)));
+        // Padlock: the truck leaves it (auto-sell off, or held for a Village order).
+        (chip.lock as unknown as Phaser.GameObjects.Components.Visible | null)?.setVisible(!!state.reserve[chip.res.id] || !autoSellOn(state, chip.res.id));
+      }
     }
 
     // Pinned to the top-left of the view while the hall scrolls.
@@ -322,8 +339,8 @@ export class WarehouseScene extends ScreenScene {
     const sampler = this.registry.get('sampler') as StockSampler | undefined;
     const t = sampler ? timeToFull(state, sampler.rates()) : null;
     if (!t) this.eta.setText('Nothing filling up').setColor(PAPER_TEXT.body);
-    else if (t.seconds <= 0) this.eta.setText(`Full: ${RESOURCE_BY_ID[t.resource].name}`).setColor(TEXT_FULL);
-    else this.eta.setText(`Full in ${formatClock(t.seconds)}: ${RESOURCE_BY_ID[t.resource].name}`).setColor(PAPER_TEXT.title);
+    else if (t.seconds <= 0) this.eta.setText(`Full: ${t.label}`).setColor(TEXT_FULL);
+    else this.eta.setText(`Full in ${formatClock(t.seconds)}: ${t.label}`).setColor(PAPER_TEXT.title);
     this.eta.setY(viewTop + 43); // under the HUD title bar
     if (this.etaBg) {
       resizeNine(this.etaBg, Math.ceil(this.eta.width) + 13, 18);

@@ -7,6 +7,8 @@ import { UpgradeDef } from '../../config/upgrades';
 import { findStation } from '../../core/GameState';
 import { stationSpeed } from '../../core/stats';
 import { currentRecipe } from '../../core/systems/stationSystem';
+import { autoSellOn, isFurniture, sellPrice } from '../../core/prices';
+import { stockOf } from '../../core/storage';
 import { isRecipeLocked, isTreeLocked, recipeCityLevel, recipeInputsMissing, recipeNeedsCity, recipeUnlock, treeUnlock } from '../../core/unlocks';
 import { plannedTree } from '../../core/systems/treeSystem';
 import { TreeDef } from '../../config/trees';
@@ -284,6 +286,70 @@ export function recipeListRow(
       if (giant && !state.giant.felled.includes(giant.id)) missing.splice(0, missing.length, `fell the ${giant.name}`);
       time.setText(missing.length ? `${r.time}s · needs ${missing.join(', ')}` : `${r.time}s`);
       time.setColor(missing.length ? '#f2c94c' : COLORS.muted);
+    },
+  };
+}
+
+/**
+ * First row of a station's recipe pop-up: switch it off (makes nothing, its inputs stay in stock).
+ * OFF while off; picking any recipe below switches it back on.
+ */
+export function stationOffRow(scene: Phaser.Scene, y: number, w: number, stationId: string, onToggle: (off: boolean) => void): Row {
+  const art = useArt(scene);
+  const H = art ? 44 : 38;
+  const bw = 66;
+  const bh = SCREEN.button.h;
+  const line = scene.add.rectangle(PAD, y + H - 1, w - PAD * 2, 1, 0x000000, 0.18).setOrigin(0, 0);
+  const textX = art ? PAD + 40 : PAD + 2;
+  const extra: Phaser.GameObjects.GameObject[] = [];
+  if (art) extra.push(nine(scene, PAD + 2, y + 5, 32, 32, 'ui_slot'), icon(scene, PAD + 18, y + 21, 'icon_close'));
+  const name = createText(scene, textX, y + (art ? 4 : 5), 'Nothing');
+  const sub = createText(scene, textX, y + (art ? 24 : 21), 'Stopped: inputs stay in stock', COLORS.muted, 9);
+  let off = false;
+  const button = makeButton(scene, w - PAD - bw, y + (H - bh) / 2, bw, bh, 'STOP', () => onToggle(!off), { style: 'secondary', tapOnRelease: true });
+  return {
+    height: H,
+    objects: flat(line, ...extra, name, sub, button),
+    update(state) {
+      off = !!findStation(state, stationId)?.off;
+      button.label.setText(off ? 'OFF' : 'STOP');
+      button.setStyle(off ? 'active' : 'secondary').setEnabled(true);
+    },
+  };
+}
+
+/** Coins as shown in the truck list: whole coins, one decimal below 10. */
+const fmtPrice = (c: number) => (c >= 10 ? String(Math.round(c)) : String(Math.round(c * 10) / 10));
+
+/**
+ * One good in the truck's sell list: the item in a recessed slot, name + stock, what the truck pays
+ * per unit, and the auto-sell switch (AUTO ON: the truck takes it whenever it comes, offline too).
+ */
+export function truckSellRow(scene: Phaser.Scene, y: number, w: number, res: string, onToggle: (on: boolean) => void): Row {
+  const art = useArt(scene);
+  const H = art ? 44 : 38;
+  const bw = 78;
+  const bh = SCREEN.button.h;
+  const line = scene.add.rectangle(PAD, y + H - 1, w - PAD * 2, 1, 0x000000, 0.18).setOrigin(0, 0);
+  const textX = art ? PAD + 40 : PAD + 2;
+  const extra: Phaser.GameObjects.GameObject[] = [];
+  if (art) extra.push(nine(scene, PAD + 2, y + 5, 32, 32, 'ui_slot'), icon(scene, PAD + 18, y + 21, resourceIcon(res)));
+  const name = createText(scene, textX, y + (art ? 4 : 5), RESOURCE_BY_ID[res]?.name ?? res);
+  const have = createText(scene, 0, y + (art ? 4 : 7), '', COLORS.muted, 9);
+  const price = createText(scene, textX, y + (art ? 24 : 21), '', '#f2c94c', 9);
+  let on = false;
+  const button = makeButton(scene, w - PAD - bw, y + (H - bh) / 2, bw, bh, '', () => onToggle(!on), { style: 'secondary', tapOnRelease: true });
+  return {
+    height: H,
+    objects: flat(line, ...extra, name, have, price, button),
+    update(state) {
+      on = autoSellOn(state, res);
+      have.setX(textX + name.width + 6).setText(`x${Math.floor(stockOf(state, res))}`);
+      const held = state.reserve[res];
+      const note = held ? 'kept for a Village order' : isFurniture(res) ? '' : 'spare only';
+      price.setText(`${fmtPrice(sellPrice(state, res))}c each${note ? ` · ${note}` : ''}`);
+      button.label.setText(on ? 'AUTO ON' : 'AUTO OFF');
+      button.setStyle(on ? 'active' : 'secondary').setEnabled(true);
     },
   };
 }
