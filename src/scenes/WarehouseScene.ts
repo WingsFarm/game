@@ -23,6 +23,8 @@ interface Cell {
   units: Phaser.GameObjects.GameObject[];
   count: UIText;
   bar: ProgressBar;
+  /** Padlock on product tags kept for City orders (the truck skips them). */
+  lock: Phaser.GameObjects.GameObject | null;
   x: number;
   y: number;
 }
@@ -192,8 +194,13 @@ export class WarehouseScene extends ScreenScene {
           : this.add.rectangle(ux + 1, uy, UNIT_W - 2, UNIT_H - 1, res.color).setOrigin(0, 1).setStrokeStyle(1, 0x000000, 0.4).setDepth(2),
       );
     }
-    onTap(this.add.zone(x + w / 2, y + rowH / 2, w, rowH).setDepth(5), () => this.showResource(res, x + w / 2, y));
-    return { resource: res, units, count, bar, x, y };
+    // Products: tapping toggles "Reserve for orders"; a padlock marks reserved ones.
+    const lock = res.kind !== 'product' ? null : useArt(this) ? icon(this, x + tagW - 6, y + 3, 'icon_lock').setScale(0.6).setDepth(5) : this.add.rectangle(x + tagW - 6, y + 4, 6, 6, 0xc4413a).setDepth(5);
+    onTap(this.add.zone(x + w / 2, y + rowH / 2, w, rowH).setDepth(5), () => {
+      if (res.kind === 'product') this.toggleReserve(res.id);
+      this.showResource(res, x + w / 2, y);
+    });
+    return { resource: res, units, count, bar, x, y, lock };
   }
 
   // --- Loading bay -------------------------------------------------------------------------------
@@ -266,8 +273,16 @@ export class WarehouseScene extends ScreenScene {
     const perMin = Math.round(rate * 60);
     const trend = perMin > 0 ? `+${perMin}/min` : perMin < 0 ? `${perMin}/min` : 'steady';
     const lines = [res.name, `${n} / ${cap}  ${trend}`];
-    if (res.kind === 'product') lines.push('The truck sells it');
+    if (res.kind === 'product') lines.push(state.reserve[res.id] ? 'Reserved for orders (tap: sell)' : 'The truck sells it (tap: reserve)');
     this.time.delayedCall(0, () => this.showTooltip(lines, x, y));
+  }
+
+  /** Reserve for orders: the truck won't sell this product. */
+  private toggleReserve(id: string) {
+    const r = this.ctx.state.reserve;
+    if (r[id]) delete r[id];
+    else r[id] = true;
+    this.ctx.save();
   }
 
   private showTruck(x: number, y: number) {
@@ -293,6 +308,7 @@ export class WarehouseScene extends ScreenScene {
       const shown = n <= 0 ? 0 : Math.max(1, Math.round((c.units.length * Math.min(n, cap)) / cap));
       c.units.forEach((u, i) => (u as unknown as Phaser.GameObjects.Components.Visible).setVisible(i < shown));
       c.count.setText(`${n}/${cap}`).setColor(full ? TEXT_FULL : PAPER_TEXT.title);
+      (c.lock as unknown as Phaser.GameObjects.Components.Visible | null)?.setVisible(!!state.reserve[c.resource.id]);
       c.bar.update(c.x + 24 + (this.cellW - 30) / 2 - 2, c.y + TAG_H - 6, n / cap, true, 4, n >= cap * 0.9 ? 'warn' : 'grow');
     }
 
@@ -303,10 +319,10 @@ export class WarehouseScene extends ScreenScene {
     if (!t) this.eta.setText('Nothing filling up').setColor(PAPER_TEXT.body);
     else if (t.seconds <= 0) this.eta.setText(`Full: ${RESOURCE_BY_ID[t.resource].name}`).setColor(TEXT_FULL);
     else this.eta.setText(`Full in ${formatClock(t.seconds)}: ${RESOURCE_BY_ID[t.resource].name}`).setColor(PAPER_TEXT.title);
-    this.eta.setY(viewTop + 15);
+    this.eta.setY(viewTop + 43); // under the HUD title bar
     if (this.etaBg) {
       resizeNine(this.etaBg, Math.ceil(this.eta.width) + 13, 18);
-      this.etaBg.setY(viewTop + 6);
+      this.etaBg.setY(viewTop + 34);
     }
 
     if (state.truck.trips > this.shownTrips) this.playTrip(state.truck.lastSale);

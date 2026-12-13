@@ -82,6 +82,9 @@ function migrate(saved: Partial<GameState>): GameState {
     day: { ...fresh.day, ...saved.day },
     weather: { ...fresh.weather, ...saved.weather },
     boost: { ...fresh.boost, ...saved.boost },
+    city: { ...fresh.city, ...saved.city, orders: Array.isArray(saved.city?.orders) ? saved.city.orders : [] },
+    reserve: { ...saved.reserve },
+    tutorial: { ...fresh.tutorial, ...saved.tutorial },
   };
   // Tree species update: "Unlock Oak" (which planted an oak plot) became the oak tree unlock; old saves
   // with oak plots keep oak unlocked.

@@ -7,7 +7,7 @@ import { UpgradeDef } from '../../config/upgrades';
 import { findStation } from '../../core/GameState';
 import { stationSpeed } from '../../core/stats';
 import { currentRecipe } from '../../core/systems/stationSystem';
-import { isRecipeLocked, isTreeLocked, recipeInputsMissing, recipeUnlock, treeUnlock } from '../../core/unlocks';
+import { isRecipeLocked, isTreeLocked, recipeCityLevel, recipeInputsMissing, recipeNeedsCity, recipeUnlock, treeUnlock } from '../../core/unlocks';
 import { plannedTree } from '../../core/systems/treeSystem';
 import { TreeDef } from '../../config/trees';
 import {
@@ -276,8 +276,10 @@ export function recipeListRow(
       }
       name.setColor(locked ? COLORS.muted : TEXT_STYLE.color);
       // Unlock order: say which material has to be unlocked first (button is disabled then).
-      const missing = locked ? recipeInputsMissing(state, r) : [];
-      time.setText(missing.length ? `${r.time}s · needs ${missing.map((m) => RESOURCE_BY_ID[m]?.name ?? m).join(', ')}` : `${r.time}s`);
+      const missing = locked ? recipeInputsMissing(state, r).map((m) => RESOURCE_BY_ID[m]?.name ?? m) : [];
+      // Some unlocks also need a City level (reputation from orders).
+      if (locked && recipeNeedsCity(state, r.id)) missing.push(`City Lv ${recipeCityLevel(r.id)}`);
+      time.setText(missing.length ? `${r.time}s · needs ${missing.join(', ')}` : `${r.time}s`);
       time.setColor(missing.length ? '#f2c94c' : COLORS.muted);
     },
   };

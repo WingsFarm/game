@@ -5,7 +5,9 @@ import { LocalStorageAdapter } from './platform/localStorageAdapter';
 import { SaveManager } from './platform/SaveManager';
 import { pixelPerfectZoom } from './render/pixelScale';
 import { COLORS } from './render/visuals';
+import { startAnalytics } from './platform/analytics';
 import { BootScene } from './scenes/BootScene';
+import { CityScene, RegionScene } from './scenes/CityScene';
 import { HudScene } from './scenes/HudScene';
 import { MapScene } from './scenes/MapScene';
 import { NightScene } from './scenes/NightScene';
@@ -24,6 +26,7 @@ if (params.has('reset')) {
 }
 
 const saves = new SaveManager(storage);
+startAnalytics();
 
 /** One screen scene per building, picked by building kind; scene key = building id. */
 const buildingScenes = Object.values(BUILDINGS).map((b) =>
@@ -56,7 +59,7 @@ const game = new Phaser.Game({
     preBoot: (g) => g.registry.set('saves', saves),
   },
   // Hud is last so it draws above whichever screen scene is running.
-  scene: [BootScene, new MapScene(), ...buildingScenes, HudScene, NightScene],
+  scene: [BootScene, new MapScene(), new CityScene(), new RegionScene(), ...buildingScenes, HudScene, NightScene],
 });
 
 window.addEventListener('resize', () => game.scale.setZoom(zoomForWindow()));

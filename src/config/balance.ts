@@ -206,8 +206,47 @@ export const BALANCE = {
     golden: { chance: 0.13, speed: 1.4, coinSeconds: 300, minCoins: 75, boostChance: 0.5, boost: { mult: 5, seconds: 30 } },
   },
 
+  /**
+   * City orders. An order pays the truck value of its items x a multiplier, plus reputation XP;
+   * XP raises the City level, which unlocks bigger orders, some recipes and the Map tab.
+   */
+  city: {
+    /** Active order slots at the start (more with the orderSlots upgrade). */
+    startSlots: 2,
+    /** Seconds until the next order while a slot is free; the first regular order comes after firstArrival. */
+    arrival: [45, 120] as [number, number],
+    firstArrival: 15,
+    /** Reward = truck value x a multiplier in this range (templates may narrow it). */
+    rewardMult: [1.5, 3] as [number, number],
+    /** Seconds to deliver (templates may override). */
+    deadline: [180, 480] as [number, number],
+    /** Share of the estimated production an order may ask for within its deadline, so it stays doable. */
+    feasibility: 0.6,
+    /** Share of a station type's time one order may count on (stations make other things too). */
+    stationShare: 0.5,
+    /** Seconds per log in the production estimate (growing, chopping, hauling). */
+    logSeconds: 4,
+    /** Template quantities grow by this much per City level above 1. */
+    qtyPerLevel: 0.25,
+    /** Reputation XP per coin of truck value in an order, at least minXp. */
+    xpPerCoin: 0.5,
+    minXp: 5,
+    /** XP from level L to L+1: base * L^exp. */
+    levelXp: { base: 40, exp: 1.5 },
+    /** City level that unlocks the Map tab. */
+    mapUnlockLevel: 5,
+    /** Recipe unlocks that also need a City level (recipe id -> level). */
+    recipeLevels: { table: 2, bench: 2, fence: 3, rockingChair: 3, roofKit: 4, bookshelf: 4, dresser: 5, cabinet: 5, picnicTable: 6 } as Record<string, number>,
+    /** Guaranteed first order once the first chair is made (tutorial). No deadline. */
+    tutorialOrder: { res: 'chair', qty: 1, reward: 40, xp: 25 },
+    /** Seconds between ad-paid order refreshes. */
+    refreshCooldown: 300,
+  },
+
   /** cost in coins at level 0. */
   upgrades: {
+    /** +1 City order slot per level. */
+    orderSlots: { cost: 300, costScale: 2.5, maxLevel: 3, perLevel: 1 },
     hireWorker: { cost: 15, costScale: 1.6, maxLevel: 40 },
     specialization: { cost: 150, costScale: 1, maxLevel: 1 },
     workerSpeed: { cost: 30, costScale: 1.55, maxLevel: 20, perLevel: 0.15 },

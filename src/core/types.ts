@@ -135,6 +135,42 @@ export interface WeatherState {
   seed: number;
 }
 
+/** A City order: deliver every item before `left` runs out (deadline 0 = no deadline). */
+export interface OrderState {
+  id: number;
+  /** Template id (config/orders.ts), or TUTORIAL_TEMPLATE. */
+  template: string;
+  customer: string;
+  items: { res: string; qty: number }[];
+  reward: number;
+  xp: number;
+  /** Optional diamond reward (special orders; paid once the diamond system exists). */
+  diamonds?: number;
+  /** Total seconds to deliver; 0 = none. */
+  deadline: number;
+  left: number;
+  /** Seconds since it was offered (analytics: time taken). */
+  age: number;
+}
+
+export interface CityState {
+  /** Reputation XP toward the next level, and the City level (from 1). */
+  xp: number;
+  level: number;
+  orders: OrderState[];
+  /** Seconds until a new order arrives (counts only while a slot is free). */
+  nextOrderIn: number;
+  nextId: number;
+  /** A new order arrived since the City screen was last opened (nav badge). */
+  unseen: boolean;
+  /** Seconds until an ad refresh is available again. */
+  refreshIn: number;
+  delivered: number;
+}
+
+/** Tutorial: waitChair -> openCity -> deliver -> explain -> done (core/city.ts). */
+export type TutorialStep = 'waitChair' | 'openCity' | 'deliver' | 'explain' | 'done';
+
 export interface GameState {
   version: number;
   /** Wall-clock ms of the last save (offline progress is measured from here). */
@@ -157,4 +193,8 @@ export interface GameState {
   weather: WeatherState;
   /** Sales income boost (golden birds): sale coins x mult while left > 0 (seconds). */
   boost: { mult: number; left: number };
+  city: CityState;
+  /** Products the truck won't sell (kept for City orders). */
+  reserve: Record<string, boolean>;
+  tutorial: { step: TutorialStep };
 }

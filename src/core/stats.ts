@@ -36,6 +36,9 @@ export const truckLoad = (s: GameState) => BALANCE.truck.load + sumEffect(s, (e)
 
 export const truckPriceMult = (s: GameState) => 1 + sumEffect(s, (e) => e.type === 'truckPrice');
 
+/** Active City order slots. */
+export const orderSlots = (s: GameState) => BALANCE.city.startSlots + sumEffect(s, (e) => e.type === 'orderSlots');
+
 /** Specialists get the bonus on their own tasks; generalists work at 1x. */
 export const roleMult = (w: WorkerState, kind: TaskKind) =>
   w.role && ROLE_BY_ID[w.role]?.tasks.includes(kind) ? BALANCE.specialistBonus : 1;

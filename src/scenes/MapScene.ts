@@ -4,11 +4,12 @@ import { HOME_ID, MAP_BUILDINGS, MAP_GROUND_Y, MAP_SCALE } from '../config/layou
 import { SCREEN } from '../config/screens';
 import { RESOURCE_BY_ID } from '../config/resources';
 import { buildingAlerts } from '../core/alerts';
+import { canDeliver, cityProgress, urgentOrder, xpToNext } from '../core/city';
 import { builtFloors, stationsIn } from '../core/GameState';
 import { formatClock, StockSampler, timeToFull } from '../core/storage';
 import { dayProgress } from '../core/systems/daySystem';
 import { weatherIntensity } from '../core/systems/weatherSystem';
-import { Phase, WeatherKind, WorkerState } from '../core/types';
+import { GameState, Phase, WeatherKind, WorkerState } from '../core/types';
 import { daylight, Daylight, landGlow, mix, skyBand, skyTint } from '../render/daylight';
 import { createGroup } from '../render/shapes';
 import { createText, UIText } from '../render/text';
@@ -94,6 +95,9 @@ export class MapScene extends ScreenScene {
   /** Placeholder mode: per-floor window strips. */
   private floorWindows = new Map<string, Phaser.GameObjects.Rectangle[]>();
   private eta!: UIText;
+  /** Order card on the soil: the most urgent City order, or the next goal. Tap -> City. */
+  private orderTitle!: UIText;
+  private orderLine!: UIText;
   private art = false;
 
   // Sky
@@ -333,28 +337,34 @@ export class MapScene extends ScreenScene {
     }
     this.dayLabel = createText(this, 32, 17, '', art ? PAPER_TEXT.title : '#ffffff').setOrigin(0, 0.5).setDepth(11);
     this.dayBar = new ProgressBar(this, 46, 4, 'chop');
-    // Hint + legend, on the soil under the town.
+    // Order card on the soil under the town (tap -> City); the warehouse ETA under it.
     const cy = G + 70;
-    if (art) nine(this, 10, cy - 22, W - 20, 64, 'ui_panel_popup').setDepth(10);
-    else this.add.rectangle(10, cy - 22, W - 20, 64, COLORS.uiChip).setOrigin(0, 0).setDepth(10);
-    createText(this, W / 2, cy - 10, 'Tap a building to enter', art ? PAPER_TEXT.body : '#ffffff').setOrigin(0.5, 0.5).setDepth(11);
-    this.legend(W / 2, cy + 2, art);
+    const card = art ? nine(this, 10, cy - 22, W - 20, 64, 'ui_panel_popup') : this.add.rectangle(10, cy - 22, W - 20, 64, COLORS.uiChip).setOrigin(0, 0);
+    card.setDepth(10);
+    if (art) kitIcon(this, 28, cy - 2, 'icon_nav_city').setDepth(11);
+    this.orderTitle = createText(this, 44, cy - 10, '', art ? PAPER_TEXT.title : '#ffffff').setOrigin(0, 0.5).setDepth(11);
+    this.orderLine = createText(this, 44, cy + 6, '', art ? PAPER_TEXT.body : '#ffffff', 8).setOrigin(0, 0.5).setDepth(11);
+    createText(this, W - 20, cy - 2, '›', art ? PAPER_TEXT.title : '#ffffff', 16).setOrigin(1, 0.5).setDepth(11);
+    onTap(this.add.zone(W / 2, cy + 10, W - 20, 64).setDepth(12), () => this.goTo('city'));
     this.eta = createText(this, W / 2, cy + 28, '', PAPER_TEXT.title, 8).setOrigin(0.5, 0.5).setDepth(11);
   }
 
-  private legend(cx: number, y: number, art: boolean) {
-    const items: [keyof MapIcons, string][] = [
-      ['idle', 'idle'],
-      ['full', 'full'],
-      ['upgrade', 'upgrade'],
-    ];
-    let x = cx - 100;
-    for (const [kind, label] of items) {
-      if (art) kitIcon(this, x, y + 6, STATUS_ICONS[kind]).setDepth(11);
-      else this.icon(kind, x, y + 6).setDepth(11);
-      createText(this, x + 10, y, label, art ? PAPER_TEXT.title : '#ffffff').setOrigin(0, 0).setDepth(11);
-      x += 72;
+  /** Order card text: the most urgent order, else the next goal. */
+  private refreshOrderCard(state: GameState) {
+    const o = urgentOrder(state);
+    if (o) {
+      const items = o.items.map((i) => `${Math.min(state.stock[i.res] ?? 0, i.qty)}/${i.qty} ${RESOURCE_BY_ID[i.res]?.name ?? i.res}`).join(' · ');
+      const ready = canDeliver(state, o);
+      this.orderTitle.setText(ready ? `${o.customer}: ready to deliver!` : `${o.customer} order · ${o.reward}c`);
+      this.orderLine.setText(o.deadline ? `${items} · ${formatClock(Math.max(0, o.left))}` : items);
+      return;
     }
+    const goal =
+      state.tutorial.step === 'waitChair'
+        ? 'Make your first chair in the Workshop'
+        : `Reach City level ${state.city.level + 1}  (${state.city.xp}/${xpToNext(state.city.level)} rep)`;
+    this.orderTitle.setText('Next goal');
+    this.orderLine.setText(state.tutorial.step === 'waitChair' ? goal : `${goal} · ${Math.round(cityProgress(state) * 100)}%`);
   }
 
   /** Placeholder status icon centered on (x, y). */
@@ -483,15 +493,14 @@ export class MapScene extends ScreenScene {
     // Status bubbles, warehouse ETA, day card.
     for (const [id, icons] of Object.entries(this.icons)) {
       const a = buildingAlerts(state, id);
-      const shown = (['full', 'idle', 'upgrade'] as const).filter((k) => a[k]);
-      (['idle', 'full', 'upgrade'] as const).forEach((k) => icons[k].setVisible(a[k]));
-      const cx = MAP_BUILDINGS[id].x + MAP_BUILDINGS[id].w / 2;
-      const step = useArt(this) ? 24 : 15;
-      shown.forEach((k, i) => (icons[k].x = Math.round(cx + (i - (shown.length - 1) / 2) * step)));
+      // One bubble per building, by priority: full > idle > upgrade.
+      const top = (['full', 'idle', 'upgrade'] as const).find((k) => a[k]);
+      (['idle', 'full', 'upgrade'] as const).forEach((k) => icons[k].setVisible(k === top));
     }
+    this.refreshOrderCard(state);
     const sampler = this.registry.get('sampler') as StockSampler | undefined;
     const t = sampler ? timeToFull(state, sampler.rates()) : null;
-    this.eta.setText(!t ? '' : t.seconds <= 0 ? `Storage FULL: ${RESOURCE_BY_ID[t.resource].name}` : `Storage full in ${formatClock(t.seconds)}`);
+    this.eta.setText(!t ? '' : t.seconds <= 0 ? `Warehouse FULL: ${RESOURCE_BY_ID[t.resource].name}` : `Warehouse full in ${formatClock(t.seconds)}`);
     this.eta.setColor(t && t.seconds <= 0 ? '#b3261e' : PAPER_TEXT.body);
     const day = state.day;
     this.dayLabel.setText(day.phase === 'day' ? `Day ${day.count}` : `Night ${day.count}`);

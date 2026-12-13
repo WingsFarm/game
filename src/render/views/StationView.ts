@@ -27,7 +27,7 @@ export function statusText(s: StationStatus, workers: number, auto = false): { t
     case 'waiting':
       return { text: `Needs ${resName(s.resource)}`, color: '#f2c94c' };
     case 'full':
-      return { text: `Storage full: ${resName(s.resource)}`, color: COLORS.full };
+      return { text: `Warehouse full: ${resName(s.resource)}`, color: COLORS.full };
     case 'dockFull':
       return { text: 'Dock full', color: COLORS.full };
     case 'noRecipe':

@@ -292,6 +292,9 @@ export const RESOURCE_ICONS: Record<string, string> = {
 /** Bottom nav icon per nav id (config/screens.ts NAV + 'workers'). A new building adds one line. */
 export const NAV_ICONS: Record<string, string> = {
   map: 'icon_nav_map',
+  city: 'icon_nav_city',
+  region: 'icon_nav_region',
+  shop: 'icon_nav_shop',
   forest: 'icon_nav_forest',
   sawmill: 'icon_nav_sawmill',
   workshop: 'icon_nav_workshop',

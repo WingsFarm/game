@@ -13,7 +13,7 @@ import { GameState } from './types';
 export interface BuildingAlerts {
   /** Idle / bottleneck: a station waiting for input or without workers, trees nobody chops, stumps nobody replants, piles nobody hauls. */
   idle: boolean;
-  /** Storage full: production stopped because the warehouse (or dock) is full. */
+  /** Warehouse full: production stopped because the warehouse (or dock) is full. */
   full: boolean;
   /** An upgrade for this building is affordable. */
   upgrade: boolean;

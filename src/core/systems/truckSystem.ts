@@ -16,6 +16,7 @@ export function updateTruck(state: GameState, dt: number) {
   let room = truckLoad(state);
   let coins = 0;
   for (const p of PRODUCTS) {
+    if (state.reserve[p.id]) continue; // kept for City orders
     const n = Math.min(room, stockOf(state, p.id));
     if (n <= 0) continue;
     addStock(state, p.id, -n);

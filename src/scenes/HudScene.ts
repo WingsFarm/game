@@ -4,10 +4,12 @@ import { BUILDINGS, stationSlots } from '../config/buildings';
 import { RecipeDef, recipesFor } from '../config/recipes';
 import { RESOURCE_BY_ID, RESOURCE_GROUPS, RESOURCES } from '../config/resources';
 import { ROLES } from '../config/roles';
-import { NAV, RES, SCREEN } from '../config/screens';
+import { BUILDING_ORDER, NAV, RES, SCREEN } from '../config/screens';
 import { STATION_TYPES } from '../config/stations';
 import { UPGRADES } from '../config/upgrades';
 import { buildingAlerts } from '../core/alerts';
+import { cityBadge, cityOpened, finishTutorial, mapUnlocked } from '../core/city';
+import { onGameEvent } from '../core/events';
 import { changeRole, findStation, rolesUnlocked } from '../core/GameState';
 import { applyOfflineProgress, OfflineReport } from '../core/offline';
 import { StockSampler } from '../core/storage';
@@ -19,7 +21,7 @@ import { GameState, PlotState } from '../core/types';
 import { GameContext, getContext } from '../GameContext';
 import { createText, UIText } from '../render/text';
 import { Button, makeButton } from '../render/ui/Button';
-import { icon, PAPER_TEXT, panel, useArt } from '../render/ui/skin';
+import { icon, nine, PAPER_TEXT, panel, useArt } from '../render/ui/skin';
 import { currentRecipeRow, recipeListRow, recipeRow, roleRow, Row, sectionRow, stationUpgradeRow, textRow, treeListRow, upgradeRow } from '../render/ui/rows';
 import { GROWN, STUMP, TREES, treesFor } from '../config/trees';
 import { growthProgress, plannedTree, plantTree } from '../core/systems/treeSystem';
@@ -84,6 +86,12 @@ export class HudScene extends Phaser.Scene {
   private art = false;
   private navButtons: Record<string, Button> = {};
   private upgradesButton!: Button;
+  /** Inside a building: back to Base, ‹ title › to step through buildings. */
+  private titleBar!: { objects: Phaser.GameObjects.GameObject[]; title: UIText; base: Button; prev: Button; next: Button };
+  /** Red dot on the City tab; pointer above it during the tutorial. */
+  private cityBadge!: Phaser.GameObjects.Container;
+  private tutorialArrow!: Phaser.GameObjects.Container;
+  private explainShown = false;
   private sheet: { spec: SheetSpec; key: string; container: Phaser.GameObjects.Container; rows: Row[]; top: number; scroll: SheetScroll | null } | null = null;
   private popup: Phaser.GameObjects.Container | null = null;
   private sampler = new StockSampler();
@@ -106,11 +114,14 @@ export class HudScene extends Phaser.Scene {
       icon: 'icon_upgrade',
       iconPos: 'left',
     });
+    this.buildTitleBar();
+    this.buildCityBadge();
 
     this.registry.set('uiBlocks', (x: number, y: number) => {
       if (this.popup) return true;
       if (y < SCREEN.topBarH || y >= SCREEN.nav.y) return true;
       if (this.sheet && y >= this.sheet.top) return true;
+      if (this.inBuilding() && y < SCREEN.view.y + 32) return true; // title bar
       const b = this.upgradesButton.bg;
       return b.visible && x >= b.x && x < b.x + b.width && y >= b.y && y < b.y + b.height;
     });
@@ -126,6 +137,11 @@ export class HudScene extends Phaser.Scene {
     const onGoto = (id: string) => (id === 'workers' ? this.toggleSheet({ kind: 'workers' }) : this.goTo(id));
     const onStation = (id: string) => this.openSheet({ kind: 'station', id });
     const onPlot = (id: number) => this.openSheet({ kind: 'plot', id });
+    // Level-up toast.
+    const offEvents = onGameEvent((name, data) => {
+      if (name === 'city_level_up') this.toast(`City level ${data.level}! Bigger orders and new unlocks`);
+    });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, offEvents);
     this.game.events.on(Phaser.Core.Events.RESUME, onResume);
     this.game.events.on('ui:goto', onGoto);
     this.game.events.on('ui:station', onStation);
@@ -152,11 +168,17 @@ export class HudScene extends Phaser.Scene {
       this.nextSample = sim.time + 1;
     }
     this.updateTopBar(state);
-    for (const n of NAV) this.navButtons[n.id].setStyle(n.id === this.screenId ? 'active' : 'secondary');
+    // Building screens belong to Base.
+    const tab = this.inBuilding() ? 'map' : this.screenId;
+    for (const n of NAV) this.navButtons[n.id].setStyle(n.id === tab ? 'active' : 'secondary');
     this.navButtons.workers.setStyle(this.sheet?.spec.kind === 'workers' ? 'active' : 'secondary');
-    const inBuilding = this.screenId !== 'map';
-    this.upgradesButton.setVisible(inBuilding);
+    this.updateLockedTabs(state);
+    const inBuilding = this.inBuilding();
+    this.upgradesButton.setVisible(inBuilding || this.screenId === 'city');
     if (inBuilding) this.upgradesButton.setStyle(buildingAlerts(state, this.screenId).upgrade ? 'primary' : 'secondary');
+    else this.upgradesButton.setStyle('secondary');
+    this.updateTitleBar();
+    this.updateTutorial(state);
     if (this.sheet) {
       const key = this.sheetKey(this.sheet.spec);
       if (key !== this.sheet.key) this.openSheet(this.sheet.spec, false, this.sheet.scroll?.scroll ?? 0);
@@ -168,7 +190,14 @@ export class HudScene extends Phaser.Scene {
 
   // --- Screens ---------------------------------------------------------------------------
 
+  private inBuilding() {
+    return BUILDING_ORDER.includes(this.screenId);
+  }
+
   private goTo(id: string) {
+    if (id === 'region' && !mapUnlocked(this.ctx.state)) return this.toast(`Map unlocks at City level ${BALANCE.city.mapUnlockLevel}`);
+    if (id === 'shop' && !this.scene.get('shop')) return this.toast('Shop coming soon');
+    if (id === 'city') cityOpened(this.ctx.state);
     if (id === this.screenId) return;
     this.closeSheet();
     this.scene.stop(this.screenId);
@@ -231,8 +260,8 @@ export class HudScene extends Phaser.Scene {
   private buildNav() {
     const { y, h } = SCREEN.nav;
     panel(this, 0, y, W, h, 'nav');
-    // The workers' house: hire workers and assign roles (opens a sheet, not a screen).
-    const items = [...NAV, { id: 'workers', label: 'House' }];
+    // Workers: hire workers, roles and worker upgrades (a sheet, not a screen). Shop: a screen once it exists.
+    const items = [...NAV, { id: 'workers', label: 'Workers' }, { id: 'shop', label: 'Shop' }];
     const bw = W / items.length;
     items.forEach((n, i) => {
       const onPress = n.id === 'workers' ? () => this.toggleSheet({ kind: 'workers' }) : () => this.goTo(n.id);
@@ -243,6 +272,107 @@ export class HudScene extends Phaser.Scene {
         textSize: this.art ? 9 : undefined,
       });
     });
+  }
+
+  /** Map (City level) and Shop (until a 'shop' scene exists) show a padlock and dim. */
+  private updateLockedTabs(state: GameState) {
+    const locked: Record<string, boolean> = { region: !mapUnlocked(state), shop: !this.scene.get('shop') };
+    for (const [id, on] of Object.entries(locked)) {
+      const b = this.navButtons[id];
+      if (!b) continue;
+      b.icon?.setFrame(on ? 'icon_lock' : NAV_ICONS[id]);
+      b.label.setAlpha(on ? 0.55 : 1);
+      b.icon?.setAlpha(on ? 0.7 : 1);
+    }
+  }
+
+  private buildCityBadge() {
+    const b = this.navButtons.city.bg;
+    const bw = b.displayWidth; // art buttons are NineSlices scaled down from kit px
+    const x = b.x + bw - 9;
+    const y = b.y + 7;
+    const dot = this.add.circle(0, 0, 6, 0xc4413a).setStrokeStyle(1, 0x21101b);
+    const mark = createText(this, 0, 0, '!', '#ffffff', 8).setOrigin(0.5, 0.5);
+    this.cityBadge = this.add.container(x, y, [dot, mark]).setDepth(50).setVisible(false);
+    this.tweens.add({ targets: this.cityBadge, scale: { from: 1, to: 1.2 }, duration: 450, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    // Tutorial pointer above the City tab.
+    const cx = b.x + bw / 2;
+    const arrow = this.add.triangle(0, 0, -7, -6, 7, -6, 0, 4, 0xefc65a).setStrokeStyle(1, 0x21101b);
+    const label = createText(this, 0, -16, 'A customer is waiting!', '#efc65a', 8).setOrigin(0.5, 0.5);
+    const shade = this.add.rectangle(0, -16, label.width + 10, 13, 0x21101b, 0.85);
+    this.tutorialArrow = this.add.container(Phaser.Math.Clamp(cx, label.width / 2 + 8, W - label.width / 2 - 8), SCREEN.nav.y - 4, [shade, label, arrow]).setDepth(60).setVisible(false);
+    arrow.x = cx - this.tutorialArrow.x;
+    this.tweens.add({ targets: this.tutorialArrow, y: SCREEN.nav.y - 9, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+  }
+
+  /** Back-to-Base button and ‹ Building › stepper at the top of building screens. */
+  private buildTitleBar() {
+    const y = SCREEN.view.y + 6;
+    const base = makeButton(this, 6, y, 54, 22, 'Base', () => this.goTo('map'), { style: 'secondary', icon: 'icon_nav_map', iconPos: 'left', textSize: 8 });
+    const step = (d: number) => {
+      const i = BUILDING_ORDER.indexOf(this.screenId);
+      this.goTo(BUILDING_ORDER[(i + d + BUILDING_ORDER.length) % BUILDING_ORDER.length]);
+    };
+    const prev = makeButton(this, 66, y, 22, 22, '<', () => step(-1), { style: 'secondary' });
+    const next = makeButton(this, 196, y, 22, 22, '>', () => step(1), { style: 'secondary' });
+    const plate = this.art ? nine(this, 90, y, 104, 22, 'ui_panel_popup') : this.add.rectangle(90, y, 104, 22, COLORS.uiChip).setOrigin(0, 0);
+    const title = createText(this, 142, y + 11, '', this.art ? PAPER_TEXT.title : '#ffffff').setOrigin(0.5, 0.5);
+    const objects = [...base.objects, ...prev.objects, ...next.objects, plate, title];
+    for (const o of objects) (o as unknown as Phaser.GameObjects.Components.Depth).setDepth?.(40);
+    this.titleBar = { objects, title, base, prev, next };
+  }
+
+  private updateTitleBar() {
+    const show = this.inBuilding();
+    for (const o of this.titleBar.objects) (o as unknown as Phaser.GameObjects.Components.Visible).setVisible(show);
+    if (show) this.titleBar.title.setText(BUILDINGS[this.screenId].name);
+  }
+
+  /** City badge, tutorial pointer to the City tab, and the "how orders work" popup after the first delivery. */
+  private updateTutorial(state: GameState) {
+    this.cityBadge.setVisible(this.screenId !== 'city' && cityBadge(state));
+    this.tutorialArrow.setVisible(state.tutorial.step === 'openCity' && this.screenId !== 'city' && !this.popup);
+    if (state.tutorial.step === 'explain' && !this.popup && !this.explainShown) {
+      this.explainShown = true;
+      this.showMessage('First order delivered!', [
+        'City orders pay more than the truck,',
+        'and give Reputation. Reputation raises',
+        'your City level: bigger orders, new',
+        'products, and later the Map.',
+        'Tip: Reserve products in the Warehouse',
+        'so the truck keeps them for orders.',
+      ], () => {
+        finishTutorial(this.ctx.state);
+        this.ctx.save();
+      });
+    }
+  }
+
+  /** Short message above the nav that fades out. */
+  private toast(text: string) {
+    const t = createText(this, W / 2, SCREEN.nav.y - 18, text, '#ffffff', 8).setOrigin(0.5, 0.5).setDepth(1001);
+    const bg = this.add.rectangle(W / 2, SCREEN.nav.y - 18, t.width + 14, 16, 0x21101b, 0.9).setDepth(1000);
+    this.tweens.add({ targets: [t, bg], alpha: 0, delay: 1600, duration: 400, onComplete: () => (t.destroy(), bg.destroy()) });
+  }
+
+  /** Modal card with a title, a few lines and an OK button. */
+  private showMessage(titleText: string, lines: string[], onOk: () => void) {
+    this.popup?.destroy();
+    this.destroySheet();
+    const w = 280;
+    const h = 48 + lines.length * 12 + 34;
+    const top = SCREEN.height / 2 - h / 2;
+    const ink = this.art ? PAPER_TEXT : { title: undefined, body: COLORS.muted, highlight: '#f2c94c' };
+    const dim = this.add.rectangle(0, 0, W, SCREEN.height, 0x000000, 0.55).setOrigin(0, 0).setInteractive();
+    const box = panel(this, W / 2 - w / 2, top, w, h, 'popup');
+    const title = createText(this, W / 2, top + 12, titleText, ink.title).setOrigin(0.5, 0);
+    const body = lines.map((l, i) => createText(this, W / 2, top + 34 + i * 12, l, ink.body, 8).setOrigin(0.5, 0));
+    const ok = makeButton(this, W / 2 - 34, top + h - 32, 68, 24, 'OK', () => {
+      this.popup?.destroy();
+      this.popup = null;
+      onOk();
+    });
+    this.popup = this.add.container(0, 0, [dim, box, title, ...body, ...ok.objects]).setDepth(1000);
   }
 
   // --- Bottom sheets ---------------------------------------------------------------------
@@ -283,15 +413,15 @@ export class HudScene extends Phaser.Scene {
     };
     let title = '';
     if (spec.kind === 'upgrades') {
-      title = `${BUILDINGS[spec.building].name} upgrades`;
+      title = `${BUILDINGS[spec.building]?.name ?? 'City'} upgrades`;
       for (const def of sheetUpgrades(state, spec.building)) add(upgradeRow(this, y, W, def, () => this.buy(def.id)));
-      if (BUILDINGS[spec.building].kind === 'plots') add(textRow(this, y, () => 'Tap the tag under a tree to pick what grows there.'));
-      if (BUILDINGS[spec.building].kind === 'processor') {
+      if (BUILDINGS[spec.building]?.kind === 'plots') add(textRow(this, y, () => 'Tap the tag under a tree to pick what grows there.'));
+      if (BUILDINGS[spec.building]?.kind === 'processor') {
         const auto = stationSlots(spec.building).some((sl) => STATION_TYPES[sl.type].auto);
         add(textRow(this, y, () => (auto ? 'Tap a station to pick what it makes and upgrade it.' : 'Tap a station name to pick its recipe and upgrade it.')));
       }
     } else if (spec.kind === 'workers') {
-      title = 'House';
+      title = 'Workers';
       add(textRow(this, y, (s) => {
         const gen = s.workers.filter((w) => !w.role).length;
         if (!s.workers.length) return 'No workers yet. Hire one below.';

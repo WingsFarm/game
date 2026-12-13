@@ -1,3 +1,4 @@
+import { BALANCE } from '../config/balance';
 import { isLockedResource } from '../config/products';
 import { RECIPE_BY_ID, RecipeDef, RECIPES } from '../config/recipes';
 import { TREES } from '../config/trees';
@@ -39,8 +40,14 @@ export function isResourceUnlocked(state: GameState, resource: string): boolean 
 /** Inputs of a recipe nothing unlocked can make yet: unlock those first (e.g. Beam before Table Top). */
 export const recipeInputsMissing = (state: GameState, r: RecipeDef) => Object.keys(r.input).filter((res) => !isResourceUnlocked(state, res));
 
-/** For an unlockRecipe upgrade: may it be bought (every input is already in play)? */
+/** City level a recipe unlock also needs (0 = none). */
+export const recipeCityLevel = (recipeId: string) => BALANCE.city.recipeLevels[recipeId] ?? 0;
+
+/** The City level is still below what this recipe's unlock needs. */
+export const recipeNeedsCity = (state: GameState, recipeId: string) => state.city.level < recipeCityLevel(recipeId);
+
+/** For an unlockRecipe upgrade: may it be bought (every input is already in play, City level reached)? */
 export const recipeUnlockReady = (state: GameState, recipeId: string) => {
   const r = RECIPE_BY_ID[recipeId];
-  return !r || recipeInputsMissing(state, r).length === 0;
+  return !r || (recipeInputsMissing(state, r).length === 0 && !recipeNeedsCity(state, recipeId));
 };

@@ -18,13 +18,14 @@ export type UpgradeEffect =
   | { type: 'buildingSpeed'; building: string; perLevel: number } // +x% station speed in a building
   | { type: 'storage'; perLevel: number } // warehouse level (capacity, see BALANCE.storage)
   | { type: 'truckLoad'; perLevel: number } // +x products per truck trip
-  | { type: 'truckPrice'; perLevel: number }; // +x% sell price
+  | { type: 'truckPrice'; perLevel: number } // +x% sell price
+  | { type: 'orderSlots'; perLevel: number }; // +x active City order slots
 
 export interface UpgradeDef {
   id: string;
   name: string;
   desc: string;
-  /** Bottom sheet that lists it: a building id, 'workers', 'recipes' (station pop-up) or 'trees' (plot pop-up). */
+  /** Bottom sheet that lists it: a building id, 'city', 'workers', 'recipes' (station pop-up) or 'trees' (plot pop-up). */
   sheet: string;
   /** Bought from the button in the building's next empty station slot / plot bed, not listed in the sheet. */
   slotButton?: boolean;
@@ -45,6 +46,8 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'workerSpeed', name: 'Worker Speed', desc: 'Walk faster', sheet: 'workers', ...B.workerSpeed, effect: { type: 'workerSpeed', perLevel: B.workerSpeed.perLevel } },
   { id: 'carryCapacity', name: 'Carry Capacity', desc: '+1 per trip', sheet: 'workers', ...B.carryCapacity, effect: { type: 'carryCapacity', perLevel: B.carryCapacity.perLevel } },
   { id: 'specialization', name: 'Specialization', desc: 'Assign worker roles', sheet: 'workers', ...B.specialization, effect: { type: 'unlockRoles' } },
+
+  { id: 'orderSlots', name: 'Order Board', desc: '+1 City order slot', sheet: 'city', ...B.orderSlots, effect: { type: 'orderSlots', perLevel: B.orderSlots.perLevel } },
 
   { id: 'chopSpeed', name: 'Better Axe', desc: 'Chop faster', sheet: 'forest', ...B.chopSpeed, effect: { type: 'chopSpeed', perLevel: B.chopSpeed.perLevel } },
   { id: 'treeGrowth', name: 'Tree Growth', desc: 'Trees grow faster', sheet: 'forest', ...B.treeGrowth, effect: { type: 'growthSpeed', perLevel: B.treeGrowth.perLevel } },

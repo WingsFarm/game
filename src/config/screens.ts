@@ -22,11 +22,16 @@ export const SCREEN = {
   button: { w: 60, h: 24 },
 };
 
-/** Bottom nav: screen id -> label. Screen ids are 'map' or building ids (buildings.ts). */
+/**
+ * Bottom nav: screen id -> label. 'map' is the Base street (scene key kept), 'city' the orders screen,
+ * 'region' the Map (locked until a City level). HudScene adds Workers (a sheet) and Shop after these.
+ * Buildings have no tab: tap them on the Base street.
+ */
 export const NAV: { id: string; label: string }[] = [
-  { id: 'map', label: 'Town' },
-  { id: 'forest', label: 'Forest' },
-  { id: 'sawmill', label: 'Sawmill' },
-  { id: 'workshop', label: 'Workshop' },
-  { id: 'warehouse', label: 'Storage' },
+  { id: 'map', label: 'Base' },
+  { id: 'city', label: 'City' },
+  { id: 'region', label: 'Map' },
 ];
+
+/** Building screens in street order: the ‹ › arrows in a building step through these. */
+export const BUILDING_ORDER = ['forest', 'sawmill', 'workshop', 'warehouse'];
