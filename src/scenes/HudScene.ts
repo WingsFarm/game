@@ -415,7 +415,7 @@ export class HudScene extends Phaser.Scene {
     if (spec.kind === 'upgrades') {
       title = `${BUILDINGS[spec.building]?.name ?? 'City'} upgrades`;
       for (const def of sheetUpgrades(state, spec.building)) add(upgradeRow(this, y, W, def, () => this.buy(def.id)));
-      if (BUILDINGS[spec.building]?.kind === 'plots') add(textRow(this, y, () => 'Tap the tag under a tree to pick what grows there.'));
+      if (BUILDINGS[spec.building]?.kind === 'plots') add(textRow(this, y, () => 'Tap the sign on a plot to pick what grows there.'));
       if (BUILDINGS[spec.building]?.kind === 'processor') {
         const auto = stationSlots(spec.building).some((sl) => STATION_TYPES[sl.type].auto);
         add(textRow(this, y, () => (auto ? 'Tap a station to pick what it makes and upgrade it.' : 'Tap a station name to pick its recipe and upgrade it.')));

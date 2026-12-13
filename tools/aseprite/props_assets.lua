@@ -494,6 +494,59 @@ return function(W)
       c:outline('ink')
     end)
   end
+  -- Logs lying sideways (next to the stump, and stacked in the log pile): bark on top, cut end right.
+  for _, id in ipairs({ 'pine', 'birch', 'oak', 'maple' }) do
+    local sp = SPECIES[id]
+    add('forest', 'prop_log_' .. id, 12, 5, nil, id:sub(1, 1):upper() .. id:sub(2) .. ' log lying sideways (log pile)', function(c)
+      for x = 1, 8 do
+        c:px(x, 1, sp.bark[1]); c:px(x, 2, sp.bark[2]); c:px(x, 3, sp.bark[3])
+        if sp.marks and x % 3 == 1 then c:px(x, 2, sp.marks) end
+      end
+      c:rect(9, 1, 2, 3, sp.cut[1]); c:px(10, 2, sp.cut[2])        -- end grain with a ring
+      c:outline('ink')
+    end)
+  end
+  -- Background trees: small, dark and gray-green so they read as scenery, not plots (no outline).
+  add('forest', 'prop_fr_far', 7, 11, nil, 'Background pine: small dark silhouette (scenery)', function(c)
+    for y = 0, 8 do
+      local half = math.floor(y / 3) + (y % 3 == 2 and 1 or 0)
+      for x = 3 - half, 3 + half do c:px(x, y, x <= 3 and 'gray' or 'green_xd') end
+    end
+    c:vline(3, 9, 2, 'plum')
+  end)
+  add('forest', 'prop_fr_far_round', 9, 10, nil, 'Background leafy tree: small dark silhouette (scenery)', function(c)
+    c:disc(4.5, 4, 3.8, 'green_xd'); c:disc(3.5, 3.2, 2, 'gray')
+    c:vline(4, 7, 3, 'plum')
+  end)
+  -- Foreground path workers walk along, the log pile's cart and sign, the plot stake.
+  add('forest', 'prop_fr_path', 16, 12, nil, 'Dirt path along the bottom (tiles horizontally)', function(c)
+    c:rect(0, 1, 16, 10, 'wood_lt'); c:hline(0, 0, 16, 'green_dk'); c:hline(0, 1, 16, 'wood')
+    c:hline(0, 11, 16, 'green_dk')
+    for _, p in ipairs({ { 2, 4 }, { 9, 3 }, { 13, 7 }, { 5, 8 } }) do c:px(p[1], p[2], 'oak'); c:px(p[1] + 1, p[2], 'oak') end
+    c:px(11, 5, 'gray_lt'); c:px(3, 6, 'cream'); c:px(7, 9, 'gray')
+  end)
+  add('forest', 'prop_fr_cart', 24, 14, nil, 'Log cart next to the log pile', function(c)
+    c:rect(2, 4, 18, 5, 'wood'); c:hline(2, 4, 18, 'wood_lt'); c:hline(2, 8, 18, 'wood_dk')
+    c:vline(7, 4, 5, 'wood_md'); c:vline(14, 4, 5, 'wood_md')
+    c:hline(19, 5, 4, 'wood_md'); c:px(23, 4, 'wood_md')              -- handle
+    c:disc(7, 10.5, 3, 'wood_dk'); c:disc(7, 10.5, 1.5, 'wood_md'); c:px(7, 10, 'gray_lt')
+    c:outline('ink')
+  end)
+  add('forest', 'prop_fr_sign', 18, 14, nil, 'Board on a post by the log pile (count / FULL written on it)', function(c)
+    c:rect(8, 8, 2, 6, 'wood_md')
+    c:rect(0, 0, 18, 9, 'paper'); c:hline(0, 0, 18, 'paper_lt'); c:hline(0, 8, 18, 'paper_dk'); c:vline(17, 0, 9, 'paper_dk')
+    c:outline('ink')
+  end)
+  add('forest', 'prop_fr_stake', 12, 16, nil, 'Plot stake: a small board on a peg (the tree icon goes on it)', function(c)
+    c:rect(5, 9, 2, 7, 'wood_md'); c:px(5, 15, 'wood_dk')
+    c:rect(0, 0, 12, 10, 'paper'); c:hline(0, 9, 12, 'paper_dk'); c:vline(11, 0, 10, 'paper_dk')
+    c:outline('ink')
+  end)
+  add('forest', 'prop_fr_bed_bare', 26, 5, nil, 'Locked plot: a bare patch of dirt (price shown on it)', function(c)
+    c:round(0, 1, 26, 4, 1, 'wood_md')
+    c:hline(2, 1, 22, 'wood'); for _, x in ipairs({ 4, 11, 17, 22 }) do c:px(x, 3, 'wood_dk') end
+    c:px(8, 2, 'gray_lt'); c:px(19, 2, 'gray')
+  end)
   -- Ground: grass edge over each terrace, meadow and dirt fills, plot beds, decor.
   add('forest', 'prop_fr_grass', 16, 6, nil, 'Terrace edge: grass with tufts (tiles horizontally)', function(c)
     for _, t in ipairs({ { 1, 1 }, { 4, 0 }, { 7, 2 }, { 10, 0 }, { 13, 1 } }) do c:vline(t[1], t[2], 3 - t[2], 'green_lt') end

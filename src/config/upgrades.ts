@@ -70,7 +70,7 @@ export const UPGRADES: UpgradeDef[] = [
       id: `tree_${t.id}`,
       name: t.name,
       desc: `Unlock tree: ${t.name}`,
-      sheet: 'trees',
+      sheet: t.building,
       cost: t.unlockCost!,
       costScale: 1,
       maxLevel: 1,

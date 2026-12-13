@@ -206,6 +206,17 @@ Sprite colors are sampled from the lumberjack sheet; ui colors extend it (warm w
 | `prop_saw_blade_2` | 18x18 | Circular saw blade, spin frame 2 |
 | `prop_saw_blade_3` | 18x18 | Circular saw blade, spin frame 3 |
 | `prop_log_side` | 18x8 | Log lying on its side (fed into the saw) |
+| `prop_log_pine` | 12x5 | Pine log lying sideways (log pile) |
+| `prop_log_birch` | 12x5 | Birch log lying sideways (log pile) |
+| `prop_log_oak` | 12x5 | Oak log lying sideways (log pile) |
+| `prop_log_maple` | 12x5 | Maple log lying sideways (log pile) |
+| `prop_fr_far` | 7x11 | Background pine: small dark silhouette (scenery) |
+| `prop_fr_far_round` | 9x10 | Background leafy tree: small dark silhouette (scenery) |
+| `prop_fr_path` | 16x12 | Dirt path along the bottom (tiles horizontally) |
+| `prop_fr_cart` | 24x14 | Log cart next to the log pile |
+| `prop_fr_sign` | 18x14 | Board on a post by the log pile (count / FULL written on it) |
+| `prop_fr_stake` | 12x16 | Plot stake: a small board on a peg (the tree icon goes on it) |
+| `prop_fr_bed_bare` | 26x5 | Locked plot: a bare patch of dirt (price shown on it) |
 | `prop_slot_empty` | 36x14 | Empty station slot: chalk outline on the floor |
 | `prop_wh_truck` | 52x26 | Delivery truck, side view facing left: red box with stripe, steel cab |
 | `prop_wh_logs` | 10x8 | Rack stock: stacked log ends |

@@ -60,7 +60,7 @@ export const TREE_VISUALS: Record<string, Record<string, VisualDef[]>> = {
  * (prop_tree_<id>_<stage>), plus the stump and the trunk lying after a fall. A tree id missing here
  * falls back to the TREE_VISUALS shapes.
  */
-export const TREE_ART: Record<string, { stages: Record<string, string>; stump: string; fallen: string; icon: string }> = Object.fromEntries(
+export const TREE_ART: Record<string, { stages: Record<string, string>; stump: string; fallen: string; icon: string; log: string }> = Object.fromEntries(
   ['pine', 'birch', 'oak', 'maple'].map((id) => [
     id,
     {
@@ -68,6 +68,7 @@ export const TREE_ART: Record<string, { stages: Record<string, string>; stump: s
       stages: { sapling: `prop_tree_${id}_sapling`, young: `prop_tree_${id}_young`, grown: `prop_tree_${id}_grown` },
       stump: `prop_stump_${id}`,
       fallen: `prop_fallen_${id}`,
+      log: `prop_log_${id}`,
     },
   ]),
 );
@@ -79,6 +80,13 @@ export const FOREST_ART = {
   wall: 'prop_fr_wall',
   bed: 'prop_fr_bed',
   bedEmpty: 'prop_fr_bed_empty',
+  bedBare: 'prop_fr_bed_bare',
+  path: 'prop_fr_path',
+  cart: 'prop_fr_cart',
+  sign: 'prop_fr_sign',
+  stake: 'prop_fr_stake',
+  /** Small dark scenery trees on the hills (not plots). */
+  scenery: ['prop_fr_far', 'prop_fr_far_round'],
   decor: { bush: 'prop_fr_bush', rock: 'prop_fr_rock', flowers: 'prop_fr_flowers', mushroom: 'prop_fr_mushroom', tuft: 'prop_fr_tuft' } as Record<string, string>,
   clouds: ['prop_cloud_a', 'prop_cloud_b'],
   farTree: 'prop_pine_far',

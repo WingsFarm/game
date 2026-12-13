@@ -1,10 +1,11 @@
 import { stationSlots } from '../config/buildings';
 import { RECIPE_BY_ID } from '../config/recipes';
 import { STATION_TYPES } from '../config/stations';
+import { BALANCE } from '../config/balance';
 import { PLOT_SLOTS } from '../config/layout';
 import { TREES } from '../config/trees';
 import { applyRoles, createInitialState, SAVE_VERSION } from '../core/GameState';
-import { GameState } from '../core/types';
+import { GameState, Phase } from '../core/types';
 import { StorageAdapter } from './StorageAdapter';
 
 const SAVE_KEY = 'idle-gatherer-save';
@@ -91,6 +92,21 @@ function migrate(saved: Partial<GameState>): GameState {
   if ((saved.upgrades?.unlockOak ?? 0) > 0 || state.plots.some((p) => p.tree === 'oak')) state.upgrades.tree_oak = 1;
   delete state.upgrades.unlockOak;
   delete state.upgrades.addOakPlot;
+  // Forest redesign (12 plot slots -> 8): plots fill slots in order; plots past the last slot are
+  // dropped and the Add Tree Plot levels they cost are refunded.
+  state.plots = (Array.isArray(saved.plots) ? saved.plots.filter((p) => TREES[p.tree]) : state.plots)
+    .sort((a, b) => a.slot - b.slot)
+    .map((p, i) => ({ ...p, slot: i }))
+    .filter((p) => p.slot < PLOT_SLOTS.length);
+  const plotDef = BALANCE.upgrades.addPlot;
+  for (let lvl = state.upgrades.addPlot ?? 0; lvl > plotDef.maxLevel; lvl--) state.coins += Math.ceil(plotDef.cost * plotDef.costScale ** (lvl - 1));
+  if ((state.upgrades.addPlot ?? 0) > plotDef.maxLevel) state.upgrades.addPlot = plotDef.maxLevel;
+  const plotIds = new Set(state.plots.map((p) => p.id));
+  for (const w of state.workers) {
+    const t = w.task;
+    const plotId = t?.plotId ?? (t?.from?.kind === 'plot' ? t.from.id : undefined);
+    if (plotId !== undefined && !plotIds.has(plotId)) Object.assign(w, { task: null, phase: Phase.IDLE, carrying: null, timer: 0 });
+  }
   applyRoles(state);
   return state;
 }

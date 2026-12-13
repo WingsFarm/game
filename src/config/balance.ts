@@ -254,7 +254,7 @@ export const BALANCE = {
     chopSpeed: { cost: 20, costScale: 1.65, maxLevel: 20, perLevel: 0.3 },
     treeGrowth: { cost: 25, costScale: 1.55, maxLevel: 20, perLevel: 0.25 },
     /** One plot per level, bought from the next empty plot bed (12 beds, 3 planted at the start). */
-    addPlot: { cost: 40, costScale: 1.5, maxLevel: 9 },
+    addPlot: { cost: 40, costScale: 1.5, maxLevel: 5 },
     sawmillSpeed: { cost: 40, costScale: 1.6, maxLevel: 20, perLevel: 0.25 },
     addSaw: { cost: 120, costScale: 2.5, maxLevel: 2 },
     workshopSpeed: { cost: 45, costScale: 1.6, maxLevel: 20, perLevel: 0.25 },

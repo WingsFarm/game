@@ -25,10 +25,30 @@ export const MAP_SCALE = 4 / 3;
 export const mapDoorX = (id: string) => MAP_BUILDINGS[id].x + MAP_BUILDINGS[id].w / 2;
 
 // --- Forest (plots) -------------------------------------------------------------------
-/** Plot positions (tree base): two terraces of 6. Slot count = max plots. */
-export const PLOT_SLOTS: { x: number; y: number }[] = [300, 500].flatMap((y) =>
-  Array.from({ length: 6 }, (_, i) => ({ x: 40 + i * 56, y })),
-);
+/**
+ * Forest side view, top to bottom: thin sky, hills with scenery trees, back terrace (row 2), stone
+ * wall, front terrace (row 1), the path workers walk along, foreground with the log pile and cart.
+ */
+export const FOREST = {
+  /** Plot centers across the width (both rows). */
+  plotX: [54, 142, 230, 318],
+  /** Tree base line of the front row (row 1, filled first) and the back row (row 2). */
+  frontY: 424,
+  backY: 282,
+  /** Top of the back terrace, and of the stone wall down to the front terrace. */
+  backTop: 226,
+  wallTop: 322,
+  /** Dirt path: top edge and the line workers walk on. */
+  pathTop: 462,
+  walkY: 480,
+  /** Log pile: left edge of its bottom row and its base line; cart and sign beside it. */
+  pileX: 246,
+  pileY: 542,
+  cartX: 168,
+  signX: 220,
+};
+/** Plot positions (tree base): front row first, then the back row. Slot count = max plots. */
+export const PLOT_SLOTS: { x: number; y: number }[] = [FOREST.frontY, FOREST.backY].flatMap((y) => FOREST.plotX.map((x) => ({ x, y })));
 /** Trees and logs are drawn at this scale in the forest. */
 export const TREE_SCALE = 3;
 
