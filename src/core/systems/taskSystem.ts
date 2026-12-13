@@ -2,10 +2,11 @@ import { BALANCE } from '../../config/balance';
 import { mapDoorX } from '../../config/layout';
 import { ALL_TASKS, ROLE_BY_ID } from '../../config/roles';
 import { STATION_TYPES } from '../../config/stations';
-import { GROWN, STUMP, TREES } from '../../config/trees';
+import { STUMP, TREES } from '../../config/trees';
 import { findStation } from '../GameState';
 import { tripCapacity } from '../stats';
 import { pendingOf, productionBlocked, stockOf, storageCap } from '../storage';
+import { canFell } from './treeSystem';
 import { GameState, PlotState, Task, TaskKind, WorkerState } from '../types';
 import { batchesAvailable, currentRecipe } from './stationSystem';
 import { haulOptions, sourceBuilding } from './logistics';
@@ -32,7 +33,7 @@ export function chooseTask(state: GameState, w: WorkerState): Task | null {
 
   if (allowed.includes('chop')) {
     // Storage full of a log type: leave those trees standing.
-    const grown = freePlots((p) => p.stage === GROWN && !productionBlocked(state, TREES[p.tree].log));
+    const grown = freePlots((p) => canFell(p) && !productionBlocked(state, TREES[p.tree].log));
     if (grown[0]) consider(grown.length * W.chop, plotBuilding(grown[0]), { kind: 'chop', plotId: grown[0].id });
   }
   if (allowed.includes('replant')) {

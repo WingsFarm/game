@@ -1,6 +1,6 @@
 { "frames": {
    "prop_wall_planks": {
-    "frame": { "x": 439, "y": 29, "w": 16, "h": 16 },
+    "frame": { "x": 387, "y": 61, "w": 16, "h": 16 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 16 },
@@ -8,7 +8,7 @@
     "duration": 100
    },
    "prop_post": {
-    "frame": { "x": 235, "y": 39, "w": 6, "h": 16 },
+    "frame": { "x": 349, "y": 39, "w": 6, "h": 16 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 6, "h": 16 },
@@ -16,7 +16,7 @@
     "duration": 100
    },
    "prop_beam": {
-    "frame": { "x": 243, "y": 39, "w": 16, "h": 6 },
+    "frame": { "x": 269, "y": 85, "w": 16, "h": 6 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 6 },
@@ -24,7 +24,7 @@
     "duration": 100
    },
    "prop_floor": {
-    "frame": { "x": 343, "y": 43, "w": 16, "h": 3 },
+    "frame": { "x": 1, "y": 91, "w": 16, "h": 3 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 3 },
@@ -32,7 +32,7 @@
     "duration": 100
    },
    "prop_window": {
-    "frame": { "x": 497, "y": 35, "w": 14, "h": 16 },
+    "frame": { "x": 465, "y": 65, "w": 14, "h": 16 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 14, "h": 16 },
@@ -40,14 +40,6 @@
     "duration": 100
    },
    "prop_roof_gable": {
-    "frame": { "x": 1, "y": 1, "w": 176, "h": 36 },
-    "rotated": false,
-    "trimmed": false,
-    "spriteSourceSize": { "x": 0, "y": 0, "w": 176, "h": 36 },
-    "sourceSize": { "w": 176, "h": 36 },
-    "duration": 100
-   },
-   "prop_roof_ws": {
     "frame": { "x": 179, "y": 1, "w": 176, "h": 36 },
     "rotated": false,
     "trimmed": false,
@@ -55,8 +47,16 @@
     "sourceSize": { "w": 176, "h": 36 },
     "duration": 100
    },
+   "prop_roof_ws": {
+    "frame": { "x": 1, "y": 39, "w": 176, "h": 36 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 176, "h": 36 },
+    "sourceSize": { "w": 176, "h": 36 },
+    "duration": 100
+   },
    "prop_sign": {
-    "frame": { "x": 513, "y": 1, "w": 16, "h": 12 },
+    "frame": { "x": 1, "y": 77, "w": 16, "h": 12 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 12 },
@@ -64,7 +64,7 @@
     "duration": 100
    },
    "prop_ws_wall": {
-    "frame": { "x": 357, "y": 25, "w": 16, "h": 16 },
+    "frame": { "x": 339, "y": 59, "w": 16, "h": 16 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 16 },
@@ -72,7 +72,7 @@
     "duration": 100
    },
    "prop_ws_wainscot": {
-    "frame": { "x": 513, "y": 35, "w": 16, "h": 12 },
+    "frame": { "x": 269, "y": 71, "w": 16, "h": 12 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 12 },
@@ -80,7 +80,7 @@
     "duration": 100
    },
    "prop_ws_shelf": {
-    "frame": { "x": 479, "y": 1, "w": 32, "h": 12 },
+    "frame": { "x": 447, "y": 51, "w": 32, "h": 12 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 32, "h": 12 },
@@ -88,7 +88,7 @@
     "duration": 100
    },
    "prop_ladder": {
-    "frame": { "x": 261, "y": 39, "w": 12, "h": 8 },
+    "frame": { "x": 357, "y": 85, "w": 12, "h": 8 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 12, "h": 8 },
@@ -96,7 +96,7 @@
     "duration": 100
    },
    "prop_scaffold": {
-    "frame": { "x": 457, "y": 29, "w": 16, "h": 16 },
+    "frame": { "x": 179, "y": 63, "w": 16, "h": 16 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 16 },
@@ -104,7 +104,7 @@
     "duration": 100
    },
    "prop_tape": {
-    "frame": { "x": 361, "y": 43, "w": 12, "h": 4 },
+    "frame": { "x": 178, "y": 91, "w": 12, "h": 4 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 12, "h": 4 },
@@ -112,7 +112,7 @@
     "duration": 100
    },
    "prop_door": {
-    "frame": { "x": 429, "y": 37, "w": 8, "h": 20 },
+    "frame": { "x": 375, "y": 67, "w": 8, "h": 20 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 8, "h": 20 },
@@ -120,7 +120,7 @@
     "duration": 100
    },
    "prop_ws_bench": {
-    "frame": { "x": 357, "y": 1, "w": 40, "h": 22 },
+    "frame": { "x": 179, "y": 39, "w": 40, "h": 22 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 40, "h": 22 },
@@ -128,7 +128,7 @@
     "duration": 100
    },
    "prop_piece_leg": {
-    "frame": { "x": 327, "y": 39, "w": 14, "h": 5 },
+    "frame": { "x": 371, "y": 89, "w": 14, "h": 5 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 14, "h": 5 },
@@ -136,7 +136,7 @@
     "duration": 100
    },
    "prop_piece_seat": {
-    "frame": { "x": 311, "y": 39, "w": 14, "h": 5 },
+    "frame": { "x": 49, "y": 89, "w": 14, "h": 5 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 14, "h": 5 },
@@ -144,7 +144,7 @@
     "duration": 100
    },
    "prop_piece_backrest": {
-    "frame": { "x": 205, "y": 39, "w": 12, "h": 9 },
+    "frame": { "x": 455, "y": 83, "w": 12, "h": 9 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 12, "h": 9 },
@@ -152,7 +152,7 @@
     "duration": 100
    },
    "prop_build_chair": {
-    "frame": { "x": 1, "y": 39, "w": 12, "h": 16 },
+    "frame": { "x": 287, "y": 75, "w": 12, "h": 16 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 12, "h": 16 },
@@ -160,7 +160,7 @@
     "duration": 100
    },
    "prop_build_stool": {
-    "frame": { "x": 173, "y": 39, "w": 12, "h": 10 },
+    "frame": { "x": 255, "y": 80, "w": 12, "h": 10 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 12, "h": 10 },
@@ -168,7 +168,7 @@
     "duration": 100
    },
    "prop_build_table": {
-    "frame": { "x": 31, "y": 39, "w": 18, "h": 10 },
+    "frame": { "x": 49, "y": 77, "w": 18, "h": 10 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 18, "h": 10 },
@@ -176,7 +176,7 @@
     "duration": 100
    },
    "prop_piece_table_top": {
-    "frame": { "x": 275, "y": 39, "w": 18, "h": 4 },
+    "frame": { "x": 481, "y": 87, "w": 18, "h": 4 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 18, "h": 4 },
@@ -184,7 +184,7 @@
     "duration": 100
    },
    "prop_piece_spindle": {
-    "frame": { "x": 295, "y": 39, "w": 14, "h": 5 },
+    "frame": { "x": 337, "y": 88, "w": 14, "h": 5 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 14, "h": 5 },
@@ -192,7 +192,7 @@
     "duration": 100
    },
    "prop_piece_shelf": {
-    "frame": { "x": 187, "y": 39, "w": 16, "h": 7 },
+    "frame": { "x": 437, "y": 83, "w": 16, "h": 7 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 7 },
@@ -200,7 +200,7 @@
     "duration": 100
    },
    "prop_piece_drawer": {
-    "frame": { "x": 219, "y": 39, "w": 14, "h": 7 },
+    "frame": { "x": 210, "y": 84, "w": 14, "h": 7 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 14, "h": 7 },
@@ -208,7 +208,7 @@
     "duration": 100
    },
    "prop_piece_frame": {
-    "frame": { "x": 145, "y": 39, "w": 12, "h": 10 },
+    "frame": { "x": 423, "y": 81, "w": 12, "h": 10 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 12, "h": 10 },
@@ -216,7 +216,7 @@
     "duration": 100
    },
    "prop_piece_panel": {
-    "frame": { "x": 159, "y": 39, "w": 12, "h": 10 },
+    "frame": { "x": 196, "y": 81, "w": 12, "h": 10 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 12, "h": 10 },
@@ -224,7 +224,7 @@
     "duration": 100
    },
    "prop_build_bench": {
-    "frame": { "x": 65, "y": 39, "w": 20, "h": 8 },
+    "frame": { "x": 125, "y": 77, "w": 20, "h": 8 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 20, "h": 8 },
@@ -232,7 +232,7 @@
     "duration": 100
    },
    "prop_build_fence": {
-    "frame": { "x": 475, "y": 35, "w": 20, "h": 12 },
+    "frame": { "x": 423, "y": 67, "w": 20, "h": 12 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 20, "h": 12 },
@@ -240,7 +240,7 @@
     "duration": 100
    },
    "prop_build_rocking_chair": {
-    "frame": { "x": 375, "y": 25, "w": 16, "h": 16 },
+    "frame": { "x": 357, "y": 67, "w": 16, "h": 16 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 16 },
@@ -248,7 +248,7 @@
     "duration": 100
    },
    "prop_build_roof_kit": {
-    "frame": { "x": 87, "y": 39, "w": 16, "h": 9 },
+    "frame": { "x": 339, "y": 77, "w": 16, "h": 9 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 9 },
@@ -256,7 +256,7 @@
     "duration": 100
    },
    "prop_build_bookshelf": {
-    "frame": { "x": 415, "y": 37, "w": 12, "h": 16 },
+    "frame": { "x": 513, "y": 71, "w": 12, "h": 16 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 12, "h": 16 },
@@ -264,7 +264,7 @@
     "duration": 100
    },
    "prop_build_dresser": {
-    "frame": { "x": 15, "y": 39, "w": 14, "h": 13 },
+    "frame": { "x": 19, "y": 77, "w": 14, "h": 13 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 14, "h": 13 },
@@ -272,7 +272,7 @@
     "duration": 100
    },
    "prop_build_cabinet": {
-    "frame": { "x": 51, "y": 39, "w": 12, "h": 15 },
+    "frame": { "x": 35, "y": 77, "w": 12, "h": 15 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 12, "h": 15 },
@@ -280,7 +280,7 @@
     "duration": 100
    },
    "prop_build_picnic_table": {
-    "frame": { "x": 393, "y": 37, "w": 20, "h": 11 },
+    "frame": { "x": 215, "y": 71, "w": 20, "h": 11 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 20, "h": 11 },
@@ -288,7 +288,7 @@
     "duration": 100
    },
    "prop_saw_bench": {
-    "frame": { "x": 399, "y": 1, "w": 40, "h": 14 },
+    "frame": { "x": 287, "y": 39, "w": 40, "h": 14 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 40, "h": 14 },
@@ -296,7 +296,7 @@
     "duration": 100
    },
    "prop_saw_blade_0": {
-    "frame": { "x": 499, "y": 15, "w": 18, "h": 18 },
+    "frame": { "x": 329, "y": 39, "w": 18, "h": 18 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 18, "h": 18 },
@@ -304,7 +304,7 @@
     "duration": 100
    },
    "prop_saw_blade_1": {
-    "frame": { "x": 479, "y": 15, "w": 18, "h": 18 },
+    "frame": { "x": 481, "y": 51, "w": 18, "h": 18 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 18, "h": 18 },
@@ -312,7 +312,7 @@
     "duration": 100
    },
    "prop_saw_blade_2": {
-    "frame": { "x": 419, "y": 17, "w": 18, "h": 18 },
+    "frame": { "x": 501, "y": 51, "w": 18, "h": 18 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 18, "h": 18 },
@@ -320,7 +320,7 @@
     "duration": 100
    },
    "prop_saw_blade_3": {
-    "frame": { "x": 399, "y": 17, "w": 18, "h": 18 },
+    "frame": { "x": 287, "y": 55, "w": 18, "h": 18 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 18, "h": 18 },
@@ -328,7 +328,7 @@
     "duration": 100
    },
    "prop_log_side": {
-    "frame": { "x": 105, "y": 39, "w": 18, "h": 8 },
+    "frame": { "x": 147, "y": 77, "w": 18, "h": 8 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 18, "h": 8 },
@@ -336,15 +336,343 @@
     "duration": 100
    },
    "prop_slot_empty": {
-    "frame": { "x": 441, "y": 1, "w": 36, "h": 14 },
+    "frame": { "x": 409, "y": 51, "w": 36, "h": 14 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 36, "h": 14 },
     "sourceSize": { "w": 36, "h": 14 },
     "duration": 100
    },
+   "prop_wh_wall": {
+    "frame": { "x": 447, "y": 65, "w": 16, "h": 16 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 16 },
+    "sourceSize": { "w": 16, "h": 16 },
+    "duration": 100
+   },
+   "prop_wh_roof": {
+    "frame": { "x": 1, "y": 1, "w": 176, "h": 36 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 176, "h": 36 },
+    "sourceSize": { "w": 176, "h": 36 },
+    "duration": 100
+   },
+   "prop_wh_upright": {
+    "frame": { "x": 521, "y": 51, "w": 4, "h": 16 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 4, "h": 16 },
+    "sourceSize": { "w": 4, "h": 16 },
+    "duration": 100
+   },
+   "prop_wh_beam": {
+    "frame": { "x": 387, "y": 89, "w": 16, "h": 4 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 4 },
+    "sourceSize": { "w": 16, "h": 4 },
+    "duration": 100
+   },
+   "prop_wh_gate": {
+    "frame": { "x": 357, "y": 29, "w": 28, "h": 36 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 28, "h": 36 },
+    "sourceSize": { "w": 28, "h": 36 },
+    "duration": 100
+   },
+   "prop_wh_truck": {
+    "frame": { "x": 357, "y": 1, "w": 52, "h": 26 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 52, "h": 26 },
+    "sourceSize": { "w": 52, "h": 26 },
+    "duration": 100
+   },
+   "prop_wh_logs": {
+    "frame": { "x": 325, "y": 87, "w": 10, "h": 8 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 10, "h": 8 },
+    "sourceSize": { "w": 10, "h": 8 },
+    "duration": 100
+   },
+   "prop_wh_lumber": {
+    "frame": { "x": 313, "y": 87, "w": 10, "h": 8 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 10, "h": 8 },
+    "sourceSize": { "w": 10, "h": 8 },
+    "duration": 100
+   },
+   "prop_wh_crate": {
+    "frame": { "x": 301, "y": 87, "w": 10, "h": 8 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 10, "h": 8 },
+    "sourceSize": { "w": 10, "h": 8 },
+    "duration": 100
+   },
+   "prop_wh_parcel": {
+    "frame": { "x": 469, "y": 83, "w": 10, "h": 8 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 10, "h": 8 },
+    "sourceSize": { "w": 10, "h": 8 },
+    "duration": 100
+   },
+   "prop_tree_pine_sapling": {
+    "frame": { "x": 111, "y": 77, "w": 12, "h": 14 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 12, "h": 14 },
+    "sourceSize": { "w": 12, "h": 14 },
+    "duration": 100
+   },
+   "prop_tree_pine_young": {
+    "frame": { "x": 265, "y": 39, "w": 20, "h": 30 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 20, "h": 30 },
+    "sourceSize": { "w": 20, "h": 30 },
+    "duration": 100
+   },
+   "prop_tree_pine_grown": {
+    "frame": { "x": 411, "y": 1, "w": 28, "h": 48 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 28, "h": 48 },
+    "sourceSize": { "w": 28, "h": 48 },
+    "duration": 100
+   },
+   "prop_stump_pine": {
+    "frame": { "x": 153, "y": 87, "w": 12, "h": 7 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 12, "h": 7 },
+    "sourceSize": { "w": 12, "h": 7 },
+    "duration": 100
+   },
+   "prop_fallen_pine": {
+    "frame": { "x": 307, "y": 71, "w": 30, "h": 7 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 30, "h": 7 },
+    "sourceSize": { "w": 30, "h": 7 },
+    "duration": 100
+   },
+   "prop_tree_birch_sapling": {
+    "frame": { "x": 83, "y": 77, "w": 12, "h": 14 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 12, "h": 14 },
+    "sourceSize": { "w": 12, "h": 14 },
+    "duration": 100
+   },
+   "prop_tree_birch_young": {
+    "frame": { "x": 243, "y": 39, "w": 20, "h": 30 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 20, "h": 30 },
+    "sourceSize": { "w": 20, "h": 30 },
+    "duration": 100
+   },
+   "prop_tree_birch_grown": {
+    "frame": { "x": 501, "y": 1, "w": 28, "h": 48 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 28, "h": 48 },
+    "sourceSize": { "w": 28, "h": 48 },
+    "duration": 100
+   },
+   "prop_stump_birch": {
+    "frame": { "x": 125, "y": 87, "w": 12, "h": 7 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 12, "h": 7 },
+    "sourceSize": { "w": 12, "h": 7 },
+    "duration": 100
+   },
+   "prop_fallen_birch": {
+    "frame": { "x": 237, "y": 71, "w": 30, "h": 7 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 30, "h": 7 },
+    "sourceSize": { "w": 30, "h": 7 },
+    "duration": 100
+   },
+   "prop_tree_oak_sapling": {
+    "frame": { "x": 69, "y": 77, "w": 12, "h": 14 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 12, "h": 14 },
+    "sourceSize": { "w": 12, "h": 14 },
+    "duration": 100
+   },
+   "prop_tree_oak_young": {
+    "frame": { "x": 221, "y": 39, "w": 20, "h": 30 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 20, "h": 30 },
+    "sourceSize": { "w": 20, "h": 30 },
+    "duration": 100
+   },
+   "prop_tree_oak_grown": {
+    "frame": { "x": 471, "y": 1, "w": 28, "h": 48 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 28, "h": 48 },
+    "sourceSize": { "w": 28, "h": 48 },
+    "duration": 100
+   },
+   "prop_stump_oak": {
+    "frame": { "x": 139, "y": 87, "w": 12, "h": 7 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 12, "h": 7 },
+    "sourceSize": { "w": 12, "h": 7 },
+    "duration": 100
+   },
+   "prop_fallen_oak": {
+    "frame": { "x": 481, "y": 71, "w": 30, "h": 7 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 30, "h": 7 },
+    "sourceSize": { "w": 30, "h": 7 },
+    "duration": 100
+   },
+   "prop_tree_maple_sapling": {
+    "frame": { "x": 97, "y": 77, "w": 12, "h": 14 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 12, "h": 14 },
+    "sourceSize": { "w": 12, "h": 14 },
+    "duration": 100
+   },
+   "prop_tree_maple_young": {
+    "frame": { "x": 387, "y": 29, "w": 20, "h": 30 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 20, "h": 30 },
+    "sourceSize": { "w": 20, "h": 30 },
+    "duration": 100
+   },
+   "prop_tree_maple_grown": {
+    "frame": { "x": 441, "y": 1, "w": 28, "h": 48 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 28, "h": 48 },
+    "sourceSize": { "w": 28, "h": 48 },
+    "duration": 100
+   },
+   "prop_stump_maple": {
+    "frame": { "x": 153, "y": 87, "w": 12, "h": 7 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 12, "h": 7 },
+    "sourceSize": { "w": 12, "h": 7 },
+    "duration": 100
+   },
+   "prop_fallen_maple": {
+    "frame": { "x": 307, "y": 71, "w": 30, "h": 7 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 30, "h": 7 },
+    "sourceSize": { "w": 30, "h": 7 },
+    "duration": 100
+   },
+   "prop_fr_grass": {
+    "frame": { "x": 405, "y": 85, "w": 16, "h": 6 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 6 },
+    "sourceSize": { "w": 16, "h": 6 },
+    "duration": 100
+   },
+   "prop_fr_meadow": {
+    "frame": { "x": 405, "y": 67, "w": 16, "h": 16 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 16 },
+    "sourceSize": { "w": 16, "h": 16 },
+    "duration": 100
+   },
+   "prop_fr_dirt": {
+    "frame": { "x": 197, "y": 63, "w": 16, "h": 16 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 16 },
+    "sourceSize": { "w": 16, "h": 16 },
+    "duration": 100
+   },
+   "prop_fr_bed": {
+    "frame": { "x": 301, "y": 80, "w": 26, "h": 5 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 26, "h": 5 },
+    "sourceSize": { "w": 26, "h": 5 },
+    "duration": 100
+   },
+   "prop_fr_bed_empty": {
+    "frame": { "x": 481, "y": 80, "w": 26, "h": 5 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 26, "h": 5 },
+    "sourceSize": { "w": 26, "h": 5 },
+    "duration": 100
+   },
+   "prop_fr_wall": {
+    "frame": { "x": 178, "y": 81, "w": 16, "h": 8 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 8 },
+    "sourceSize": { "w": 16, "h": 8 },
+    "duration": 100
+   },
+   "prop_fr_tuft": {
+    "frame": { "x": 329, "y": 80, "w": 8, "h": 4 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 8, "h": 4 },
+    "sourceSize": { "w": 8, "h": 4 },
+    "duration": 100
+   },
+   "prop_fr_bush": {
+    "frame": { "x": 237, "y": 80, "w": 16, "h": 9 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 9 },
+    "sourceSize": { "w": 16, "h": 9 },
+    "duration": 100
+   },
+   "prop_fr_rock": {
+    "frame": { "x": 515, "y": 89, "w": 10, "h": 6 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 10, "h": 6 },
+    "sourceSize": { "w": 10, "h": 6 },
+    "duration": 100
+   },
+   "prop_fr_flowers": {
+    "frame": { "x": 501, "y": 89, "w": 12, "h": 5 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 12, "h": 5 },
+    "sourceSize": { "w": 12, "h": 5 },
+    "duration": 100
+   },
+   "prop_fr_mushroom": {
+    "frame": { "x": 226, "y": 84, "w": 6, "h": 6 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 6, "h": 6 },
+    "sourceSize": { "w": 6, "h": 6 },
+    "duration": 100
+   },
    "prop_cloud_a": {
-    "frame": { "x": 439, "y": 17, "w": 30, "h": 10 },
+    "frame": { "x": 307, "y": 59, "w": 30, "h": 10 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 30, "h": 10 },
@@ -352,7 +680,7 @@
     "duration": 100
    },
    "prop_cloud_b": {
-    "frame": { "x": 125, "y": 39, "w": 18, "h": 8 },
+    "frame": { "x": 385, "y": 79, "w": 18, "h": 8 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 18, "h": 8 },
@@ -360,7 +688,7 @@
     "duration": 100
    },
    "prop_pine_far": {
-    "frame": { "x": 520, "y": 15, "w": 9, "h": 16 },
+    "frame": { "x": 167, "y": 77, "w": 9, "h": 16 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 9, "h": 16 },
@@ -373,7 +701,7 @@
   "version": "1.3.17.2-x64",
   "image": "props.png",
   "format": "I8",
-  "size": { "w": 530, "h": 58 },
+  "size": { "w": 530, "h": 96 },
   "scale": "1",
   "slices": [
    { "name": "prop_sign", "keys": [{ "frame": 0, "bounds": {"x": 0, "y": 0, "w": 16, "h": 12 }, "center": {"x": 4, "y": 4, "w": 8, "h": 4 } }] }

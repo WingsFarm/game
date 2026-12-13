@@ -167,7 +167,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "icon_plank": {
+   "icon_birch_log": {
     "frame": { "x": 79, "y": 65, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -175,7 +175,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "icon_leg": {
+   "icon_maple_log": {
     "frame": { "x": 105, "y": 65, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -183,7 +183,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "icon_seat": {
+   "icon_tree_pine": {
     "frame": { "x": 157, "y": 85, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -191,7 +191,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "icon_backrest": {
+   "icon_tree_birch": {
     "frame": { "x": 183, "y": 85, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -199,7 +199,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "icon_chair": {
+   "icon_tree_oak": {
     "frame": { "x": 209, "y": 85, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -207,7 +207,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "icon_stool": {
+   "icon_tree_maple": {
     "frame": { "x": 131, "y": 89, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -215,7 +215,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "icon_table": {
+   "icon_plank": {
     "frame": { "x": 1, "y": 91, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -223,7 +223,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "icon_table_top": {
+   "icon_leg": {
     "frame": { "x": 27, "y": 91, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -231,7 +231,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "icon_spindle": {
+   "icon_seat": {
     "frame": { "x": 53, "y": 91, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -239,7 +239,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "icon_shelf": {
+   "icon_backrest": {
     "frame": { "x": 79, "y": 91, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -247,7 +247,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "icon_drawer": {
+   "icon_chair": {
     "frame": { "x": 105, "y": 91, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -255,7 +255,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "icon_frame": {
+   "icon_stool": {
     "frame": { "x": 157, "y": 111, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -263,7 +263,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "icon_panel": {
+   "icon_table": {
     "frame": { "x": 183, "y": 111, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -271,7 +271,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "icon_bench": {
+   "icon_table_top": {
     "frame": { "x": 209, "y": 111, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -279,7 +279,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "icon_rocking_chair": {
+   "icon_spindle": {
     "frame": { "x": 131, "y": 115, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -287,7 +287,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "icon_bookshelf": {
+   "icon_shelf": {
     "frame": { "x": 1, "y": 117, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -295,7 +295,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "icon_fence": {
+   "icon_drawer": {
     "frame": { "x": 27, "y": 117, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -303,7 +303,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "icon_dresser": {
+   "icon_frame": {
     "frame": { "x": 53, "y": 117, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -311,7 +311,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "icon_cabinet": {
+   "icon_panel": {
     "frame": { "x": 79, "y": 117, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -319,7 +319,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "icon_roof_kit": {
+   "icon_bench": {
     "frame": { "x": 105, "y": 117, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -327,7 +327,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "icon_picnic_table": {
+   "icon_rocking_chair": {
     "frame": { "x": 157, "y": 137, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -335,7 +335,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "icon_worker": {
+   "icon_bookshelf": {
     "frame": { "x": 183, "y": 137, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -343,7 +343,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "icon_upgrade": {
+   "icon_fence": {
     "frame": { "x": 209, "y": 137, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -351,7 +351,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "icon_lock": {
+   "icon_dresser": {
     "frame": { "x": 131, "y": 141, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -359,7 +359,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "icon_full": {
+   "icon_cabinet": {
     "frame": { "x": 1, "y": 143, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -367,7 +367,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "icon_idle": {
+   "icon_roof_kit": {
     "frame": { "x": 27, "y": 143, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -375,7 +375,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "icon_settings": {
+   "icon_picnic_table": {
     "frame": { "x": 53, "y": 143, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -383,7 +383,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "icon_close": {
+   "icon_worker": {
     "frame": { "x": 79, "y": 143, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -391,7 +391,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "icon_beam": {
+   "icon_upgrade": {
     "frame": { "x": 105, "y": 143, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -399,7 +399,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "icon_slat": {
+   "icon_lock": {
     "frame": { "x": 157, "y": 163, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -407,7 +407,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "icon_post": {
+   "icon_full": {
     "frame": { "x": 183, "y": 163, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -415,7 +415,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "icon_dowel": {
+   "icon_idle": {
     "frame": { "x": 209, "y": 163, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -423,7 +423,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "icon_shingle": {
+   "icon_settings": {
     "frame": { "x": 131, "y": 167, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -431,7 +431,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "icon_veneer": {
+   "icon_close": {
     "frame": { "x": 1, "y": 169, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -439,7 +439,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "icon_sleeper": {
+   "icon_beam": {
     "frame": { "x": 27, "y": 169, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -447,8 +447,56 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
+   "icon_slat": {
+    "frame": { "x": 53, "y": 169, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
+   "icon_post": {
+    "frame": { "x": 79, "y": 169, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
+   "icon_dowel": {
+    "frame": { "x": 105, "y": 169, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
+   "icon_shingle": {
+    "frame": { "x": 157, "y": 189, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
+   "icon_veneer": {
+    "frame": { "x": 183, "y": 189, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
+   "icon_sleeper": {
+    "frame": { "x": 209, "y": 189, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
    "ui_pip_on": {
-    "frame": { "x": 241, "y": 33, "w": 12, "h": 12 },
+    "frame": { "x": 241, "y": 47, "w": 12, "h": 12 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 12, "h": 12 },
@@ -456,7 +504,7 @@
     "duration": 100
    },
    "ui_pip_off": {
-    "frame": { "x": 241, "y": 47, "w": 12, "h": 12 },
+    "frame": { "x": 241, "y": 33, "w": 12, "h": 12 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 12, "h": 12 },
@@ -520,7 +568,7 @@
     "duration": 100
    },
    "icon_nav_workers": {
-    "frame": { "x": 53, "y": 169, "w": 24, "h": 24 },
+    "frame": { "x": 131, "y": 193, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
@@ -533,7 +581,7 @@
   "version": "1.3.17.2-x64",
   "image": "ui.png",
   "format": "I8",
-  "size": { "w": 254, "h": 194 },
+  "size": { "w": 254, "h": 218 },
   "scale": "1",
   "slices": [
    { "name": "ui_panel_sheet", "keys": [{ "frame": 0, "bounds": {"x": 0, "y": 0, "w": 36, "h": 36 }, "center": {"x": 8, "y": 12, "w": 20, "h": 20 } }] },

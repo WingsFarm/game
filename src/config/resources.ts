@@ -12,7 +12,9 @@ export interface ResourceDef {
 /** Order here = order on warehouse shelves. */
 export const RESOURCES: ResourceDef[] = [
   { id: 'pineLog', name: 'Pine Log', color: 0xb5814a, kind: 'log' },
+  { id: 'birchLog', name: 'Birch Log', color: 0xe8e0d0, kind: 'log' },
   { id: 'oakLog', name: 'Oak Log', color: 0x7a4c26, kind: 'log' },
+  { id: 'mapleLog', name: 'Maple Log', color: 0xb8643a, kind: 'log' },
   { id: 'board', name: 'Cut Board', color: 0xe0bd85, kind: 'material' },
   { id: 'beam', name: 'Beam', color: 0x9c6b3a, kind: 'material' },
   { id: 'slat', name: 'Slat', color: 0xd9b27a, kind: 'material' },

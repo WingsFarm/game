@@ -43,6 +43,45 @@ export const TREE_VISUALS: Record<string, Record<string, VisualDef[]>> = {
     young: [trunk(4, 7), crown(8, 7, 0x5aa83c)],
     grown: [trunk(5, 12), crown(13, 12, 0x3e8a2c)],
   },
+  birch: {
+    sapling: [trunk(1, 3, 0xe8e0d0), crown(3, 3, 0xb8e07a)],
+    young: [trunk(2, 7, 0xe8e0d0), crown(6, 7, 0x8ccf5a)],
+    grown: [trunk(3, 13, 0xe8e0d0), crown(9, 13, 0x6aa84f)],
+  },
+  maple: {
+    sapling: [trunk(2, 3), crown(4, 3, 0xefc65a)],
+    young: [trunk(3, 7), crown(8, 7, 0xe08a3a)],
+    grown: [trunk(4, 12), crown(12, 12, 0xcd6726)],
+  },
+};
+
+/**
+ * Pixel-art trees (props atlas, shown at INSIDE_SCALE): frame per species and growth stage
+ * (prop_tree_<id>_<stage>), plus the stump and the trunk lying after a fall. A tree id missing here
+ * falls back to the TREE_VISUALS shapes.
+ */
+export const TREE_ART: Record<string, { stages: Record<string, string>; stump: string; fallen: string; icon: string }> = Object.fromEntries(
+  ['pine', 'birch', 'oak', 'maple'].map((id) => [
+    id,
+    {
+      icon: `icon_tree_${id}`,
+      stages: { sapling: `prop_tree_${id}_sapling`, young: `prop_tree_${id}_young`, grown: `prop_tree_${id}_grown` },
+      stump: `prop_stump_${id}`,
+      fallen: `prop_fallen_${id}`,
+    },
+  ]),
+);
+/** Forest scenery (props atlas): terrace tiles, plot beds, decor. */
+export const FOREST_ART = {
+  grass: 'prop_fr_grass',
+  meadow: 'prop_fr_meadow',
+  dirt: 'prop_fr_dirt',
+  wall: 'prop_fr_wall',
+  bed: 'prop_fr_bed',
+  bedEmpty: 'prop_fr_bed_empty',
+  decor: { bush: 'prop_fr_bush', rock: 'prop_fr_rock', flowers: 'prop_fr_flowers', mushroom: 'prop_fr_mushroom', tuft: 'prop_fr_tuft' } as Record<string, string>,
+  clouds: ['prop_cloud_a', 'prop_cloud_b'],
+  farTree: 'prop_pine_far',
 };
 export const STUMP_VISUAL: VisualDef[] = [{ kind: 'rect', w: 6, h: 4, color: 0x7a4a22 }];
 /** Felled trunk lying on the ground (shown briefly after the fall animation). */
@@ -103,6 +142,41 @@ const SKY = { clouds: ['prop_cloud_a', 'prop_cloud_b'], farTree: 'prop_pine_far'
 export const BUILDING_ART: Record<string, BuildingArt> = {
   sawmill: { ...SHELL, ...SKY, wall: 'prop_wall_planks', window: 'prop_window', roof: 'prop_roof_gable', dockDecor: 'prop_saw_blade_0' },
   workshop: { ...SHELL, ...SKY, wall: 'prop_ws_wall', roof: 'prop_roof_ws', wainscot: 'prop_ws_wainscot', shelf: 'prop_ws_shelf' },
+};
+
+/**
+ * Warehouse pixel-art shell (props atlas): same sky and gable roof as the processors, pallet racks
+ * on a dark wall, a loading gate and the delivery truck. Rack stock looks are per resource kind.
+ */
+export interface WarehouseArt {
+  wall: string;
+  roof: string;
+  sign: string;
+  post: string;
+  beam: string;
+  floor: string;
+  rackUpright: string;
+  rackBeam: string;
+  gate: string;
+  truck: string;
+  /** Stock unit on a rack, per resource kind (config/resources.ts kinds). */
+  stock: Record<string, string>;
+  clouds: string[];
+  farTree: string;
+}
+export const WAREHOUSE_ART: WarehouseArt = {
+  ...SKY,
+  wall: 'prop_wh_wall',
+  roof: 'prop_wh_roof',
+  sign: SHELL.sign,
+  post: SHELL.post,
+  beam: SHELL.beam,
+  floor: SHELL.floor,
+  rackUpright: 'prop_wh_upright',
+  rackBeam: 'prop_wh_beam',
+  gate: 'prop_wh_gate',
+  truck: 'prop_wh_truck',
+  stock: { log: 'prop_wh_logs', material: 'prop_wh_lumber', part: 'prop_wh_crate', product: 'prop_wh_parcel' },
 };
 
 /**
@@ -184,6 +258,8 @@ export const KIND_ICONS: Record<string, string> = { log: 'icon_log', material: '
 export const RESOURCE_ICONS: Record<string, string> = {
   pineLog: 'icon_log',
   oakLog: 'icon_oak_log',
+  birchLog: 'icon_birch_log',
+  mapleLog: 'icon_maple_log',
   board: 'icon_plank',
   beam: 'icon_beam',
   slat: 'icon_slat',

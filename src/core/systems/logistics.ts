@@ -4,6 +4,7 @@ import { mapDoorX } from '../../config/layout';
 import { TREES } from '../../config/trees';
 import { addItems } from '../GameState';
 import { addStock, stockOf, storageCap } from '../storage';
+import { lyingLog } from './treeSystem';
 import { GameState, Phase, Source } from '../types';
 
 /**
@@ -33,7 +34,7 @@ export function sourceBuilding(state: GameState, source: Source): string {
 export function sourceItems(state: GameState, source: Source): Record<string, number> {
   if (source.kind === 'plot') {
     const plot = state.plots.find((p) => p.id === source.id);
-    return plot && plot.logs > 0 ? { [TREES[plot.tree].log]: plot.logs } : {};
+    return plot && plot.logs > 0 ? { [lyingLog(plot)]: plot.logs } : {};
   }
   return state.buildings[source.id]?.dock ?? {};
 }

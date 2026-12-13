@@ -83,6 +83,11 @@ function migrate(saved: Partial<GameState>): GameState {
     weather: { ...fresh.weather, ...saved.weather },
     boost: { ...fresh.boost, ...saved.boost },
   };
+  // Tree species update: "Unlock Oak" (which planted an oak plot) became the oak tree unlock; old saves
+  // with oak plots keep oak unlocked.
+  if ((saved.upgrades?.unlockOak ?? 0) > 0 || state.plots.some((p) => p.tree === 'oak')) state.upgrades.tree_oak = 1;
+  delete state.upgrades.unlockOak;
+  delete state.upgrades.addOakPlot;
   applyRoles(state);
   return state;
 }

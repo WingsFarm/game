@@ -135,6 +135,12 @@ Sprite colors are sampled from the lumberjack sheet; ui colors extend it (warm w
 | Frame | Size | Use |
 |---|---|---|
 | `icon_oak_log` | 24x24 | Oak log: darker bark and heartwood |
+| `icon_birch_log` | 24x24 | Birch log: white bark with dark marks, pale wood |
+| `icon_maple_log` | 24x24 | Maple log: reddish bark, a maple leaf on top |
+| `icon_tree_pine` | 24x24 | Tree: pine |
+| `icon_tree_birch` | 24x24 | Tree: birch (white trunk) |
+| `icon_tree_oak` | 24x24 | Tree: oak (dark round crown) |
+| `icon_tree_maple` | 24x24 | Tree: maple (autumn colors) |
 | `icon_beam` | 24x24 | Beam: thick squared timber, end grain on the right |
 | `icon_slat` | 24x24 | Slats: three thin strips |
 | `icon_post` | 24x24 | Fence post: pointed top |
@@ -163,6 +169,11 @@ Sprite colors are sampled from the lumberjack sheet; ui colors extend it (warm w
 | `prop_scaffold` | 16x16 | - | Scaffolding over an unbuilt floor (tiles both ways, see-through) |
 | `prop_tape` | 12x4 | - | Caution tape (tiles horizontally) |
 | `prop_door` | 8x20 | - | Side doorway: frame and dark opening |
+| `prop_wh_wall` | 16x16 | - | Warehouse wall tile: dark board-and-batten (tiles both ways) |
+| `prop_wh_roof` | 176x36 | - | Warehouse roof: green standing-seam metal trim, board gable, crate vent |
+| `prop_wh_upright` | 4x16 | - | Pallet rack upright: blue steel with holes (tiles vertically) |
+| `prop_wh_beam` | 16x4 | - | Pallet rack shelf beam: orange steel (tiles horizontally) |
+| `prop_wh_gate` | 28x36 | - | Loading gate: open roller door, shutter rolled up, dark bay |
 
 ## Props: machines (shown at 2x)
 
@@ -196,6 +207,11 @@ Sprite colors are sampled from the lumberjack sheet; ui colors extend it (warm w
 | `prop_saw_blade_3` | 18x18 | Circular saw blade, spin frame 3 |
 | `prop_log_side` | 18x8 | Log lying on its side (fed into the saw) |
 | `prop_slot_empty` | 36x14 | Empty station slot: chalk outline on the floor |
+| `prop_wh_truck` | 52x26 | Delivery truck, side view facing left: red box with stripe, steel cab |
+| `prop_wh_logs` | 10x8 | Rack stock: stacked log ends |
+| `prop_wh_lumber` | 10x8 | Rack stock: strapped bundle of boards |
+| `prop_wh_crate` | 10x8 | Rack stock: wooden crate |
+| `prop_wh_parcel` | 10x8 | Rack stock: furniture wrapped in paper, tied with twine |
 
 ## Props: sky (shown at 2x)
 
@@ -204,6 +220,42 @@ Sprite colors are sampled from the lumberjack sheet; ui colors extend it (warm w
 | `prop_cloud_a` | 30x10 | Cloud, large |
 | `prop_cloud_b` | 18x8 | Cloud, small |
 | `prop_pine_far` | 9x16 | Distant pine silhouette |
+
+## Props: forest (shown at 2x)
+
+| Frame | Size | Use |
+|---|---|---|
+| `prop_tree_pine_sapling` | 12x14 | Pine tree, sapling |
+| `prop_tree_pine_young` | 20x30 | Pine tree, young |
+| `prop_tree_pine_grown` | 28x48 | Pine tree, grown |
+| `prop_stump_pine` | 12x7 | Pine stump |
+| `prop_fallen_pine` | 30x7 | Pine trunk lying on the ground |
+| `prop_tree_birch_sapling` | 12x14 | Birch tree, sapling |
+| `prop_tree_birch_young` | 20x30 | Birch tree, young |
+| `prop_tree_birch_grown` | 28x48 | Birch tree, grown |
+| `prop_stump_birch` | 12x7 | Birch stump |
+| `prop_fallen_birch` | 30x7 | Birch trunk lying on the ground |
+| `prop_tree_oak_sapling` | 12x14 | Oak tree, sapling |
+| `prop_tree_oak_young` | 20x30 | Oak tree, young |
+| `prop_tree_oak_grown` | 28x48 | Oak tree, grown |
+| `prop_stump_oak` | 12x7 | Oak stump |
+| `prop_fallen_oak` | 30x7 | Oak trunk lying on the ground |
+| `prop_tree_maple_sapling` | 12x14 | Maple tree, sapling |
+| `prop_tree_maple_young` | 20x30 | Maple tree, young |
+| `prop_tree_maple_grown` | 28x48 | Maple tree, grown |
+| `prop_stump_maple` | 12x7 | Maple stump |
+| `prop_fallen_maple` | 30x7 | Maple trunk lying on the ground |
+| `prop_fr_grass` | 16x6 | Terrace edge: grass with tufts (tiles horizontally) |
+| `prop_fr_meadow` | 16x16 | Back terrace fill: meadow (tiles both ways) |
+| `prop_fr_dirt` | 16x16 | Front terrace fill: soil with pebbles (tiles both ways) |
+| `prop_fr_bed` | 26x5 | Plot bed: tilled soil mound under a tree |
+| `prop_fr_bed_empty` | 26x5 | Empty plot bed: dashed outline in the grass, waiting to be bought |
+| `prop_fr_wall` | 16x8 | Terrace face: dry stone wall under the back terrace (tiles horizontally) |
+| `prop_fr_tuft` | 8x4 | Grass tuft in the meadow |
+| `prop_fr_bush` | 16x9 | Bush |
+| `prop_fr_rock` | 10x6 | Rock |
+| `prop_fr_flowers` | 12x5 | Wild flowers in the grass |
+| `prop_fr_mushroom` | 6x6 | Red mushroom |
 
 ## Map: buildings and decor (shown at 4/3)
 

@@ -296,6 +296,260 @@ return function(W)
     c:rect(17, 4, 2, 6, 'paper_dk'); c:rect(15, 6, 6, 2, 'paper_dk') -- plus
   end)
 
+  -- Warehouse ----------------------------------------------------------------------------------
+  add('shell', 'prop_wh_wall', 16, 16, nil, 'Warehouse wall tile: dark board-and-batten (tiles both ways)', function(c)
+    c:rect(0, 0, 16, 16, 'wood_dk')
+    for _, x in ipairs({ 3, 11 }) do c:px(x, (x * 3) % 16, 'plum'); c:px(x + 1, (x * 5 + 7) % 16, 'plum') end -- grain
+    for _, x in ipairs({ 0, 8 }) do
+      c:vline(x, 0, 16, 'wood'); c:vline(x + 1, 0, 16, 'wood_md'); c:vline(x + 2, 0, 16, 'plum') -- batten + its shadow
+    end
+    c:px(1, 4, 'ink'); c:px(9, 12, 'ink')                    -- nails
+  end)
+  add('shell', 'prop_wh_roof', 176, 36, nil, 'Warehouse roof: green standing-seam metal trim, board gable, crate vent', function(c)
+    gableRoof(c, function(d, x)
+      if d >= 9 then return 'ink' end
+      if d < 2 then return 'green_lt' end
+      return (x % 5 == 0) and 'green_xd' or (d < 5 and 'green' or 'green_dk')
+    end, function(x) local px = x % 8; return px == 0 and 'plum' or (px == 1 and 'wood' or 'wood_md') end, 10)
+    -- loft door with a crate stencil
+    c:rect(82, 10, 12, 11, 'ink'); c:rect(83, 11, 10, 9, 'oak'); c:hline(83, 11, 10, 'honey')
+    c:frame(85, 13, 6, 5, 'wood'); c:px(86, 14, 'wood'); c:px(87, 15, 'wood'); c:px(88, 15, 'wood'); c:px(89, 16, 'wood')
+  end)
+  add('shell', 'prop_wh_upright', 4, 16, nil, 'Pallet rack upright: blue steel with holes (tiles vertically)', function(c)
+    for x, col in ipairs({ 'ink', 'blue_lt', 'blue', 'ink' }) do c:vline(x - 1, 0, 16, col) end
+    for _, y in ipairs({ 2, 6, 10, 14 }) do c:px(1, y, 'blue_dk'); c:px(2, y, 'blue_dk') end
+  end)
+  add('shell', 'prop_wh_beam', 16, 4, nil, 'Pallet rack shelf beam: orange steel (tiles horizontally)', function(c)
+    c:hline(0, 0, 16, 'ink'); c:hline(0, 1, 16, 'orange'); c:hline(0, 2, 16, 'rust'); c:hline(0, 3, 16, 'ink')
+    c:px(4, 1, 'gold'); c:px(12, 1, 'gold')                  -- rivets
+  end)
+  add('shell', 'prop_wh_gate', 28, 36, nil, 'Loading gate: open roller door, shutter rolled up, dark bay', function(c)
+    c:rect(0, 0, 28, 36, 'ink')
+    c:rect(3, 8, 22, 28, 'ui_dark')
+    for y = 9, 34, 4 do c:hline(4, y, 20, 'plum') end        -- depth lines in the dark
+    -- rolled shutter
+    c:rect(2, 2, 24, 6, 'gray'); c:hline(2, 2, 24, 'steel'); c:hline(2, 3, 24, 'gray_lt'); c:hline(2, 7, 24, 'gray_dk')
+    for x = 4, 24, 4 do c:px(x, 5, 'gray_dk') end
+    -- side frame with yellow-black safety stripes
+    for _, x in ipairs({ 0, 25 }) do
+      for y = 8, 35 do c:hline(x, y, 3, ((y + x) % 6 < 3) and 'gold' or 'ink') end
+    end
+  end)
+
+  add('machine', 'prop_wh_truck', 52, 26, nil, 'Delivery truck, side view facing left: red box with stripe, steel cab', function(c)
+    -- box
+    c:rect(17, 1, 34, 18, 'red'); c:hline(17, 1, 34, 'orange'); c:hline(17, 18, 34, 'rust')
+    c:rect(17, 8, 34, 3, 'paper'); c:hline(17, 10, 34, 'paper_dk')
+    for _, x in ipairs({ 28, 39 }) do c:vline(x, 2, 16, 'rust') end
+    -- cab
+    c:rect(2, 7, 15, 12, 'gray_lt'); c:hline(2, 7, 15, 'steel'); c:rect(1, 12, 2, 7, 'gray_lt')
+    c:rect(4, 9, 7, 4, 'blue_lt'); c:px(5, 10, 'cream'); c:px(6, 10, 'cream')
+    c:vline(12, 9, 9, 'gray'); c:px(14, 14, 'gray_dk')
+    c:rect(0, 17, 4, 2, 'gray'); c:px(0, 15, 'gold')         -- bumper + headlight
+    -- chassis
+    c:rect(2, 19, 49, 2, 'gray_dk')
+    c:outline('ink')
+    -- wheels
+    for _, x in ipairs({ 9, 41 }) do
+      c:disc(x, 21, 4.6, 'ink'); c:disc(x, 21, 3.4, 'gray_dk'); c:disc(x, 21, 1.6, 'gray_lt')
+    end
+  end)
+  -- Stock on the racks, one look per resource kind (BUILDING_ART / WAREHOUSE_ART.stock)
+  add('machine', 'prop_wh_logs', 10, 8, nil, 'Rack stock: stacked log ends', function(c)
+    for _, d in ipairs({ { 2.9, 5.2, 2.7 }, { 7.1, 5.2, 2.7 }, { 5, 2.4, 2.3 } }) do
+      c:disc(d[1], d[2], d[3], 'wood_md'); c:disc(d[1], d[2], d[3] - 0.9, 'honey'); c:px(math.floor(d[1]), math.floor(d[2]), 'oak')
+    end
+    c:edge('ink')
+  end)
+  add('machine', 'prop_wh_lumber', 10, 8, nil, 'Rack stock: strapped bundle of boards', function(c)
+    for i = 0, 2 do local y = 1 + i * 2; c:hline(0, y, 10, 'honey'); c:hline(0, y + 1, 10, 'oak') end
+    c:hline(0, 7, 10, 'wood')
+    c:vline(3, 1, 7, 'gray_lt'); c:vline(7, 1, 7, 'gray_lt')
+    c:edge('ink')
+  end)
+  add('machine', 'prop_wh_crate', 10, 8, nil, 'Rack stock: wooden crate', function(c)
+    c:rect(0, 0, 10, 8, 'oak'); c:hline(1, 1, 8, 'honey'); c:hline(1, 6, 8, 'wood')
+    for k = 0, 5 do c:px(2 + k, 1 + k, 'wood') end         -- diagonal brace
+    c:vline(1, 1, 6, 'honey'); c:vline(8, 1, 6, 'wood')
+    c:edge('ink')
+  end)
+  add('machine', 'prop_wh_parcel', 10, 8, nil, 'Rack stock: furniture wrapped in paper, tied with twine', function(c)
+    c:round(0, 0, 10, 8, 1, 'paper'); c:hline(1, 1, 8, 'paper_lt'); c:hline(1, 6, 8, 'paper_dk')
+    c:vline(4, 0, 8, 'wood'); c:hline(0, 3, 10, 'wood'); c:px(5, 2, 'wood'); c:px(3, 2, 'wood')
+    c:edge('ink')
+  end)
+
+  -- Forest -------------------------------------------------------------------------------------
+  -- Trees stand bottom-centered on their plot (shown at 2x). One look per species and growth stage;
+  -- canvas sizes are shared per stage so every species lines up the same way.
+  local STAGE = { sapling = { 12, 14 }, young = { 20, 30 }, grown = { 28, 48 } }
+  local SPECIES = {
+    pine = { bark = { 'wood', 'wood_md', 'wood_dk' }, leaf = { 'green_lt', 'green', 'green_dk', 'green_xd' }, cut = { 'honey', 'oak' } },
+    birch = { bark = { 'cream', 'paper_dk', 'gray_lt' }, leaf = { 'green_lt', 'green_lt', 'green', 'green_dk' }, cut = { 'paper', 'paper_dk' }, marks = 'gray_dk' },
+    oak = { bark = { 'wood_md', 'wood_dk', 'plum' }, leaf = { 'green', 'green_dk', 'green_xd', 'green_xd' }, cut = { 'honey', 'oak' } },
+    maple = { bark = { 'wood', 'wood_md', 'wood_dk' }, leaf = { 'gold', 'orange', 'rust', 'red' }, cut = { 'honey', 'oak' } },
+  }
+  -- Trunk: lit left column, dark right; birch gets dark bark marks.
+  local function trunk(c, sp, cx, top, bottom, w)
+    local x0 = cx - math.floor(w / 2)
+    for y = top, bottom do
+      for x = x0, x0 + w - 1 do
+        local k = x == x0 and 1 or (x == x0 + w - 1 and 3 or 2)
+        c:px(x, y, sp.bark[k])
+      end
+      if sp.marks and (y * 7 + w) % 5 == 0 then c:hline(x0 + (y % 2), y, math.max(1, w - 2), sp.marks) end
+    end
+    if w >= 3 then c:px(x0 - 1, bottom, sp.bark[2]); c:px(x0 + w, bottom, sp.bark[3]) end -- root flare
+  end
+  -- Leafy crown: union of discs. Each pixel is lit by the blob it sits deepest in (top left light,
+  -- bottom right dark), so the crown reads as lumps of leaves; the lower third gets one step darker.
+  local function crown(c, sp, blobs)
+    local top, bottom = 1e9, -1e9
+    for _, b in ipairs(blobs) do top = math.min(top, b[2] - b[3]); bottom = math.max(bottom, b[2] + b[3]) end
+    for y = 0, c.h - 1 do for x = 0, c.w - 1 do
+      local best, bb = -1e9, nil
+      for _, b in ipairs(blobs) do
+        local depth = b[3] - math.sqrt((x + 0.5 - b[1]) ^ 2 + (y + 0.5 - b[2]) ^ 2)
+        if depth >= 0 and depth > best then best, bb = depth, b end
+      end
+      if bb then
+        local l = ((x + 0.5 - bb[1]) * 0.8 + (y + 0.5 - bb[2])) / bb[3]
+        local k = l < -0.55 and 1 or (l < 0.2 and 2 or (l < 0.75 and 3 or 4))
+        if (y - top) / (bottom - top) > 0.72 and k < 4 then k = k + 1 end
+        if k == 2 and (x * 5 + y * 3) % 11 == 0 then k = 3 end      -- leaf speckle
+        c:px(x, y, sp.leaf[k])
+      end
+    end end
+  end
+  -- Conifer: stacked tiers, each widening downward; left half lit.
+  local function conifer(c, sp, cx, top, bottom, tiers, maxHalf)
+    local h = bottom - top
+    for y = top, bottom do
+      local t = (y - top) / h
+      local tier = math.min(tiers - 1, math.floor(t * tiers))
+      local inTier = t * tiers - tier
+      local half = math.floor((0.35 + 0.65 * (tier + 1) / tiers) * maxHalf * (0.45 + 0.55 * inTier) + 0.5)
+      for x = cx - half, cx + half do
+        local col = x < cx - half * 0.3 and sp.leaf[1] or (x <= cx + half * 0.25 and sp.leaf[2] or sp.leaf[3])
+        if inTier > 0.8 and x > cx then col = sp.leaf[4] end  -- shadow under each tier
+        c:px(x, y, col)
+      end
+    end
+  end
+  local function drawTree(c, id, stage)
+    local sp = SPECIES[id]
+    local w, h = c.w, c.h
+    local cx = math.floor(w / 2)
+    local B = h - 1
+    if stage == 'sapling' then
+      trunk(c, sp, cx, B - 5, B, 1)
+      if id == 'pine' then conifer(c, sp, cx, B - 11, B - 4, 2, 3)
+      else crown(c, sp, { { cx - 1.5, B - 7, 2.6 }, { cx + 2, B - 8, 2.4 }, { cx, B - 10, 2.2 } }) end
+    elseif stage == 'young' then
+      local tw = id == 'oak' and 3 or 2
+      trunk(c, sp, cx, B - 12, B, tw)
+      if id == 'pine' then conifer(c, sp, cx, 1, B - 6, 3, 8)
+      elseif id == 'birch' then crown(c, sp, { { cx, 8, 5 }, { cx - 3, 13, 4.5 }, { cx + 3, 14, 4.2 }, { cx, 18, 3.5 } })
+      elseif id == 'oak' then crown(c, sp, { { cx - 4, 12, 5.2 }, { cx + 4, 11, 5.2 }, { cx, 7, 5.5 }, { cx, 15, 5 } })
+      else crown(c, sp, { { cx - 4, 12, 5 }, { cx + 4, 12, 5 }, { cx, 7, 5.6 }, { cx, 15, 4.6 } }) end
+    else
+      local tw = id == 'oak' and 5 or (id == 'birch' and 3 or 4)
+      if id == 'pine' then
+        trunk(c, sp, cx, B - 10, B, tw)
+        conifer(c, sp, cx, 1, B - 7, 4, 13)
+      elseif id == 'birch' then
+        trunk(c, sp, cx, 14, B, tw)
+        c:px(cx + 2, 24, sp.bark[2]); c:px(cx + 3, 23, sp.bark[2])   -- twig
+        crown(c, sp, { { cx, 8, 6 }, { cx - 5, 14, 5 }, { cx + 5, 15, 5 }, { cx - 2, 21, 4.5 }, { cx + 3, 23, 4 } })
+      elseif id == 'oak' then
+        trunk(c, sp, cx, 24, B, tw)
+        c:px(cx - 3, 27, sp.bark[2]); c:px(cx - 4, 26, sp.bark[2]); c:px(cx + 3, 28, sp.bark[3]); c:px(cx + 4, 27, sp.bark[3])
+        crown(c, sp, { { cx - 7, 20, 7 }, { cx + 7, 19, 7 }, { cx, 11, 8.5 }, { cx - 3, 26, 6 }, { cx + 4, 27, 6 } })
+      else
+        trunk(c, sp, cx, 20, B, tw)
+        crown(c, sp, { { cx - 6, 19, 7 }, { cx + 6, 18, 7 }, { cx, 11, 8 }, { cx - 1, 25, 6.5 } })
+        c:px(cx - 7, 16, 'red'); c:px(cx + 5, 23, 'red'); c:px(cx + 2, 8, 'red')
+      end
+    end
+    c:outline('ink')
+  end
+  for _, id in ipairs({ 'pine', 'birch', 'oak', 'maple' }) do
+    for _, stage in ipairs({ 'sapling', 'young', 'grown' }) do
+      local s = STAGE[stage]
+      add('forest', 'prop_tree_' .. id .. '_' .. stage, s[1], s[2], nil, id:sub(1, 1):upper() .. id:sub(2) .. ' tree, ' .. stage, function(c) drawTree(c, id, stage) end)
+    end
+    local sp = SPECIES[id]
+    add('forest', 'prop_stump_' .. id, 12, 7, nil, id:sub(1, 1):upper() .. id:sub(2) .. ' stump', function(c)
+      trunk(c, sp, 6, 2, 6, 6)
+      c:hline(3, 1, 6, sp.cut[1]); c:hline(3, 2, 6, sp.cut[2]); c:px(5, 1, sp.cut[2]); c:px(6, 2, sp.cut[1])
+      c:outline('ink')
+    end)
+    add('forest', 'prop_fallen_' .. id, 30, 7, nil, id:sub(1, 1):upper() .. id:sub(2) .. ' trunk lying on the ground', function(c)
+      for x = 1, 25 do
+        c:px(x, 1, sp.bark[1]); c:px(x, 2, sp.bark[1]); c:px(x, 3, sp.bark[2]); c:px(x, 4, sp.bark[2]); c:px(x, 5, sp.bark[3])
+        if sp.marks and x % 4 == 0 then c:vline(x, 2, 2, sp.marks) end
+      end
+      c:rect(26, 1, 3, 5, sp.cut[1]); c:vline(27, 2, 3, sp.cut[2])
+      c:px(8, 0, sp.leaf and sp.bark[2]); c:px(16, 6, sp.bark[3])   -- broken branch stubs
+      c:outline('ink')
+    end)
+  end
+  -- Ground: grass edge over each terrace, meadow and dirt fills, plot beds, decor.
+  add('forest', 'prop_fr_grass', 16, 6, nil, 'Terrace edge: grass with tufts (tiles horizontally)', function(c)
+    for _, t in ipairs({ { 1, 1 }, { 4, 0 }, { 7, 2 }, { 10, 0 }, { 13, 1 } }) do c:vline(t[1], t[2], 3 - t[2], 'green_lt') end
+    c:hline(0, 3, 16, 'green_lt'); c:hline(0, 4, 16, 'green'); c:hline(0, 5, 16, 'green_dk')
+    c:px(5, 4, 'green_lt'); c:px(12, 4, 'green_lt')
+  end)
+  add('forest', 'prop_fr_meadow', 16, 16, nil, 'Back terrace fill: meadow (tiles both ways)', function(c)
+    c:rect(0, 0, 16, 16, 'green_dk')
+    for _, p in ipairs({ { 2, 3 }, { 9, 1 }, { 13, 6 }, { 5, 9 }, { 11, 12 }, { 1, 14 } }) do c:px(p[1], p[2], 'green'); c:px(p[1] + 1, p[2] - 1, 'green') end
+    for _, p in ipairs({ { 7, 5 }, { 14, 10 }, { 3, 12 } }) do c:px(p[1], p[2], 'green_xd') end
+  end)
+  add('forest', 'prop_fr_dirt', 16, 16, nil, 'Front terrace fill: soil with pebbles (tiles both ways)', function(c)
+    c:rect(0, 0, 16, 16, 'wood_md')
+    for _, p in ipairs({ { 3, 2 }, { 11, 4 }, { 6, 9 }, { 14, 12 }, { 1, 13 } }) do c:px(p[1], p[2], 'wood_dk'); c:px(p[1] + 1, p[2], 'wood_dk') end
+    for _, p in ipairs({ { 8, 1 }, { 2, 7 }, { 12, 9 } }) do c:px(p[1], p[2], 'wood_lt') end
+    c:px(9, 13, 'gray_lt'); c:px(10, 13, 'gray'); c:px(4, 5, 'gray')
+  end)
+  add('forest', 'prop_fr_bed', 26, 5, nil, 'Plot bed: tilled soil mound under a tree', function(c)
+    c:round(0, 1, 26, 4, 1, 'wood_dk')
+    c:hline(2, 1, 22, 'wood_md'); c:hline(1, 2, 24, 'wood_md')
+    for x = 3, 22, 4 do c:px(x, 2, 'plum'); c:px(x + 1, 3, 'plum') end
+    c:hline(2, 4, 22, 'plum')
+  end)
+  add('forest', 'prop_fr_bed_empty', 26, 5, nil, 'Empty plot bed: dashed outline in the grass, waiting to be bought', function(c)
+    for x = 0, 25, 3 do c:hline(x, 1, 2, 'paper_dk'); c:hline(x, 4, 2, 'paper_dk') end
+    c:vline(0, 1, 4, 'paper_dk'); c:vline(25, 1, 4, 'paper_dk')
+  end)
+  add('forest', 'prop_fr_wall', 16, 8, nil, 'Terrace face: dry stone wall under the back terrace (tiles horizontally)', function(c)
+    c:rect(0, 0, 16, 8, 'gray_dk')
+    for _, st in ipairs({ { 0, 0, 6, 4 }, { 7, 0, 5, 4 }, { 13, 0, 3, 4 }, { 0, 4, 3, 4 }, { 4, 4, 6, 4 }, { 11, 4, 5, 4 } }) do
+      c:rect(st[1], st[2], st[3] - 1, st[4] - 1, 'gray'); c:hline(st[1], st[2], st[3] - 1, 'gray_lt')
+    end
+    c:px(2, 2, 'green'); c:px(9, 6, 'green'); c:px(14, 1, 'green_dk')    -- moss
+  end)
+  add('forest', 'prop_fr_tuft', 8, 4, nil, 'Grass tuft in the meadow', function(c)
+    c:vline(1, 1, 3, 'green'); c:vline(3, 0, 4, 'green_lt'); c:vline(5, 1, 3, 'green'); c:px(6, 2, 'green_lt'); c:px(0, 3, 'green_lt')
+  end)
+  add('forest', 'prop_fr_bush', 16, 9, nil, 'Bush', function(c)
+    crown(c, SPECIES.oak, { { 4.5, 5.5, 3.6 }, { 9, 4.5, 4.2 }, { 12.5, 6, 3.2 } })
+    c:rect(1, 8, 14, 1, 'green_xd')
+    c:outline('ink')
+  end)
+  add('forest', 'prop_fr_rock', 10, 6, nil, 'Rock', function(c)
+    c:round(1, 1, 8, 5, 2, 'gray'); c:hline(3, 1, 4, 'gray_lt'); c:px(2, 2, 'gray_lt'); c:hline(3, 5, 5, 'gray_dk')
+    c:outline('ink')
+  end)
+  add('forest', 'prop_fr_flowers', 12, 5, nil, 'Wild flowers in the grass', function(c)
+    for _, f in ipairs({ { 1, 'gold' }, { 5, 'paper_lt' }, { 9, 'red' } }) do
+      c:vline(f[1] + 1, 2, 3, 'green'); c:px(f[1] + 1, 1, f[2]); c:px(f[1], 1, f[2]); c:px(f[1] + 2, 1, f[2]); c:px(f[1] + 1, 0, f[2])
+    end
+  end)
+  add('forest', 'prop_fr_mushroom', 6, 6, nil, 'Red mushroom', function(c)
+    c:round(0, 0, 6, 3, 1, 'red'); c:px(1, 1, 'paper_lt'); c:px(4, 0, 'paper_lt'); c:rect(2, 3, 2, 3, 'paper')
+    c:outline('ink')
+  end)
+
   -- Sky ----------------------------------------------------------------------------------------
   add('sky', 'prop_cloud_a', 30, 10, nil, 'Cloud, large', function(c)
     for _, d in ipairs({ { 7, 6, 4 }, { 13, 4.5, 4.5 }, { 20, 5, 4 }, { 25, 7, 3 } }) do c:disc(d[1], d[2], d[3], 'paper') end

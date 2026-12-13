@@ -11,6 +11,7 @@ import { Button, makeButton } from '../render/ui/Button';
 import { isBlocked, onTap } from '../render/ui/input';
 import { PileView } from '../render/views/PileView';
 import { StationView } from '../render/views/StationView';
+import { buildingSky, gableRoof, propTile } from '../render/views/BuildingShell';
 import { WorkerSpot } from '../render/views/WorkerView';
 import { STATION_TYPES } from '../config/stations';
 import { UPGRADES } from '../config/upgrades';
@@ -131,43 +132,15 @@ export class ProcessorScene extends ScreenScene {
 
   /** A props-atlas tile repeated over a screen rect (tiles are in art px, drawn at INSIDE_SCALE). */
   private tile(x: number, y: number, w: number, h: number, frame: string, depth = 0) {
-    const S = INSIDE_SCALE;
-    return this.add.tileSprite(x, y, Math.ceil(w / S), Math.ceil(h / S), PROPS_ATLAS.key, frame).setOrigin(0, 0).setScale(S).setDepth(depth);
+    return propTile(this, x, y, w, h, frame, depth);
   }
 
-  /** Sky behind the building: hills, a row of far pines, drifting clouds. */
   private sky(art: BuildingArt, top: number) {
-    const W = SCREEN.width;
-    const S = INSIDE_SCALE;
-    const hillY = top - 10;
-    this.add.ellipse(40, hillY + 40, 240, 110, COLORS.hill);
-    this.add.ellipse(320, hillY + 46, 260, 120, COLORS.hill);
-    for (let i = 0; i < 9; i++) {
-      const x = 10 + i * 42 + (i % 2) * 9;
-      this.add.image(x, hillY + (i % 3) * 4 + 6, PROPS_ATLAS.key, art.farTree).setOrigin(0.5, 1).setScale(S);
-    }
-    const clouds: [number, number, number][] = [
-      [70, 64, 0],
-      [250, 40, 1],
-      [300, 118, 0],
-      [130, 150, 1],
-    ];
-    clouds.forEach(([x, y, k], i) => {
-      const c = this.add.image(x, y, PROPS_ATLAS.key, art.clouds[k % art.clouds.length]).setScale(S);
-      this.tweens.add({ targets: c, x: x + 14, duration: 7000 + i * 1300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    });
-    void W;
+    buildingSky(this, art, top);
   }
 
-  /** Gable roof over the top floor with the building's name on a hanging board. */
   private gableRoof(art: BuildingArt, top: number) {
-    const W = SCREEN.width;
-    const S = INSIDE_SCALE;
-    this.add.image(W / 2, top + 2, PROPS_ATLAS.key, art.roof).setOrigin(0.5, 1).setScale(S).setDepth(1);
-    const name = createText(this, W / 2, top - 22, BUILDINGS[this.building].name.toUpperCase()).setOrigin(0.5, 0.5).setScale(S).setDepth(3);
-    const textW = name.width / name.scaleX; // art px
-    const signW = Math.ceil(textW / 2) * 2 + 10;
-    this.add.nineslice(W / 2, top - 22, PROPS_ATLAS.key, art.sign, signW, 12, 4, 4, 4, 4).setScale(S).setDepth(2);
+    gableRoof(this, art.roof, art.sign, BUILDINGS[this.building].name, top);
   }
 
   /** Unbuilt floor: dimmed wall behind scaffolding, caution tape, and a board saying what unlocks it. */

@@ -4,6 +4,15 @@ import { TREES } from '../config/trees';
 import { UPGRADES } from '../config/upgrades';
 import { GameState } from './types';
 
+/** The upgrade that unlocks a tree type, if it has to be unlocked. */
+export const treeUnlock = (treeId: string) => UPGRADES.find((u) => u.effect.type === 'unlockTree' && u.effect.tree === treeId);
+
+/** A tree type can't be planted until its unlock is bought. */
+export function isTreeLocked(state: GameState, treeId: string): boolean {
+  const u = treeUnlock(treeId);
+  return !!u && (state.upgrades[u.id] ?? 0) < 1;
+}
+
 /** The upgrade that unlocks a recipe, if it has to be unlocked. */
 export const recipeUnlock = (recipeId: string) =>
   UPGRADES.find((u) => u.effect.type === 'unlockRecipe' && u.effect.recipe === recipeId);

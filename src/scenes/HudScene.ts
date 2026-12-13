@@ -12,21 +12,23 @@ import { changeRole, findStation, rolesUnlocked } from '../core/GameState';
 import { applyOfflineProgress, OfflineReport } from '../core/offline';
 import { StockSampler } from '../core/storage';
 import { setRecipe, stationStatus } from '../core/systems/stationSystem';
-import { isRecipeLocked } from '../core/unlocks';
+import { isRecipeLocked, isTreeLocked, treeUnlock } from '../core/unlocks';
 import { buyStationUpgrade, buyUpgrade, isMaxed, isVisible } from '../core/systems/upgradeSystem';
 import { recipeUnlock } from '../core/unlocks';
-import { GameState } from '../core/types';
+import { GameState, PlotState } from '../core/types';
 import { GameContext, getContext } from '../GameContext';
 import { createText, UIText } from '../render/text';
 import { Button, makeButton } from '../render/ui/Button';
 import { icon, PAPER_TEXT, panel, useArt } from '../render/ui/skin';
-import { currentRecipeRow, recipeListRow, recipeRow, roleRow, Row, sectionRow, stationUpgradeRow, textRow, upgradeRow } from '../render/ui/rows';
+import { currentRecipeRow, recipeListRow, recipeRow, roleRow, Row, sectionRow, stationUpgradeRow, textRow, treeListRow, upgradeRow } from '../render/ui/rows';
+import { GROWN, STUMP, TREES, treesFor } from '../config/trees';
+import { growthProgress, plannedTree, plantTree } from '../core/systems/treeSystem';
 import { BirdFlyby } from '../render/views/BirdFlyby';
 import { statusText } from '../render/views/StationView';
 import { COLORS, KIND_ICONS, NAV_ICONS } from '../render/visuals';
 import { layoutCamera, layoutPoint } from '../render/resolution';
 
-type SheetSpec = { kind: 'upgrades'; building: string } | { kind: 'workers' } | { kind: 'station'; id: string };
+type SheetSpec = { kind: 'upgrades'; building: string } | { kind: 'workers' } | { kind: 'station'; id: string } | { kind: 'plot'; id: number };
 
 const W = SCREEN.width;
 const PAD = SCREEN.sheet.pad;
@@ -50,6 +52,15 @@ interface SheetScroll {
 /** Upgrades listed in a sheet: prerequisites met, one-time unlocks disappear once bought, slot buttons live in the building. */
 const sheetUpgrades = (state: GameState, sheet: string) =>
   UPGRADES.filter((u) => u.sheet === sheet && !u.slotButton && isVisible(state, u) && !(u.maxLevel === 1 && isMaxed(state, u)));
+
+/** Status line of a plot pop-up: what the plot is doing, and the tree planned for the next replant. */
+const plotStatus = (plot: PlotState | undefined) => {
+  if (!plot) return '';
+  const tree = TREES[plot.tree];
+  const now =
+    plot.stage === STUMP ? `Stump: replant to grow ${TREES[plannedTree(plot)].name}` : plot.stage === GROWN ? `${tree.name} ready to chop` : `${tree.name} growing ${Math.round(growthProgress(plot) * 100)}%`;
+  return plot.plan && plot.stage !== STUMP ? `${now} · next: ${TREES[plot.plan].name}` : now;
+};
 
 const formatDuration = (s: number) => {
   const h = Math.floor(s / 3600);
@@ -114,13 +125,16 @@ export class HudScene extends Phaser.Scene {
     // 'workers' = the House (tapped on the map): it's a sheet, not a screen.
     const onGoto = (id: string) => (id === 'workers' ? this.toggleSheet({ kind: 'workers' }) : this.goTo(id));
     const onStation = (id: string) => this.openSheet({ kind: 'station', id });
+    const onPlot = (id: number) => this.openSheet({ kind: 'plot', id });
     this.game.events.on(Phaser.Core.Events.RESUME, onResume);
     this.game.events.on('ui:goto', onGoto);
     this.game.events.on('ui:station', onStation);
+    this.game.events.on('ui:plot', onPlot);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.game.events.off(Phaser.Core.Events.RESUME, onResume);
       this.game.events.off('ui:goto', onGoto);
       this.game.events.off('ui:station', onStation);
+      this.game.events.off('ui:plot', onPlot);
     });
 
     this.scene.launch(this.screenId);
@@ -243,6 +257,11 @@ export class HudScene extends Phaser.Scene {
     const { state } = this.ctx;
     if (spec.kind === 'upgrades') return `u:${spec.building}:` + sheetUpgrades(state, spec.building).map((u) => u.id).join(',');
     if (spec.kind === 'workers') return `w:${rolesUnlocked(state)}:` + sheetUpgrades(state, 'workers').map((u) => u.id).join(',');
+    // Plot: rebuild when a tree unlocks.
+    if (spec.kind === 'plot') {
+      const plot = state.plots.find((p) => p.id === spec.id);
+      return `p:${spec.id}:` + (plot ? treesFor(TREES[plot.tree].building).filter((t) => !isTreeLocked(state, t.id)).map((t) => t.id).join(',') : '');
+    }
     // Station: rebuild when a recipe unlocks (picker buttons show the lock state).
     const st = findStation(state, spec.id);
     return `s:${spec.id}:` + (st ? recipesFor(st.type).filter((r) => !isRecipeLocked(state, r)).map((r) => r.id).join(',') : '');
@@ -266,6 +285,7 @@ export class HudScene extends Phaser.Scene {
     if (spec.kind === 'upgrades') {
       title = `${BUILDINGS[spec.building].name} upgrades`;
       for (const def of sheetUpgrades(state, spec.building)) add(upgradeRow(this, y, W, def, () => this.buy(def.id)));
+      if (BUILDINGS[spec.building].kind === 'plots') add(textRow(this, y, () => 'Tap the tag under a tree to pick what grows there.'));
       if (BUILDINGS[spec.building].kind === 'processor') {
         const auto = stationSlots(spec.building).some((sl) => STATION_TYPES[sl.type].auto);
         add(textRow(this, y, () => (auto ? 'Tap a station to pick what it makes and upgrade it.' : 'Tap a station name to pick its recipe and upgrade it.')));
@@ -279,6 +299,18 @@ export class HudScene extends Phaser.Scene {
       }));
       for (const def of sheetUpgrades(state, 'workers')) add(upgradeRow(this, y, W, def, () => this.buy(def.id)));
       if (rolesUnlocked(state)) for (const role of ROLES) add(roleRow(this, y, W, role.id, (d) => this.changeRole(role.id, d)));
+    } else if (spec.kind === 'plot') {
+      // Plot pop-up: every tree the plot can grow, locked ones with their unlock price.
+      const plot = state.plots.find((p) => p.id === spec.id);
+      if (!plot) return;
+      title = `Tree plot ${plot.slot + 1}`;
+      add(textRow(this, y, (s) => plotStatus(s.plots.find((p) => p.id === spec.id))));
+      scrollFrom = y;
+      maxH = SCREEN.sheet.listMaxH;
+      for (const t of treesFor(TREES[plot.tree].building)) {
+        const unlock = treeUnlock(t.id);
+        add(treeListRow(this, y, W, plot.id, t, () => plantTree(this.ctx.state, spec.id, t.id) && this.ctx.save(), () => unlock && this.buy(unlock.id)));
+      }
     } else {
       const st = findStation(state, spec.id);
       if (!st) return;

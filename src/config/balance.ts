@@ -101,10 +101,15 @@ export const BALANCE = {
    */
   taskWeights: { chop: 3, replant: 2, operate: 2.5, assemble: 3, haul: 1 },
 
-  /** growTimes: seconds sapling->young, young->grown. chopEffort: taps (or effort) to fell. */
+  /**
+   * growTimes: seconds sapling->young, young->grown. chopEffort: taps (or effort) to fell.
+   * unlockCost: coins to unlock planting it (plot pop-up); none = available from the start.
+   */
   trees: {
     pine: { growTimes: [8, 8] as [number, number], chopEffort: 5, logs: 2 },
-    oak: { growTimes: [20, 20] as [number, number], chopEffort: 12, logs: 3 },
+    birch: { growTimes: [7, 7] as [number, number], chopEffort: 4, logs: 2, unlockCost: 1200 },
+    oak: { growTimes: [20, 20] as [number, number], chopEffort: 12, logs: 3, unlockCost: 400 },
+    maple: { growTimes: [28, 28] as [number, number], chopEffort: 16, logs: 4, unlockCost: 6000 },
   },
 
   /** Warehouse capacity per resource kind at level 0; each Warehouse level adds perLevel x base. */
@@ -131,6 +136,11 @@ export const BALANCE = {
     oakBeam: recipe({ oakLog: 2 }, { beam: 2 }, 4, 3500),
     veneer: recipe({ oakLog: 1 }, { veneer: 6 }, 6, 5000),
     sleeper: recipe({ oakLog: 4 }, { sleeper: 1 }, 8, 8000),
+    // Birch and maple saw recipes: each costs a bit more than its tree, and needs the tree planted first.
+    birchDowel: recipe({ birchLog: 1 }, { dowel: 8 }, 2.5, 1500),
+    birchVeneer: recipe({ birchLog: 2 }, { veneer: 6 }, 5, 4500),
+    mapleBoard: recipe({ mapleLog: 1 }, { board: 6 }, 4, 6500),
+    mapleBeam: recipe({ mapleLog: 2 }, { beam: 3 }, 5, 8500),
     // Workbench parts: made from sawmill materials. Each unlock costs a bit more than the saw recipe
     // it needs, and can't be bought before it (core/unlocks.ts recipeInputsMissing).
     leg: recipe({ board: 1 }, { leg: 2 }, 1.5),
@@ -204,9 +214,8 @@ export const BALANCE = {
     carryCapacity: { cost: 50, costScale: 1.75, maxLevel: 10, perLevel: 1 },
     chopSpeed: { cost: 20, costScale: 1.65, maxLevel: 20, perLevel: 0.3 },
     treeGrowth: { cost: 25, costScale: 1.55, maxLevel: 20, perLevel: 0.25 },
+    /** One plot per level, bought from the next empty plot bed (12 beds, 3 planted at the start). */
     addPlot: { cost: 40, costScale: 1.5, maxLevel: 9 },
-    unlockOak: { cost: 400, costScale: 1, maxLevel: 1 },
-    addOakPlot: { cost: 200, costScale: 1.6, maxLevel: 4 },
     sawmillSpeed: { cost: 40, costScale: 1.6, maxLevel: 20, perLevel: 0.25 },
     addSaw: { cost: 120, costScale: 2.5, maxLevel: 2 },
     workshopSpeed: { cost: 45, costScale: 1.6, maxLevel: 20, perLevel: 0.25 },

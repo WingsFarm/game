@@ -36,7 +36,12 @@ export interface PlotState {
   id: number;
   /** Index into PLOT_SLOTS. */
   slot: number;
+  /** Tree growing here (or the one that was felled, while a stump). */
   tree: string;
+  /** Tree picked for this plot that replaces `tree` at the next replant (absent = keep the same). */
+  plan?: string;
+  /** Resource of the logs lying here (absent = the tree's log). */
+  logRes?: string;
   /** 0..GROWN, or STUMP (-1) after felling until replanted. */
   stage: number;
   /** Seconds accumulated in the current growth stage. */

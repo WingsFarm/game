@@ -83,6 +83,37 @@ return function(W)
     log(c, { 'wood', 'wood_md', 'wood_dk', 'plum', 'wood_md', 'oak', 'wood' })
     c:hline(5, 9, 3, 'wood'); c:hline(11, 12, 4, 'wood_md')
   end)
+  icon('item', 'icon_birch_log', 'Birch log: white bark with dark marks, pale wood', function(c)
+    log(c, { 'paper_lt', 'cream', 'paper_dk', 'gray_lt', 'paper_dk', 'paper', 'honey' })
+    for y = 7, 16 do c:hline(2, y, 13, y <= 8 and 'cream' or (y <= 13 and 'paper_dk' or 'gray_lt')) end -- plain white bark
+    for _, m in ipairs({ { 4, 9, 3 }, { 10, 8, 2 }, { 7, 12, 4 }, { 3, 14, 2 }, { 12, 15, 2 }, { 13, 11, 2 } }) do c:hline(m[1], m[2], m[3], 'gray_dk') end
+  end)
+  icon('item', 'icon_maple_log', 'Maple log: reddish bark, a maple leaf on top', function(c)
+    log(c, { 'orange', 'rust', 'wood_md', 'wood_dk', 'rust', 'honey', 'oak' })
+    c:px(9, 4, 'red'); c:px(8, 5, 'red'); c:px(9, 5, 'orange'); c:px(10, 5, 'red'); c:px(9, 6, 'rust')
+  end)
+  -- Tree type icons (forest plot tags and the plot pop-up)
+  local function treeIcon(c, kind, leaf, bark)
+    if kind == 'conifer' then
+      c:rect(11, 18, 2, 4, bark[1]); c:vline(11, 18, 4, bark[2])
+      for y = 2, 18 do
+        local t = (y - 2) / 16
+        local tier = math.floor(t * 3)
+        local half = math.floor((0.4 + 0.6 * (tier + 1) / 3) * 9 * (0.45 + 0.55 * (t * 3 - tier)) + 0.5)
+        for x = 12 - half, 11 + half do c:px(x, y, x < 10 and leaf[1] or (x < 14 and leaf[2] or leaf[3])) end
+      end
+    else
+      c:rect(10, 15, 4, 7, bark[1]); c:vline(10, 15, 7, bark[2])
+      if bark[3] then for _, y in ipairs({ 16, 19 }) do c:hline(11, y, 2, bark[3]) end end
+      for _, d in ipairs({ { 8, 11, 5 }, { 16, 11, 5 }, { 12, 7, 5.5 }, { 12, 13, 4.5 } }) do c:disc(d[1], d[2], d[3], leaf[2]) end
+      c:shade(leaf[3], function(x, y) return x + y > 27 and y < 17 end)
+      c:shade(leaf[1], function(x, y) return x + y < 15 end)
+    end
+  end
+  icon('item', 'icon_tree_pine', 'Tree: pine', function(c) treeIcon(c, 'conifer', { 'green_lt', 'green', 'green_dk' }, { 'wood_md', 'wood' }) end)
+  icon('item', 'icon_tree_birch', 'Tree: birch (white trunk)', function(c) treeIcon(c, 'leafy', { 'green_lt', 'green_lt', 'green' }, { 'cream', 'paper_lt', 'gray_dk' }) end)
+  icon('item', 'icon_tree_oak', 'Tree: oak (dark round crown)', function(c) treeIcon(c, 'leafy', { 'green', 'green_dk', 'green_xd' }, { 'wood_dk', 'wood_md' }) end)
+  icon('item', 'icon_tree_maple', 'Tree: maple (autumn colors)', function(c) treeIcon(c, 'leafy', { 'gold', 'orange', 'rust' }, { 'wood_md', 'wood' }) end)
   icon('icon', 'icon_plank', 'Boards (cut lumber)', function(c)
     local function board(x, y, w)
       c:hline(x, y, w, 'paper_dk'); c:hline(x, y + 1, w, 'honey'); c:hline(x, y + 2, w, 'oak'); c:hline(x, y + 3, w, 'oak'); c:hline(x, y + 4, w, 'wood')

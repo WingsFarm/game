@@ -5,7 +5,7 @@ import { chopMult } from './stats';
 import { productionBlocked } from './storage';
 import { instantHaul } from './systems/logistics';
 import { workStation } from './systems/stationSystem';
-import { chopPlot, replantPlot } from './systems/treeSystem';
+import { canFell, chopPlot, replantPlot } from './systems/treeSystem';
 import { GameState } from './types';
 
 /** What a tap on a plot did, so the view can react (shake, "storage full" note). */
@@ -20,7 +20,7 @@ export function tapPlot(state: GameState, plotId: number): PlotTap {
   if (!plot) return null;
   if (plot.logs > 0 && instantHaul(state, { kind: 'plot', id: plot.id }) > 0) return 'haul';
   if (plot.stage === GROWN) {
-    if (productionBlocked(state, TREES[plot.tree].log)) return 'full';
+    if (productionBlocked(state, TREES[plot.tree].log) || !canFell(plot)) return 'full';
     return chopPlot(plot, BALANCE.click.chop * chopMult(state)) ? 'fell' : 'chop';
   }
   if (plot.stage === STUMP) {

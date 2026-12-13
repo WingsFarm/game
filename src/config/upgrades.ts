@@ -1,11 +1,13 @@
 import { BALANCE } from './balance';
 import { RECIPES } from './recipes';
+import { TREE_LIST } from './trees';
 
 /** What buying one level does. Stat effects are read by core/stats.ts, builders by upgradeSystem. */
 export type UpgradeEffect =
   | { type: 'addWorker' }
   | { type: 'unlockRoles' }
-  | { type: 'addPlot'; tree: string }
+  | { type: 'addPlot'; tree: string } // plant the next empty plot bed
+  | { type: 'unlockTree'; tree: string } // the tree can be picked in plot pop-ups
   | { type: 'addStation'; building: string } // build the next station slot
   | { type: 'addFloor'; building: string } // build every slot of the next floor
   | { type: 'unlockRecipe'; recipe: string } // the recipe can be picked at its stations
@@ -22,9 +24,9 @@ export interface UpgradeDef {
   id: string;
   name: string;
   desc: string;
-  /** Bottom sheet that lists it: a building id, 'workers', or 'recipes' (bought in the station popup). */
+  /** Bottom sheet that lists it: a building id, 'workers', 'recipes' (station pop-up) or 'trees' (plot pop-up). */
   sheet: string;
-  /** Bought from the button in the building's next empty station slot, not listed in the sheet. */
+  /** Bought from the button in the building's next empty station slot / plot bed, not listed in the sheet. */
   slotButton?: boolean;
   /** Coins at level 0. */
   cost: number;
@@ -46,9 +48,7 @@ export const UPGRADES: UpgradeDef[] = [
 
   { id: 'chopSpeed', name: 'Better Axe', desc: 'Chop faster', sheet: 'forest', ...B.chopSpeed, effect: { type: 'chopSpeed', perLevel: B.chopSpeed.perLevel } },
   { id: 'treeGrowth', name: 'Tree Growth', desc: 'Trees grow faster', sheet: 'forest', ...B.treeGrowth, effect: { type: 'growthSpeed', perLevel: B.treeGrowth.perLevel } },
-  { id: 'addPlot', name: 'Add Tree Plot', desc: '+1 pine plot', sheet: 'forest', ...B.addPlot, effect: { type: 'addPlot', tree: 'pine' } },
-  { id: 'unlockOak', name: 'Unlock Oak', desc: 'Plant an oak plot', sheet: 'forest', ...B.unlockOak, effect: { type: 'addPlot', tree: 'oak' } },
-  { id: 'addOakPlot', name: 'Add Oak Plot', desc: '+1 oak plot', sheet: 'forest', ...B.addOakPlot, requires: { upgrade: 'unlockOak', level: 1 }, effect: { type: 'addPlot', tree: 'oak' } },
+  { id: 'addPlot', name: 'Add Tree Plot', desc: '+1 tree plot', sheet: 'forest', ...B.addPlot, slotButton: true, effect: { type: 'addPlot', tree: 'pine' } },
 
   { id: 'sawmillSpeed', name: 'Sharper Blades', desc: 'Saws work faster', sheet: 'sawmill', ...B.sawmillSpeed, effect: { type: 'buildingSpeed', building: 'sawmill', perLevel: B.sawmillSpeed.perLevel } },
   { id: 'addSaw', name: 'Add Saw', desc: '+1 saw station', sheet: 'sawmill', ...B.addSaw, slotButton: true, effect: { type: 'addStation', building: 'sawmill' } },
@@ -60,6 +60,20 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'truckLoad', name: 'Truck Load', desc: '+1 per trip', sheet: 'warehouse', ...B.truckLoad, effect: { type: 'truckLoad', perLevel: B.truckLoad.perLevel } },
   { id: 'truckPrice', name: 'Better Deals', desc: '+10% sell price', sheet: 'warehouse', ...B.truckPrice, effect: { type: 'truckPrice', perLevel: B.truckPrice.perLevel } },
 
+
+  // One-time tree unlocks, generated from trees with an unlockCost.
+  ...TREE_LIST.filter((t) => t.unlockCost).map(
+    (t): UpgradeDef => ({
+      id: `tree_${t.id}`,
+      name: t.name,
+      desc: `Unlock tree: ${t.name}`,
+      sheet: 'trees',
+      cost: t.unlockCost!,
+      costScale: 1,
+      maxLevel: 1,
+      effect: { type: 'unlockTree', tree: t.id },
+    }),
+  ),
 
   // One-time recipe unlocks, generated from recipes with an unlockCost.
   ...RECIPES.filter((r) => r.unlockCost).map(

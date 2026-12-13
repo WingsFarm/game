@@ -7,7 +7,9 @@ import { UpgradeDef } from '../../config/upgrades';
 import { findStation } from '../../core/GameState';
 import { stationSpeed } from '../../core/stats';
 import { currentRecipe } from '../../core/systems/stationSystem';
-import { isRecipeLocked, recipeInputsMissing, recipeUnlock } from '../../core/unlocks';
+import { isRecipeLocked, isTreeLocked, recipeInputsMissing, recipeUnlock, treeUnlock } from '../../core/unlocks';
+import { plannedTree } from '../../core/systems/treeSystem';
+import { TreeDef } from '../../config/trees';
 import {
   canBuy,
   canBuyStation,
@@ -20,7 +22,7 @@ import {
 } from '../../core/systems/upgradeSystem';
 import { GameState } from '../../core/types';
 import { createText, UIText } from '../text';
-import { COLORS, KIND_ICONS, RESOURCE_ICONS, TEXT_STYLE } from '../visuals';
+import { COLORS, KIND_ICONS, RESOURCE_ICONS, TEXT_STYLE, TREE_ART } from '../visuals';
 import { Button, makeButton } from './Button';
 import { icon, kitImage, nine, PAPER_TEXT, UI_DENSITY, useArt } from './skin';
 
@@ -285,4 +287,61 @@ export function recipeListRow(
 export function sectionRow(scene: Phaser.Scene, y: number, label: string): Row {
   const t = createText(scene, PAD + 2, y + 6, label, '#f2c94c');
   return { height: 22, objects: [t], update: () => {} };
+}
+
+/**
+ * One tree in a plot's pop-up: the log it gives in a recessed slot, name + grow time + logs, what the
+ * wood is for, and a button: GROWING (on the plot now), NEXT (planted at the next replant), PLANT, or
+ * the unlock price. Fires on release so the list can be dragged.
+ */
+export function treeListRow(scene: Phaser.Scene, y: number, w: number, plotId: number, tree: TreeDef, onPlant: () => void, onUnlock: () => void): Row {
+  const art = useArt(scene);
+  const H = art ? 44 : 38;
+  const bw = 66;
+  const bh = SCREEN.button.h;
+  const unlock = treeUnlock(tree.id);
+  const line = scene.add.rectangle(PAD, y + H - 1, w - PAD * 2, 1, 0x000000, 0.18).setOrigin(0, 0);
+  const textX = art ? PAD + 40 : PAD + 2;
+  const grow = tree.growTimes.reduce((a, b) => a + b, 0);
+  const name = createText(scene, textX, y + (art ? 4 : 5), tree.name);
+  const info = createText(scene, textX + name.width + 6, y + (art ? 4 : 7), `${grow}s · ${tree.logs} logs`, COLORS.muted, 9);
+  const desc = createText(scene, textX, y + (art ? 22 : 21), tree.desc, COLORS.muted, 9);
+  const extra: Phaser.GameObjects.GameObject[] = [];
+  const dim: { setAlpha(a: number): unknown }[] = [desc];
+  if (art) {
+    const slot = nine(scene, PAD + 2, y + 5, 32, 32, 'ui_slot');
+    const big = icon(scene, PAD + 18, y + 21, TREE_ART[tree.id]?.icon ?? resourceIcon(tree.log));
+    extra.push(slot, big);
+    dim.push(big);
+  }
+  let locked = false;
+  const button = makeButton(scene, w - PAD - bw, y + (H - bh) / 2, bw, bh, ' ', () => (locked ? onUnlock() : onPlant()), {
+    style: 'secondary',
+    icon: unlock ? 'icon_lock' : undefined,
+    iconPos: 'left',
+    tapOnRelease: true,
+  });
+  return {
+    height: H,
+    objects: flat(line, ...extra, name, info, desc, button),
+    update(state) {
+      const plot = state.plots.find((p) => p.id === plotId);
+      if (!plot) return;
+      locked = isTreeLocked(state, tree.id);
+      for (const d of dim) d.setAlpha(locked ? 0.45 : 1);
+      name.setColor(locked ? COLORS.muted : TEXT_STYLE.color);
+      button.icon?.setVisible(locked);
+      button.label.setX(Math.round(w - PAD - bw / 2 + (locked && button.icon ? 8 : 0)));
+      if (locked) {
+        button.label.setText(unlock ? `${getCost(state, unlock)}c` : 'Locked');
+        button.setStyle('primary').setEnabled(!!unlock && canBuy(state, unlock));
+        return;
+      }
+      const planned = plannedTree(plot) === tree.id;
+      // KEEP: the tree on the plot now, while another one is planned (tap = cancel the switch).
+      const label = planned ? (plot.tree === tree.id ? 'GROWING' : 'NEXT') : plot.tree === tree.id ? 'KEEP' : 'PLANT';
+      button.label.setText(label);
+      button.setStyle(planned ? 'active' : 'secondary').setEnabled(true);
+    },
+  };
 }

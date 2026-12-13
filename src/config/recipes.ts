@@ -33,6 +33,10 @@ export const RECIPES: RecipeDef[] = [
   { id: 'oakBeam', name: 'Oak Beams', station: 'saw', ...R.oakBeam },
   { id: 'veneer', name: 'Veneer', station: 'saw', ...R.veneer },
   { id: 'sleeper', name: 'Sleeper', station: 'saw', ...R.sleeper },
+  { id: 'birchDowel', name: 'Birch Dowels', station: 'saw', ...R.birchDowel },
+  { id: 'birchVeneer', name: 'Birch Veneer', station: 'saw', ...R.birchVeneer },
+  { id: 'mapleBoard', name: 'Maple Boards', station: 'saw', ...R.mapleBoard },
+  { id: 'mapleBeam', name: 'Maple Beams', station: 'saw', ...R.mapleBeam },
   // Workbench: parts first, then furniture (the pop-up groups them by output kind).
   { id: 'leg', name: 'Legs', station: 'bench', ...R.leg },
   { id: 'seat', name: 'Seat', station: 'bench', ...R.seat },

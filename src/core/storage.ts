@@ -1,10 +1,10 @@
 import { BALANCE } from '../config/balance';
 import { RESOURCE_BY_ID, RESOURCES } from '../config/resources';
-import { TREES } from '../config/trees';
 import { addItems } from './GameState';
 import { warehouseLevel } from './stats';
 import { GameState } from './types';
 import { isResourceUnlocked } from './unlocks';
+import { lyingLog } from './systems/treeSystem';
 
 /** Max warehouse stock of a resource at the current Warehouse level. */
 export function storageCap(state: GameState, resource: string): number {
@@ -21,7 +21,7 @@ export const isFull = (state: GameState, resource: string) => stockOf(state, res
 export function pendingOf(state: GameState, resource: string): number {
   let n = 0;
   for (const b of Object.values(state.buildings)) n += b.dock[resource] ?? 0;
-  for (const p of state.plots) if (TREES[p.tree].log === resource) n += p.logs;
+  for (const p of state.plots) if (lyingLog(p) === resource) n += p.logs;
   for (const w of state.workers) if (w.carrying?.resource === resource) n += w.carrying.amount;
   return n;
 }

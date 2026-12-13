@@ -49,16 +49,20 @@ export const FLOOR_HEIGHT: Record<string, number> = { sawmill: 180, workshop: 15
 
 // --- Warehouse ----------------------------------------------------------------------------
 export const WAREHOUSE = {
-  /** Shelf grid inside the cutaway. */
-  shelfCols: 2,
-  shelfW: 160,
-  shelfH: 64,
-  shelfTop: 64,
-  /** Crates per full shelf (fill = stock / capacity). */
-  crates: 20,
-  /** Loading bay floor and truck parking spot. */
-  bayY: 500,
-  truckX: 70,
+  /** Rack cells per row; each stored resource gets one cell. Resource kinds start a new row. */
+  cols: 4,
+  /** One rack row: count tag, two layers of stock, shelf beam. */
+  rowH: 62,
+  /** Space above a kind's first row for its name. */
+  sectionH: 16,
+  /** Stock units per cell (cols x layers): fill shown = stock / capacity of these. */
+  stockCols: 3,
+  stockRows: 2,
+  /** Loading bay (ground floor) height, and where the truck parks (its left edge). */
+  bayH: 104,
+  truckX: 66,
+  /** Workers drop deliveries here (x range in the bay). */
+  dropX: 196,
 };
 
 /** Workers and dock crates are drawn at this scale inside buildings. */
