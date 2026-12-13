@@ -10,10 +10,11 @@ import { GameState, OrderState, WorkerState } from '../core/types';
 import { ads } from '../platform/ads';
 import { createText, UIText } from '../render/text';
 import { Button, makeButton } from '../render/ui/Button';
-import { icon, nine, PAPER_TEXT, useArt } from '../render/ui/skin';
+import { icon, nine, PAPER_TEXT, useArt, useProps } from '../render/ui/skin';
+import { propImage, propTile } from '../render/views/BuildingShell';
 import { ProgressBar } from '../render/views/ProgressBar';
 import { WorkerSpot } from '../render/views/WorkerView';
-import { COLORS, KIND_ICONS, RESOURCE_ICONS } from '../render/visuals';
+import { COLORS, FOREST_ART, KIND_ICONS, RESOURCE_ICONS, VILLAGE_ART } from '../render/visuals';
 import { ScreenScene } from './ScreenScene';
 
 const W = SCREEN.width;
@@ -25,11 +26,29 @@ const CARD_GAP = 5;
 const CARD_X = 14;
 const CARD_W = W - 2 * CARD_X;
 
-/** Placeholder skyline: x, width, height, wall color (side view, same perspective as Base). */
-const CITY_BLOCKS: [number, number, number, number][] = [
-  [0, 46, 70, 0xb9a48a], [44, 38, 104, 0x9c8a7a], [80, 54, 62, 0xc98d6b], [132, 40, 120, 0x8f9aa6], [170, 60, 84, 0xb07a5a],
-  [228, 36, 110, 0xa39282], [262, 50, 66, 0xc4a57c], [310, 50, 96, 0x93857a],
+/** Back row of the village street (houses peeking over the front row). */
+const BACK_Y = STREET_Y - 20;
+/**
+ * The village grows with the City level: each lot shows the building of the highest stage reached
+ * (minLevel, VILLAGE_ART key). Front lots stand on the street, back lots behind them.
+ */
+const VILLAGE_LOTS: { x: number; back?: boolean; stages: [number, string][] }[] = [
+  { x: 60, back: true, stages: [[2, 'cottageRed']] },
+  { x: 250, back: true, stages: [[5, 'townhall']] },
+  { x: 330, back: true, stages: [[3, 'cottage']] },
+  { x: 196, back: true, stages: [[1, 'tree']] },
+  { x: 30, stages: [[1, 'cottage'], [4, 'houseStone']] },
+  { x: 80, stages: [[1, 'tree'], [2, 'stallA']] },
+  { x: 118, stages: [[1, 'well']] },
+  { x: 166, stages: [[1, 'tree'], [3, 'church']] },
+  { x: 222, stages: [[1, 'lamp'], [3, 'stallB']] },
+  { x: 276, stages: [[1, 'cottageRed'], [4, 'inn']] },
+  { x: 334, stages: [[1, 'tree'], [2, 'bakery']] },
+  { x: 100, stages: [[5, 'lamp']] },
+  { x: 248, stages: [[6, 'lamp']] },
 ];
+/** What the place is called at a City level. */
+export const villageName = (level: number) => (level <= 2 ? 'Hamlet' : level <= 4 ? 'Village' : 'Market Town');
 
 interface Card {
   orderId: number;
@@ -55,6 +74,9 @@ export class CityScene extends ScreenScene {
   private cards: Card[] = [];
   private empties: { objects: Phaser.GameObjects.GameObject[]; text: UIText }[] = [];
   private cardsKey = '';
+  /** Village street objects, rebuilt when the City level changes. */
+  private street: Phaser.GameObjects.GameObject[] = [];
+  private streetLevel = 0;
 
   constructor() {
     super('city');
@@ -65,6 +87,8 @@ export class CityScene extends ScreenScene {
     this.cards = [];
     this.empties = [];
     this.cardsKey = '';
+    this.street = [];
+    this.streetLevel = 0;
     this.refreshing = false;
     cityOpened(this.ctx.state);
     this.ctx.save();
@@ -79,18 +103,54 @@ export class CityScene extends ScreenScene {
 
   // --- Static scene ---------------------------------------------------------------------------
 
+  /** Static backdrop: hills with scenery trees, the back lane and the cobbled street (all behind the board). */
   private buildStreet() {
-    // Far towers, then the street blocks with windows, then the pavement.
-    for (let i = 0; i < 9; i++) this.add.rectangle(i * 42 - 6, STREET_Y - 40, 30, 90 + ((i * 37) % 50), 0xaab8c8).setOrigin(0, 1).setAlpha(0.6);
-    for (const [x, w, h, color] of CITY_BLOCKS) {
-      this.add.rectangle(x, STREET_Y, w, h, color).setOrigin(0, 1).setStrokeStyle(1, 0x21101b);
-      this.add.rectangle(x - 2, STREET_Y - h, w + 4, 5, 0x5a3b2e).setOrigin(0, 1);
-      for (let wy = STREET_Y - h + 10; wy < STREET_Y - 18; wy += 16)
-        for (let wx = x + 6; wx < x + w - 8; wx += 12) this.add.rectangle(wx, wy, 6, 8, 0x3b4a66).setOrigin(0, 0);
-      this.add.rectangle(x + w / 2 - 5, STREET_Y, 10, 14, 0x3a2418).setOrigin(0, 1);
+    const D = -10;
+    this.add.ellipse(80, 128, 320, 90, COLORS.hill).setAlpha(0.55).setDepth(D);
+    this.add.ellipse(300, 120, 280, 100, COLORS.hill).setAlpha(0.55).setDepth(D);
+    this.add.rectangle(0, 136, W, STREET_Y - 136, COLORS.hill).setOrigin(0, 0).setDepth(D);
+    this.add.rectangle(0, STREET_Y, W, SCREEN.view.h - STREET_Y, 0x605d62).setOrigin(0, 0).setDepth(D);
+    if (useProps(this)) {
+      const far: [number, number][] = [[14, 124], [40, 118], [132, 128], [154, 122], [226, 120], [290, 116], [318, 122], [350, 126]];
+      far.forEach(([x, y], i) => propImage(this, x, y, FOREST_ART.scenery[i % 2]).setOrigin(0.5, 1).setDepth(D + 0.1));
+      propTile(this, 0, BACK_Y - 6, W, 12, FOREST_ART.grass, D + 0.2);
+      propTile(this, 0, STREET_Y - 2, W, 20, VILLAGE_ART.road, D + 3);
+    } else {
+      this.add.rectangle(0, STREET_Y, W, 10, 0x9e9a92).setOrigin(0, 0).setDepth(D + 3);
     }
-    this.add.rectangle(0, STREET_Y, W, 8, 0x9e9a92).setOrigin(0, 0);
-    this.add.rectangle(0, STREET_Y + 8, W, SCREEN.view.h - STREET_Y, 0x6e6a64).setOrigin(0, 0);
+    this.buildVillage(this.ctx.state.city.level);
+  }
+
+  /** The buildings of the current City level; new ones pop in when the level goes up. */
+  private buildVillage(level: number) {
+    const grew = this.streetLevel > 0 && level > this.streetLevel;
+    const before = new Map<number, string>();
+    if (grew) VILLAGE_LOTS.forEach((lot, i) => before.set(i, this.lotFrame(lot, this.streetLevel) ?? ''));
+    this.street.forEach((o) => o.destroy());
+    this.street = [];
+    this.streetLevel = level;
+    const props = useProps(this);
+    VILLAGE_LOTS.forEach((lot, i) => {
+      const key = this.lotFrame(lot, level);
+      if (!key) return;
+      const y = lot.back ? BACK_Y : STREET_Y;
+      const depth = (lot.back ? -8 : -6) + i * 0.01;
+      const obj = props
+        ? propImage(this, lot.x, y + 1, VILLAGE_ART[key]).setOrigin(0.5, 1).setDepth(depth)
+        : this.add.rectangle(lot.x, y, 30, 30, 0xc98d6b).setOrigin(0.5, 1).setStrokeStyle(1, 0x21101b).setDepth(depth);
+      this.street.push(obj);
+      if (grew && before.get(i) !== key) {
+        const s = obj.scaleX;
+        obj.setScale(s * 0.6);
+        this.tweens.add({ targets: obj, scaleX: s, scaleY: s, duration: 500, ease: 'Back.easeOut' });
+      }
+    });
+  }
+
+  private lotFrame(lot: (typeof VILLAGE_LOTS)[number], level: number): string | null {
+    let key: string | null = null;
+    for (const [min, k] of lot.stages) if (level >= min) key = k;
+    return key;
   }
 
   /** City level, progress bar and reputation, top left (the HUD's Upgrades button sits top right). */
@@ -202,7 +262,8 @@ export class CityScene extends ScreenScene {
       this.rebuildCards(state);
     }
 
-    this.levelText.setText(`City Lv ${city.level}`);
+    if (city.level !== this.streetLevel) this.buildVillage(city.level);
+    this.levelText.setText(`${villageName(city.level)}  Lv ${city.level}`);
     this.xpText.setText(`${city.xp}/${xpToNext(city.level)} rep`);
     this.bar.update(36 + (258 - 44) / 2, 27, cityProgress(state), true, 11, 'grow');
 
@@ -246,7 +307,7 @@ export class RegionScene extends ScreenScene {
   protected build() {
     this.add.rectangle(0, 0, W, SCREEN.view.h, 0x7fae6a).setOrigin(0, 0);
     createText(this, W / 2, SCREEN.view.h / 2 - 10, 'The region map is coming soon', '#21101b').setOrigin(0.5, 0.5);
-    createText(this, W / 2, SCREEN.view.h / 2 + 8, `(unlocked at City level ${BALANCE.city.mapUnlockLevel})`, '#21101b', 8).setOrigin(0.5, 0.5);
+    createText(this, W / 2, SCREEN.view.h / 2 + 8, `(unlocked at village level ${BALANCE.city.mapUnlockLevel})`, '#21101b', 8).setOrigin(0.5, 0.5);
   }
 
   protected refresh() {}

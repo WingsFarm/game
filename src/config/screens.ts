@@ -29,7 +29,7 @@ export const SCREEN = {
  */
 export const NAV: { id: string; label: string }[] = [
   { id: 'map', label: 'Base' },
-  { id: 'city', label: 'City' },
+  { id: 'city', label: 'Village' },
   { id: 'region', label: 'Map' },
 ];
 

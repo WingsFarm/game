@@ -603,6 +603,148 @@ return function(W)
     c:outline('ink')
   end)
 
+  -- Village (City screen) -----------------------------------------------------------------------
+  -- Side-view buildings standing on the village street (shown at 2x). The village grows with the
+  -- City level: cottages and a well first, then the market, the church, the inn and the town hall.
+  -- Pitched roof over [x0, x0+w), eave at row `eave`, rising `h` rows; lit left, dark right.
+  local function roof(c, x0, w, eave, h, cols)
+    local cx = x0 + (w - 1) / 2
+    for k = 0, h - 1 do
+      local half = (w / 2) * (k + 1) / h
+      local y = eave - h + 1 + k
+      for x = math.floor(cx - half + 0.5), math.floor(cx + half + 0.5) do
+        if x >= x0 and x < x0 + w then c:px(x, y, x < cx and cols[1] or cols[2]) end
+      end
+    end
+    c:hline(x0, eave, w, cols[3])
+  end
+  local function window(c, x, y, w, h)
+    c:rect(x - 1, y - 1, w + 2, h + 2, 'wood_md')
+    c:rect(x, y, w, h, 'blue_dk'); c:px(x, y, 'blue_lt')
+    if w >= 3 then c:vline(x + w // 2, y, h, 'wood_md') end
+  end
+  local function door(c, x, y, w, h, col)
+    c:rect(x, y, w, h, col or 'wood'); c:vline(x + w - 1, y, h, 'wood_md'); c:px(x + w - 2, y + h // 2, 'gold')
+  end
+  local THATCH = { 'gold', 'honey', 'oak' }
+  local TILES = { 'red', 'rust', 'wood_dk' }
+  local SLATE = { 'gray', 'gray_dk', 'plum' }
+
+  add('village', 'prop_vl_cottage', 26, 24, nil, 'Village: thatched cottage with timber frame', function(c)
+    c:rect(2, 11, 22, 13, 'paper'); c:vline(23, 11, 13, 'paper_dk')
+    c:vline(2, 11, 13, 'wood_md'); c:vline(12, 11, 13, 'wood_md'); c:hline(2, 16, 22, 'wood_md')
+    c:rect(18, 3, 3, 6, 'gray'); c:vline(20, 3, 6, 'gray_dk')
+    roof(c, 0, 26, 11, 10, THATCH)
+    window(c, 5, 18, 4, 3); door(c, 15, 17, 5, 7)
+    c:outline('ink')
+  end)
+  add('village', 'prop_vl_cottage_red', 24, 24, nil, 'Village: whitewashed cottage with a red tile roof', function(c)
+    c:rect(2, 12, 20, 12, 'paper_lt'); c:vline(21, 12, 12, 'paper_dk')
+    c:rect(4, 3, 3, 7, 'wood_md'); c:vline(6, 3, 7, 'wood_dk')
+    roof(c, 0, 24, 12, 10, TILES)
+    window(c, 4, 15, 3, 3); window(c, 16, 15, 3, 3); door(c, 10, 17, 4, 7, 'green_dk')
+    c:outline('ink')
+  end)
+  add('village', 'prop_vl_house_stone', 28, 32, nil, 'Village: two-storey stone house with a slate roof', function(c)
+    c:rect(2, 12, 24, 20, 'gray_lt'); c:vline(25, 12, 20, 'gray')
+    for y = 14, 30, 4 do for x = 3 + (y % 8 == 2 and 2 or 0), 24, 5 do c:hline(x, y, 3, 'gray') end end
+    roof(c, 0, 28, 12, 11, SLATE)
+    c:rect(20, 2, 3, 6, 'gray'); c:vline(22, 2, 6, 'gray_dk')
+    window(c, 5, 15, 4, 4); window(c, 19, 15, 4, 4); window(c, 5, 24, 4, 4); door(c, 17, 24, 5, 8)
+    c:outline('ink')
+  end)
+  add('village', 'prop_vl_bakery', 28, 26, nil, 'Village: bakery with a striped awning and a bread sign', function(c)
+    c:rect(2, 10, 24, 16, 'cream'); c:vline(25, 10, 16, 'paper_dk')
+    roof(c, 0, 28, 10, 9, TILES)
+    for x = 2, 25 do c:vline(x, 15, 3, (x // 3) % 2 == 0 and 'green' or 'paper_lt') end
+    c:hline(2, 18, 24, 'green_dk')
+    window(c, 4, 20, 8, 4); door(c, 18, 19, 5, 7)
+    c:round(9, 11, 10, 4, 1, 'oak'); c:hline(10, 12, 8, 'honey')   -- sign: a loaf
+    c:outline('ink')
+  end)
+  add('village', 'prop_vl_church', 32, 56, nil, 'Village: stone church with a steeple, bell and gold cross', function(c)
+    c:rect(2, 30, 28, 26, 'gray_lt'); c:vline(29, 30, 26, 'gray')
+    roof(c, 0, 32, 30, 10, SLATE)
+    c:rect(11, 8, 10, 26, 'gray_lt'); c:vline(20, 8, 26, 'gray')            -- tower
+    c:rect(13, 12, 6, 6, 'plum'); c:disc(16, 15.5, 1.6, 'gold')              -- bell opening + bell
+    for k = 0, 6 do c:hline(11 + k // 1 - k // 2, 7 - k, 10 - 2 * (k - k // 2), k < 3 and 'gray' or 'gray_dk') end
+    c:vline(15, 0, 4, 'gold'); c:hline(14, 1, 3, 'gold')                     -- cross
+    c:disc(16, 24, 2.2, 'blue_dk'); c:px(15, 23, 'blue_lt')                    -- round window
+    c:rect(13, 45, 6, 11, 'wood'); c:hline(14, 44, 4, 'wood'); c:vline(16, 45, 11, 'wood_md')   -- arched door
+    window(c, 5, 40, 3, 6); window(c, 24, 40, 3, 6)
+    c:outline('ink')
+  end)
+  add('village', 'prop_vl_inn', 34, 32, nil, 'Village: timber-framed inn with a hanging sign', function(c)
+    c:rect(2, 10, 30, 22, 'paper'); c:vline(31, 10, 22, 'paper_dk')
+    for _, x in ipairs({ 2, 11, 22, 31 }) do c:vline(x, 10, 22, 'wood_md') end
+    c:hline(2, 20, 30, 'wood_md')
+    roof(c, 0, 34, 10, 9, TILES)
+    c:rect(26, 1, 3, 6, 'gray'); c:vline(28, 1, 6, 'gray_dk')
+    window(c, 5, 13, 4, 4); window(c, 15, 13, 4, 4); window(c, 25, 13, 4, 4)
+    window(c, 5, 24, 4, 4); door(c, 14, 23, 6, 9)
+    c:hline(23, 22, 7, 'wood_dk'); c:vline(28, 22, 2, 'wood_dk')
+    c:rect(25, 24, 6, 5, 'gold'); c:rect(26, 25, 4, 3, 'oak')                -- sign
+    c:outline('ink')
+  end)
+  add('village', 'prop_vl_townhall', 42, 40, nil, 'Village: town hall with a clock tower and a flag', function(c)
+    c:rect(2, 18, 38, 22, 'cream'); c:vline(39, 18, 22, 'paper_dk')
+    c:hline(2, 18, 38, 'oak'); c:hline(2, 39, 38, 'gray')
+    roof(c, 0, 42, 18, 8, SLATE)
+    c:rect(16, 6, 10, 14, 'cream'); c:vline(25, 6, 14, 'paper_dk')           -- clock tower
+    roof(c, 15, 12, 6, 6, SLATE)
+    c:disc(20.5, 12, 3.2, 'paper_lt'); c:vline(20, 10, 3, 'ink'); c:hline(20, 12, 2, 'ink')
+    c:vline(20, 0, 2, 'wood_dk'); c:rect(21, 0, 3, 2, 'red')                 -- flag
+    for _, x in ipairs({ 5, 11, 28, 34 }) do window(c, x, 23, 3, 5) end
+    c:rect(17, 28, 8, 12, 'wood'); c:vline(21, 28, 12, 'wood_md'); c:hline(15, 27, 12, 'oak')
+    for _, x in ipairs({ 3, 37 }) do c:vline(x, 20, 19, 'paper_lt') end      -- pillars
+    c:outline('ink')
+  end)
+  add('village', 'prop_vl_well', 14, 16, nil, 'Village: stone well with a little roof and a bucket', function(c)
+    roof(c, 0, 14, 4, 4, TILES)
+    c:vline(2, 5, 5, 'wood_md'); c:vline(11, 5, 5, 'wood_md'); c:hline(2, 6, 10, 'wood_dk')
+    c:vline(7, 7, 3, 'gray_dk'); c:rect(6, 9, 3, 2, 'oak')
+    c:rect(1, 10, 12, 6, 'gray'); c:hline(1, 10, 12, 'gray_lt'); c:vline(12, 10, 6, 'gray_dk')
+    c:hline(3, 12, 3, 'gray_dk'); c:hline(8, 14, 3, 'gray_dk')
+    c:outline('ink')
+  end)
+  local function stall(c, awning)
+    for x = 1, 20 do c:vline(x, 1, 4, (x // 3) % 2 == 0 and awning or 'paper_lt') end
+    for x = 1, 20, 3 do c:px(x + 1, 5, awning) end
+    c:vline(2, 5, 11, 'wood_md'); c:vline(19, 5, 11, 'wood_md')
+    c:rect(1, 11, 20, 5, 'oak'); c:hline(1, 11, 20, 'honey'); c:hline(1, 15, 20, 'wood_md')
+  end
+  add('village', 'prop_vl_stall_a', 22, 17, nil, 'Village market: stall with a red awning and vegetables', function(c)
+    stall(c, 'red')
+    for _, v in ipairs({ { 5, 'green' }, { 8, 'orange' }, { 11, 'green_lt' }, { 14, 'red' }, { 17, 'orange' } }) do c:disc(v[1], 9.5, 1.4, v[2]) end
+    c:outline('ink')
+  end)
+  add('village', 'prop_vl_stall_b', 22, 17, nil, 'Village market: stall with a green awning and bread', function(c)
+    stall(c, 'green')
+    for _, x in ipairs({ 4, 9, 14 }) do c:round(x, 8, 4, 3, 1, 'honey'); c:hline(x + 1, 8, 2, 'gold') end
+    c:outline('ink')
+  end)
+  add('village', 'prop_vl_tree', 16, 22, nil, 'Village: round shade tree', function(c)
+    c:rect(7, 13, 3, 9, 'wood'); c:vline(9, 13, 9, 'wood_md')
+    crown(c, SPECIES.oak, { { 5, 8, 4.6 }, { 11, 8, 4.6 }, { 8, 5, 4.8 }, { 8, 11, 4.2 } })
+    c:outline('ink')
+  end)
+  add('village', 'prop_vl_fence', 16, 7, nil, 'Village: white picket fence (tiles horizontally)', function(c)
+    for x = 1, 15, 4 do c:vline(x, 1, 6, 'paper_lt'); c:vline(x + 1, 1, 6, 'paper_dk'); c:px(x, 0, 'paper_lt') end
+    c:hline(0, 2, 16, 'paper'); c:hline(0, 5, 16, 'paper')
+  end)
+  add('village', 'prop_vl_lamp', 6, 20, nil, 'Village: street lamp', function(c)
+    c:vline(2, 5, 15, 'gray_dk'); c:hline(1, 19, 3, 'gray_dk')
+    c:rect(1, 1, 3, 4, 'gold'); c:hline(0, 0, 5, 'gray_dk'); c:hline(1, 5, 3, 'gray_dk'); c:px(1, 2, 'paper_lt')
+    c:outline('ink')
+  end)
+  add('village', 'prop_vl_road', 16, 10, nil, 'Village street: cobblestones (tiles horizontally)', function(c)
+    c:rect(0, 0, 16, 10, 'gray_dk'); c:hline(0, 0, 16, 'gray_lt')
+    for _, st in ipairs({ { 0, 1, 4 }, { 5, 1, 5 }, { 11, 1, 5 }, { 2, 4, 5 }, { 8, 4, 4 }, { 13, 4, 3 }, { 0, 7, 3 }, { 4, 7, 5 }, { 10, 7, 6 } }) do
+      c:hline(st[1], st[2], st[3] - 1, 'gray'); c:hline(st[1], st[2] + 1, st[3] - 1, 'gray')
+      c:px(st[1], st[2], 'gray_lt')
+    end
+  end)
+
   -- Sky ----------------------------------------------------------------------------------------
   add('sky', 'prop_cloud_a', 30, 10, nil, 'Cloud, large', function(c)
     for _, d in ipairs({ { 7, 6, 4 }, { 13, 4.5, 4.5 }, { 20, 5, 4 }, { 25, 7, 3 } }) do c:disc(d[1], d[2], d[3], 'paper') end

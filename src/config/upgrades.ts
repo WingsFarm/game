@@ -47,7 +47,7 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'carryCapacity', name: 'Carry Capacity', desc: '+1 per trip', sheet: 'workers', ...B.carryCapacity, effect: { type: 'carryCapacity', perLevel: B.carryCapacity.perLevel } },
   { id: 'specialization', name: 'Specialization', desc: 'Assign worker roles', sheet: 'workers', ...B.specialization, effect: { type: 'unlockRoles' } },
 
-  { id: 'orderSlots', name: 'Order Board', desc: '+1 City order slot', sheet: 'city', ...B.orderSlots, effect: { type: 'orderSlots', perLevel: B.orderSlots.perLevel } },
+  { id: 'orderSlots', name: 'Order Board', desc: '+1 village order slot', sheet: 'city', ...B.orderSlots, effect: { type: 'orderSlots', perLevel: B.orderSlots.perLevel } },
 
   { id: 'chopSpeed', name: 'Better Axe', desc: 'Chop faster', sheet: 'forest', ...B.chopSpeed, effect: { type: 'chopSpeed', perLevel: B.chopSpeed.perLevel } },
   { id: 'treeGrowth', name: 'Tree Growth', desc: 'Trees grow faster', sheet: 'forest', ...B.treeGrowth, effect: { type: 'growthSpeed', perLevel: B.treeGrowth.perLevel } },

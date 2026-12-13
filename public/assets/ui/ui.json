@@ -504,7 +504,7 @@
     "duration": 100
    },
    "ui_pip_off": {
-    "frame": { "x": 241, "y": 33, "w": 12, "h": 12 },
+    "frame": { "x": 131, "y": 39, "w": 12, "h": 12 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 12, "h": 12 },
@@ -512,7 +512,7 @@
     "duration": 100
    },
    "icon_arrow": {
-    "frame": { "x": 131, "y": 39, "w": 12, "h": 12 },
+    "frame": { "x": 241, "y": 33, "w": 12, "h": 12 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 12, "h": 12 },
@@ -528,7 +528,7 @@
     "duration": 100
    },
    "icon_nav_map": {
-    "frame": { "x": 79, "y": 39, "w": 24, "h": 24 },
+    "frame": { "x": 1, "y": 195, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
@@ -536,7 +536,7 @@
     "duration": 100
    },
    "icon_nav_forest": {
-    "frame": { "x": 105, "y": 39, "w": 24, "h": 24 },
+    "frame": { "x": 27, "y": 195, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
@@ -544,7 +544,7 @@
     "duration": 100
    },
    "icon_nav_sawmill": {
-    "frame": { "x": 179, "y": 59, "w": 24, "h": 24 },
+    "frame": { "x": 53, "y": 195, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
@@ -552,7 +552,7 @@
     "duration": 100
    },
    "icon_nav_workshop": {
-    "frame": { "x": 205, "y": 59, "w": 24, "h": 24 },
+    "frame": { "x": 79, "y": 195, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
@@ -560,7 +560,7 @@
     "duration": 100
    },
    "icon_nav_warehouse": {
-    "frame": { "x": 131, "y": 63, "w": 24, "h": 24 },
+    "frame": { "x": 105, "y": 195, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
@@ -568,7 +568,95 @@
     "duration": 100
    },
    "icon_nav_workers": {
+    "frame": { "x": 157, "y": 215, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
+   "icon_nav_city": {
     "frame": { "x": 131, "y": 193, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
+   "icon_nav_region": {
+    "frame": { "x": 209, "y": 215, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
+   "icon_nav_shop": {
+    "frame": { "x": 131, "y": 219, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
+   "icon_diamond": {
+    "frame": { "x": 1, "y": 221, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
+   "icon_diamond_pack": {
+    "frame": { "x": 27, "y": 221, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
+   "icon_trophy": {
+    "frame": { "x": 79, "y": 39, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
+   "icon_gift": {
+    "frame": { "x": 105, "y": 39, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
+   "icon_ad": {
+    "frame": { "x": 179, "y": 59, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
+   "icon_bird": {
+    "frame": { "x": 205, "y": 59, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
+   "icon_warp": {
+    "frame": { "x": 131, "y": 63, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
+   "icon_moon_clock": {
+    "frame": { "x": 183, "y": 215, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
@@ -581,7 +669,7 @@
   "version": "1.3.17.2-x64",
   "image": "ui.png",
   "format": "I8",
-  "size": { "w": 254, "h": 218 },
+  "size": { "w": 254, "h": 246 },
   "scale": "1",
   "slices": [
    { "name": "ui_panel_sheet", "keys": [{ "frame": 0, "bounds": {"x": 0, "y": 0, "w": 36, "h": 36 }, "center": {"x": 8, "y": 12, "w": 20, "h": 20 } }] },

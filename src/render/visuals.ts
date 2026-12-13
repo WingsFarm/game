@@ -91,6 +91,23 @@ export const FOREST_ART = {
   clouds: ['prop_cloud_a', 'prop_cloud_b'],
   farTree: 'prop_pine_far',
 };
+/** Village (City screen) buildings and street pieces (props atlas, shown at INSIDE_SCALE). */
+export const VILLAGE_ART: Record<string, string> = {
+  cottage: 'prop_vl_cottage',
+  cottageRed: 'prop_vl_cottage_red',
+  houseStone: 'prop_vl_house_stone',
+  bakery: 'prop_vl_bakery',
+  church: 'prop_vl_church',
+  inn: 'prop_vl_inn',
+  townhall: 'prop_vl_townhall',
+  well: 'prop_vl_well',
+  stallA: 'prop_vl_stall_a',
+  stallB: 'prop_vl_stall_b',
+  tree: 'prop_vl_tree',
+  fence: 'prop_vl_fence',
+  lamp: 'prop_vl_lamp',
+  road: 'prop_vl_road',
+};
 export const STUMP_VISUAL: VisualDef[] = [{ kind: 'rect', w: 6, h: 4, color: 0x7a4a22 }];
 /** Felled trunk lying on the ground (shown briefly after the fall animation). */
 export const FALLEN_VISUAL: VisualDef[] = [{ kind: 'rect', w: 22, h: 4, color: 0x8a5a2b, dx: 11 }];

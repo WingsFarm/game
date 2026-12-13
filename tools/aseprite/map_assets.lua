@@ -301,6 +301,50 @@ return function(W)
     c:disc(cx - 3, cy - 3, 5.2, 'cream')
     c:disc(cx - 4, cy - 4, 2.6, 'paper_lt')
   end)
+  -- Distant village on the hills (sits in front of the mountains, its base hidden by the far hills):
+  -- cottages with pitched roofs, a church steeple and a windmill. Drawn in blues like the mountains
+  -- and tinted the same way; the _lit frame holds only the windows that glow at night.
+  local SKY_BLD = {
+    { 2, 10, 7 }, { 13, 8, 6 }, { 23, 12, 9, 'barn' }, { 37, 9, 8 }, { 47, 8, 14, 'church' },
+    { 57, 10, 7 }, { 69, 7, 6 }, { 78, 6, 12, 'mill' }, { 87, 8, 6 },
+  }
+  local function skyline(c, lit)
+    for bi, b in ipairs(SKY_BLD) do
+      local x0, w, h, kind = b[1], b[2], b[3], b[4]
+      local top = 39 - h
+      local cx = x0 + w // 2
+      if not lit then
+        c:rect(x0, top, w, h + 1, 'blue'); c:vline(x0 + w - 1, top, h + 1, 'blue_dk')
+        if kind == 'church' then
+          -- Steeple over the nave: tower, pointed spire, a tiny cross.
+          c:rect(cx - 2, top - 8, 4, 8, 'blue'); c:vline(cx + 1, top - 8, 8, 'blue_dk')
+          for k = 1, 7 do c:hline(cx - 2 + k // 3, top - 8 - k, 4 - 2 * (k // 3), 'blue_dk') end
+          c:vline(cx - 1, top - 18, 3, 'blue_lt'); c:hline(cx - 2, top - 17, 3, 'blue_lt')
+        elseif kind == 'mill' then
+          -- Windmill: tapered tower with four sails.
+          c:hline(x0 - 1, top, w + 2, 'blue_dk')
+          for k = 0, 5 do c:px(cx - 4 + k, top - 6 + k, 'blue_lt'); c:px(cx + 4 - k, top - 6 + k, 'blue_lt') end
+        end
+        if kind ~= 'mill' then
+          -- Pitched roof, lit on the left.
+          local rh = (w + 1) // 2
+          for k = 0, rh - 1 do
+            for x = x0 + k, x0 + w - 1 - k do c:px(x, top - rh + k + 1, x < cx and 'blue_lt' or 'blue_dk') end
+          end
+        end
+        if kind == 'barn' then c:rect(cx - 1, 35, 3, 4, 'blue_dk') end
+      end
+      -- A window or two per house: pale by day, a scattered few glow at night.
+      for x = x0 + 2, x0 + w - 3, 3 do
+        local y = top + 2 + (bi % 2)
+        local hsh = (x * 7 + bi * 5) % 5
+        if lit and hsh < 3 then c:px(x, y, (hsh == 0) and 'honey' or 'gold') end
+        if not lit and hsh == 4 then c:px(x, y, 'blue_lt') end
+      end
+    end
+  end
+  add('map_sky', 'map_skyline', 96, 40, nil, 'Distant village on the hills: cottages, church steeple, windmill (tinted like the mountains)', function(c) skyline(c, false) end)
+  add('map_sky', 'map_skyline_lit', 96, 40, nil, 'Distant village windows, lit at night (over map_skyline)', function(c) skyline(c, true) end)
   add('map_sky', 'map_moon', 16, 16, nil, 'Crescent moon', function(c)
     c:disc(8, 8, 6.4, 'paper')
     for y = 0, 15 do for x = 0, 15 do if (x - 11) ^ 2 + (y - 6) ^ 2 < 30 then c:px(x, y, '.') end end end

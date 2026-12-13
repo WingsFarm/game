@@ -362,7 +362,7 @@ export class MapScene extends ScreenScene {
     const goal =
       state.tutorial.step === 'waitChair'
         ? 'Make your first chair in the Workshop'
-        : `Reach City level ${state.city.level + 1}  (${state.city.xp}/${xpToNext(state.city.level)} rep)`;
+        : `Reach village level ${state.city.level + 1}  (${state.city.xp}/${xpToNext(state.city.level)} rep)`;
     this.orderTitle.setText('Next goal');
     this.orderLine.setText(state.tutorial.step === 'waitChair' ? goal : `${goal} · ${Math.round(cityProgress(state) * 100)}%`);
   }

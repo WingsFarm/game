@@ -70,5 +70,16 @@
   {"name": "icon_nav_sawmill", "group": "nav", "desc": "Nav: sawmill (blade biting a board)"},
   {"name": "icon_nav_workshop", "group": "nav", "desc": "Nav: workshop (hammer)"},
   {"name": "icon_nav_warehouse", "group": "nav", "desc": "Nav: storage (crate)"},
-  {"name": "icon_nav_workers", "group": "nav", "desc": "Nav: crew (two lumberjacks)"}
+  {"name": "icon_nav_workers", "group": "nav", "desc": "Nav: crew (two lumberjacks)"},
+  {"name": "icon_nav_city", "group": "nav", "desc": "Nav: village (cottage with a red roof and a smoking chimney)"},
+  {"name": "icon_nav_region", "group": "nav", "desc": "Nav: region map (unrolled scroll with a route)"},
+  {"name": "icon_nav_shop", "group": "nav", "desc": "Nav: shop (striped market stall with a gem on the counter)"},
+  {"name": "icon_diamond", "group": "icon", "desc": "Diamond (premium currency)"},
+  {"name": "icon_diamond_pack", "group": "icon", "desc": "Diamond pack: a heap of gems in a pouch"},
+  {"name": "icon_trophy", "group": "icon", "desc": "Achievement trophy"},
+  {"name": "icon_gift", "group": "icon", "desc": "Daily reward gift box"},
+  {"name": "icon_ad", "group": "icon", "desc": "Rewarded ad: screen with a play button"},
+  {"name": "icon_bird", "group": "icon", "desc": "Bird (bird upgrades)"},
+  {"name": "icon_warp", "group": "icon", "desc": "Time warp: clock with a fast-forward arrow"},
+  {"name": "icon_moon_clock", "group": "icon", "desc": "Offline time (moon)"}
 ]

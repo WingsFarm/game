@@ -139,7 +139,7 @@ export class HudScene extends Phaser.Scene {
     const onPlot = (id: number) => this.openSheet({ kind: 'plot', id });
     // Level-up toast.
     const offEvents = onGameEvent((name, data) => {
-      if (name === 'city_level_up') this.toast(`City level ${data.level}! Bigger orders and new unlocks`);
+      if (name === 'city_level_up') this.toast(`Village level ${data.level}! The village grows: bigger orders, new unlocks`);
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, offEvents);
     this.game.events.on(Phaser.Core.Events.RESUME, onResume);
@@ -195,7 +195,7 @@ export class HudScene extends Phaser.Scene {
   }
 
   private goTo(id: string) {
-    if (id === 'region' && !mapUnlocked(this.ctx.state)) return this.toast(`Map unlocks at City level ${BALANCE.city.mapUnlockLevel}`);
+    if (id === 'region' && !mapUnlocked(this.ctx.state)) return this.toast(`Map unlocks at village level ${BALANCE.city.mapUnlockLevel}`);
     if (id === 'shop' && !this.scene.get('shop')) return this.toast('Shop coming soon');
     if (id === 'city') cityOpened(this.ctx.state);
     if (id === this.screenId) return;
@@ -335,9 +335,9 @@ export class HudScene extends Phaser.Scene {
     if (state.tutorial.step === 'explain' && !this.popup && !this.explainShown) {
       this.explainShown = true;
       this.showMessage('First order delivered!', [
-        'City orders pay more than the truck,',
-        'and give Reputation. Reputation raises',
-        'your City level: bigger orders, new',
+        'Village orders pay more than the truck,',
+        'and give Reputation. Reputation grows',
+        'the village: bigger orders, new',
         'products, and later the Map.',
         'Tip: Reserve products in the Warehouse',
         'so the truck keeps them for orders.',
@@ -413,7 +413,7 @@ export class HudScene extends Phaser.Scene {
     };
     let title = '';
     if (spec.kind === 'upgrades') {
-      title = `${BUILDINGS[spec.building]?.name ?? 'City'} upgrades`;
+      title = `${BUILDINGS[spec.building]?.name ?? 'Village'} upgrades`;
       for (const def of sheetUpgrades(state, spec.building)) add(upgradeRow(this, y, W, def, () => this.buy(def.id)));
       if (BUILDINGS[spec.building]?.kind === 'plots') add(textRow(this, y, () => 'Tap the sign on a plot to pick what grows there.'));
       if (BUILDINGS[spec.building]?.kind === 'processor') {

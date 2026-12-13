@@ -523,6 +523,19 @@ return function(W)
     '........................',
     '........................',
   })
+  icon('nav', 'icon_nav_city', 'Nav: village (cottage with a red roof and a smoking chimney)', function(c)
+    c:rect(16, 4, 3, 6, 'gray'); c:vline(18, 4, 6, 'gray_dk'); c:hline(16, 4, 3, 'gray_lt')   -- chimney
+    c:px(17, 1, 'gray_lt'); c:px(18, 2, 'gray_lt'); c:px(16, 2, 'steel')                       -- smoke
+    for k = 0, 8 do                                                                           -- roof
+      local x0, x1 = 11 - k - 1, 12 + k
+      for x = x0, x1 do c:px(x, 5 + k, x < 12 and 'red' or 'rust') end
+    end
+    c:hline(1, 14, 22, 'rust')
+    c:rect(3, 15, 18, 7, 'paper'); c:vline(20, 15, 7, 'paper_dk'); c:hline(3, 15, 18, 'paper_dk')
+    c:rect(10, 16, 4, 6, 'wood'); c:vline(13, 16, 6, 'wood_md'); c:px(12, 19, 'gold')       -- door
+    c:rect(5, 17, 3, 3, 'blue_dk'); c:px(5, 17, 'gold'); c:rect(16, 17, 3, 3, 'blue_dk'); c:px(16, 17, 'gold')
+    c:hline(0, 22, 24, 'green_dk'); c:hline(1, 21, 2, 'green'); c:hline(21, 21, 2, 'green')
+  end)
 
   return A
 end

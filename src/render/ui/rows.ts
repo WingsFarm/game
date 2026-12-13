@@ -278,7 +278,7 @@ export function recipeListRow(
       // Unlock order: say which material has to be unlocked first (button is disabled then).
       const missing = locked ? recipeInputsMissing(state, r).map((m) => RESOURCE_BY_ID[m]?.name ?? m) : [];
       // Some unlocks also need a City level (reputation from orders).
-      if (locked && recipeNeedsCity(state, r.id)) missing.push(`City Lv ${recipeCityLevel(r.id)}`);
+      if (locked && recipeNeedsCity(state, r.id)) missing.push(`Village Lv ${recipeCityLevel(r.id)}`);
       time.setText(missing.length ? `${r.time}s · needs ${missing.join(', ')}` : `${r.time}s`);
       time.setColor(missing.length ? '#f2c94c' : COLORS.muted);
     },

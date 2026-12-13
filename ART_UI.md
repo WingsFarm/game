@@ -129,6 +129,7 @@ Sprite colors are sampled from the lumberjack sheet; ui colors extend it (warm w
 | `icon_nav_workshop` | 24x24 | Nav: workshop (hammer) |
 | `icon_nav_warehouse` | 24x24 | Nav: storage (crate) |
 | `icon_nav_workers` | 24x24 | Nav: crew (two lumberjacks) |
+| `icon_nav_city` | 24x24 | Nav: village (cottage with a red roof and a smoking chimney) |
 
 ## Item icons (recipe lists)
 
@@ -268,6 +269,25 @@ Sprite colors are sampled from the lumberjack sheet; ui colors extend it (warm w
 | `prop_fr_flowers` | 12x5 | Wild flowers in the grass |
 | `prop_fr_mushroom` | 6x6 | Red mushroom |
 
+## Props: village / City screen (shown at 2x)
+
+| Frame | Size | Use |
+|---|---|---|
+| `prop_vl_cottage` | 26x24 | Village: thatched cottage with timber frame |
+| `prop_vl_cottage_red` | 24x24 | Village: whitewashed cottage with a red tile roof |
+| `prop_vl_house_stone` | 28x32 | Village: two-storey stone house with a slate roof |
+| `prop_vl_bakery` | 28x26 | Village: bakery with a striped awning and a bread sign |
+| `prop_vl_church` | 32x56 | Village: stone church with a steeple, bell and gold cross |
+| `prop_vl_inn` | 34x32 | Village: timber-framed inn with a hanging sign |
+| `prop_vl_townhall` | 42x40 | Village: town hall with a clock tower and a flag |
+| `prop_vl_well` | 14x16 | Village: stone well with a little roof and a bucket |
+| `prop_vl_stall_a` | 22x17 | Village market: stall with a red awning and vegetables |
+| `prop_vl_stall_b` | 22x17 | Village market: stall with a green awning and bread |
+| `prop_vl_tree` | 16x22 | Village: round shade tree |
+| `prop_vl_fence` | 16x7 | Village: white picket fence (tiles horizontally) |
+| `prop_vl_lamp` | 6x20 | Village: street lamp |
+| `prop_vl_road` | 16x10 | Village street: cobblestones (tiles horizontally) |
+
 ## Map: buildings and decor (shown at 4/3)
 
 | Frame | Size | Use |
@@ -300,6 +320,8 @@ Sprite colors are sampled from the lumberjack sheet; ui colors extend it (warm w
 |---|---|---|
 | `map_sun` | 22x22 | Sun with rays |
 | `map_sun_big` | 36x36 | Sky sun: shaded disc with long and short rays (the game tints it orange near the horizon) |
+| `map_skyline` | 96x40 | Distant village on the hills: cottages, church steeple, windmill (tinted like the mountains) |
+| `map_skyline_lit` | 96x40 | Distant village windows, lit at night (over map_skyline) |
 | `map_moon` | 16x16 | Crescent moon |
 | `map_mountains` | 96x44 | Distant snowy mountains (tiles horizontally; tinted by the time of day) |
 | `map_hills_far` | 64x22 | Far hills (tiles horizontally; tinted by the time of day) |
