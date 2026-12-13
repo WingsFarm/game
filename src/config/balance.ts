@@ -107,7 +107,7 @@ export const BALANCE = {
    * unlockCost: coins to unlock planting it (plot pop-up); none = available from the start.
    */
   trees: {
-    pine: { growTimes: [8, 8] as [number, number], chopEffort: 4, logs: 2 },
+    pine: { growTimes: [15, 15] as [number, number], chopEffort: 10, logs: 2 },
     // Oak, birch, cherry and maple are unlocked by felling their Giant Tree (giantTrees.ts).
     birch: { growTimes: [7, 7] as [number, number], chopEffort: 4, logs: 2 },
     oak: { growTimes: [20, 20] as [number, number], chopEffort: 12, logs: 3 },
@@ -247,7 +247,7 @@ export const BALANCE = {
    */
   giant: {
     workerDps: 1,
-    tapDamage: 4,
+    tapDamage: 1,
     baseCrew: 1,
     crit: { mult: 2 },
     boost: { mult: 2, birdSeconds: 600, adSeconds: 3600, birdChance: 0.12 },
