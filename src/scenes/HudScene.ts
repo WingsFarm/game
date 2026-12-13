@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { BALANCE } from '../config/balance';
 import { BUILDINGS, stationSlots } from '../config/buildings';
 import { RecipeDef, recipesFor } from '../config/recipes';
-import { RESOURCE_BY_ID, RESOURCE_GROUPS, RESOURCES } from '../config/resources';
+import { RESOURCE_BY_ID, RESOURCE_GROUPS } from '../config/resources';
 import { ROLES } from '../config/roles';
 import { BUILDING_ORDER, NAV, RES, SCREEN } from '../config/screens';
 import { STATION_TYPES } from '../config/stations';
@@ -28,7 +28,7 @@ import { GROWN, STUMP, TREES, treesFor } from '../config/trees';
 import { growthProgress, plannedTree, plantTree } from '../core/systems/treeSystem';
 import { BirdFlyby } from '../render/views/BirdFlyby';
 import { statusText } from '../render/views/StationView';
-import { COLORS, KIND_ICONS, NAV_ICONS } from '../render/visuals';
+import { COLORS, NAV_ICONS } from '../render/visuals';
 import { layoutCamera, layoutPoint } from '../render/resolution';
 import { currentGiant, formatBig } from '../core/giant';
 import { GIANTS } from '../config/giantTrees';
@@ -89,7 +89,6 @@ export class HudScene extends Phaser.Scene {
   /** Golden-bird sales boost: "x5 0:24" chip under the top bar's right end while it runs. */
   private boostChip!: Phaser.GameObjects.Container;
   private boostText!: UIText;
-  private groups: { kind: string; label: string; icon: Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle; text: UIText }[] = [];
   private art = false;
   private navButtons: Record<string, Button> = {};
   private upgradesButton!: Button;
@@ -228,12 +227,6 @@ export class HudScene extends Phaser.Scene {
     this.diamondIcon = this.art ? icon(this, 0, cy, 'icon_diamond') : this.add.rectangle(0, cy, 6, 6, 0x4f9de0).setAngle(45);
     this.diamondText = createText(this, 0, cy, '').setOrigin(0, 0.5);
     this.buildBoostChip();
-    this.groups = RESOURCE_GROUPS.map((g) => ({
-      kind: g.kind,
-      label: g.label,
-      icon: this.art ? icon(this, 0, cy, KIND_ICONS[g.kind]) : this.add.rectangle(0, cy, 7, 7, RESOURCES.find((r) => r.kind === g.kind)!.color),
-      text: createText(this, 0, cy, '', undefined, this.art ? 10 : 9).setOrigin(0, 0.5),
-    }));
   }
 
   private buildBoostChip() {
@@ -261,17 +254,7 @@ export class HudScene extends Phaser.Scene {
     const gemW = this.art ? 17 : 8;
     this.diamondIcon.setX(x + Math.floor(gemW / 2));
     this.diamondText.setX(x + gemW + 2).setText(String(state.meta.diamonds));
-    x += gemW + 2 + this.diamondText.width + (this.art ? 14 : 11);
-    const kindOf = Object.fromEntries(RESOURCES.map((r) => [r.id, r.kind]));
-    const totals: Record<string, number> = {};
-    for (const [res, n] of Object.entries(state.stock)) totals[kindOf[res]] = (totals[kindOf[res]] ?? 0) + n;
-    // Art mode: the icon says what the group is, so only the number is shown.
-    const iconW = this.art ? 17 : 6;
-    for (const g of this.groups) {
-      g.icon.setX(x + Math.floor(iconW / 2));
-      g.text.setX(x + iconW + 2).setText(this.art ? String(totals[g.kind] ?? 0) : `${g.label} ${totals[g.kind] ?? 0}`);
-      x += iconW + 2 + g.text.width + (this.art ? 14 : 11);
-    }
+    // Only global currencies up here: item counts live in the Warehouse (there will be many products).
   }
 
   private buildNav() {
