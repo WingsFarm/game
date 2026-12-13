@@ -100,7 +100,7 @@ export const BALANCE = {
    * Generalists pick the task with the highest score = backlog * weight.
    * Backlog units: grown trees, stumps, batches a station can run (max 5), items waiting to be hauled.
    */
-  taskWeights: { chop: 3, replant: 2, operate: 2.5, assemble: 3, haul: 1 },
+  taskWeights: { chop: 3, replant: 2, operate: 2.5, assemble: 3, haul: 1, giant: 1 },
 
   /**
    * growTimes: seconds sapling->young, young->grown. chopEffort: taps (or effort) to fell.
@@ -108,9 +108,11 @@ export const BALANCE = {
    */
   trees: {
     pine: { growTimes: [8, 8] as [number, number], chopEffort: 4, logs: 2 },
-    birch: { growTimes: [7, 7] as [number, number], chopEffort: 4, logs: 2, unlockCost: 1200 },
-    oak: { growTimes: [20, 20] as [number, number], chopEffort: 12, logs: 3, unlockCost: 400 },
-    maple: { growTimes: [28, 28] as [number, number], chopEffort: 16, logs: 4, unlockCost: 6000 },
+    // Oak, birch, cherry and maple are unlocked by felling their Giant Tree (giantTrees.ts).
+    birch: { growTimes: [7, 7] as [number, number], chopEffort: 4, logs: 2 },
+    oak: { growTimes: [20, 20] as [number, number], chopEffort: 12, logs: 3 },
+    cherry: { growTimes: [24, 24] as [number, number], chopEffort: 14, logs: 3 },
+    maple: { growTimes: [28, 28] as [number, number], chopEffort: 16, logs: 4 },
   },
 
   /** Warehouse capacity per resource kind at level 0; each Warehouse level adds perLevel x base. */
@@ -131,20 +133,21 @@ export const BALANCE = {
   recipes: {
     // Saw (sawmill), in picker order.
     board: recipe({ pineLog: 1 }, { board: 1 }, 2),
-    oakBoard: recipe({ oakLog: 1 }, { board: 3 }, 3, 250),
+    // Oak / birch / cherry / maple recipes unlock when their Giant Tree falls (giantTrees.ts).
+    oakBoard: recipe({ oakLog: 1 }, { board: 3 }, 3),
     beam: recipe({ pineLog: 3 }, { beam: 1 }, 4, 400),
     slat: recipe({ pineLog: 1 }, { slat: 4 }, 3, 700),
     post: recipe({ pineLog: 2 }, { post: 1 }, 3, 1100),
     dowel: recipe({ board: 1 }, { dowel: 6 }, 2.5, 1600),
-    shingle: recipe({ oakLog: 1 }, { shingle: 5 }, 4, 2400),
-    oakBeam: recipe({ oakLog: 2 }, { beam: 2 }, 4, 3500),
-    veneer: recipe({ oakLog: 1 }, { veneer: 6 }, 6, 5000),
-    sleeper: recipe({ oakLog: 4 }, { sleeper: 1 }, 8, 8000),
-    // Birch and maple saw recipes: each costs a bit more than its tree, and needs the tree planted first.
-    birchDowel: recipe({ birchLog: 1 }, { dowel: 8 }, 2.5, 1500),
-    birchVeneer: recipe({ birchLog: 2 }, { veneer: 6 }, 5, 4500),
-    mapleBoard: recipe({ mapleLog: 1 }, { board: 6 }, 4, 6500),
-    mapleBeam: recipe({ mapleLog: 2 }, { beam: 3 }, 5, 8500),
+    shingle: recipe({ oakLog: 1 }, { shingle: 5 }, 4),
+    oakBeam: recipe({ oakLog: 2 }, { beam: 2 }, 4),
+    veneer: recipe({ oakLog: 1 }, { veneer: 6 }, 6),
+    sleeper: recipe({ oakLog: 4 }, { sleeper: 1 }, 8),
+    birchDowel: recipe({ birchLog: 1 }, { dowel: 8 }, 2.5),
+    birchVeneer: recipe({ birchLog: 2 }, { veneer: 6 }, 5),
+    cherryPlank: recipe({ cherryLog: 1 }, { cherryPlank: 2 }, 4),
+    mapleBoard: recipe({ mapleLog: 1 }, { board: 6 }, 4),
+    mapleBeam: recipe({ mapleLog: 2 }, { beam: 3 }, 5),
     // Workbench parts: made from sawmill materials. Each unlock costs a bit more than the saw recipe
     // it needs, and can't be bought before it (core/unlocks.ts recipeInputsMissing).
     leg: recipe({ board: 1 }, { leg: 2 }, 1.5),
@@ -165,7 +168,10 @@ export const BALANCE = {
     fence: recipe({ post: 4, slat: 6 }, { fence: 1 }, 5, 1500), // after Fence Post (1100)
     rockingChair: recipe({ leg: 4, seat: 1, backrest: 1, spindle: 4 }, { rockingChair: 1 }, 6, 2600),
     roofKit: recipe({ beam: 2, shingle: 20 }, { roofKit: 1 }, 8, 3000), // after Shingles (2400)
-    bookshelf: recipe({ frame: 1, shelf: 3 }, { bookshelf: 1 }, 6, 4000),
+    bookshelf: recipe({ frame: 1, shelf: 3 }, { bookshelf: 1 }, 6), // Giant Birch
+    oakChair: recipe({ leg: 4, seat: 1, backrest: 1, veneer: 1 }, { oakChair: 1 }, 5), // Giant Oak
+    oakTable: recipe({ leg: 4, tableTop: 1, veneer: 2 }, { oakTable: 1 }, 7), // Giant Oak
+    cherryDresser: recipe({ frame: 1, drawer: 3, cherryPlank: 4 }, { cherryDresser: 1 }, 10), // Giant Cherry
     dresser: recipe({ frame: 1, drawer: 3 }, { dresser: 1 }, 8, 7500),
     cabinet: recipe({ frame: 1, panel: 2, shelf: 1 }, { cabinet: 1 }, 8, 9000),
     picnicTable: recipe({ sleeper: 2, tableTop: 1 }, { picnicTable: 1 }, 6, 10000), // after Sleeper (8000)
@@ -184,6 +190,9 @@ export const BALANCE = {
     dresser: { price: 110 },
     cabinet: { price: 130 },
     picnicTable: { price: 120 },
+    oakChair: { price: 40 },
+    oakTable: { price: 75 },
+    cherryDresser: { price: 300 },
   },
 
   /** The delivery truck sells up to `load` products from the warehouse every `interval` seconds. */
@@ -229,6 +238,21 @@ export const BALANCE = {
    * per level), then pay RARITIES[].dupRefund diamonds.
    */
   house: { startBeds: 2, maxBeds: 12 },
+
+  /**
+   * Giant Trees (giantTrees.ts). Crew DPS per worker = workerDps x (1 + axe) x (1 + saw) x crit average
+   * x the worker's axe gear; taps deal tapDamage x (1 + axe) and can crit. Crew slots = baseCrew + Crew
+   * Size levels. Boost: x mult crew damage (bird drop: birdSeconds, rewarded ad: adSeconds).
+   * expectedDps: crew DPS a typical player has while felling each giant (HP = DPS x target time).
+   */
+  giant: {
+    workerDps: 1,
+    tapDamage: 4,
+    baseCrew: 1,
+    crit: { mult: 2 },
+    boost: { mult: 2, birdSeconds: 600, adSeconds: 3600, birdChance: 0.12 },
+    expectedDps: { oak: 2.2, birch: 6, cherry: 15, maple: 30, bolt: 115, slime: 155 } as Record<string, number>,
+  },
   gear: { maxLevel: 5, levelBonus: 0.25, pity: { rare: 10, epic: 40 } },
 
   /**
@@ -297,6 +321,11 @@ export const BALANCE = {
     orderSlots: { cost: 300, costScale: 2.5, maxLevel: 3, perLevel: 1 },
     hireWorker: { cost: 15, costScale: 1.6, maxLevel: 40 },
     addBed: { cost: 40, costScale: 1.75, maxLevel: 10 },
+    // Giant Tree branch.
+    giantAxe: { cost: 25, costScale: 1.55, maxLevel: 40, perLevel: 0.25 },
+    giantSaw: { cost: 60, costScale: 1.65, maxLevel: 25, perLevel: 0.15 },
+    giantSharpen: { cost: 120, costScale: 1.8, maxLevel: 12, perLevel: 0.04 },
+    giantCrew: { cost: 80, costScale: 2.3, maxLevel: 7 },
     specialization: { cost: 150, costScale: 1, maxLevel: 1 },
     workerSpeed: { cost: 30, costScale: 1.55, maxLevel: 20, perLevel: 0.15 },
     carryCapacity: { cost: 50, costScale: 1.75, maxLevel: 10, perLevel: 1 },

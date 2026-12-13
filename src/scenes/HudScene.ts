@@ -30,6 +30,8 @@ import { BirdFlyby } from '../render/views/BirdFlyby';
 import { statusText } from '../render/views/StationView';
 import { COLORS, KIND_ICONS, NAV_ICONS } from '../render/visuals';
 import { layoutCamera, layoutPoint } from '../render/resolution';
+import { currentGiant, formatBig } from '../core/giant';
+import { GIANTS } from '../config/giantTrees';
 
 type SheetSpec = { kind: 'upgrades'; building: string } | { kind: 'workers' } | { kind: 'station'; id: string } | { kind: 'plot'; id: number };
 
@@ -145,6 +147,7 @@ export class HudScene extends Phaser.Scene {
     const onPlot = (id: number) => this.openSheet({ kind: 'plot', id });
     // Level-up toast.
     const offEvents = onGameEvent((name, data) => {
+      if (name === 'giant_felled') this.toast(`TIMBER! The ${GIANTS[Number(data.index)]?.name ?? 'giant'} fell: new trees and recipes unlocked`);
       if (name === 'city_level_up') this.toast(`Village level ${data.level}! The village grows: bigger orders, new unlocks`);
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, offEvents);
@@ -348,7 +351,7 @@ export class HudScene extends Phaser.Scene {
   private updateTitleBar() {
     const show = this.inBuilding();
     for (const o of this.titleBar.objects) (o as unknown as Phaser.GameObjects.Components.Visible).setVisible(show);
-    if (show) this.titleBar.title.setText(BUILDINGS[this.screenId].name);
+    if (show) this.titleBar.title.setText(BUILDINGS[this.screenId]?.name ?? (this.screenId === 'giant' ? currentGiant(this.ctx.state).name : this.screenId));
   }
 
   /** City badge, tutorial pointer to the City tab, and the "how orders work" popup after the first delivery. */
@@ -452,7 +455,8 @@ export class HudScene extends Phaser.Scene {
         return rolesUnlocked(s) ? `Workers ${s.workers.length} · generalists ${gen}` : `Workers ${s.workers.length} (generalists do the most needed job)`;
       }));
       for (const def of sheetUpgrades(state, 'workers')) add(upgradeRow(this, y, W, def, () => this.buy(def.id)));
-      if (rolesUnlocked(state)) for (const role of ROLES) add(roleRow(this, y, W, role.id, (d) => this.changeRole(role.id, d)));
+      // Giant crew: always (no Specialization needed); the other roles once unlocked.
+      for (const role of ROLES) if (role.id === 'giant' || rolesUnlocked(state)) add(roleRow(this, y, W, role.id, (d) => this.changeRole(role.id, d)));
     } else if (spec.kind === 'plot') {
       // Plot pop-up: every tree the plot can grow, locked ones with their unlock price.
       const plot = state.plots.find((p) => p.id === spec.id);
@@ -634,7 +638,8 @@ export class HudScene extends Phaser.Scene {
     this.sampler = new StockSampler(); // the jump in stock isn't a real rate
     this.registry.set('sampler', this.sampler);
     const w = 260;
-    const h = 108;
+    const giantLine = report.giantDamage > 0 ? `Your crew dealt ${formatBig(report.giantDamage)} damage to the Giant Tree` : '';
+    const h = giantLine ? 124 : 108;
     const cy = SCREEN.height / 2;
     const dim = this.add.rectangle(0, 0, W, SCREEN.height, 0x000000, 0.55).setOrigin(0, 0).setInteractive();
     const top = cy - h / 2;
@@ -649,6 +654,7 @@ export class HudScene extends Phaser.Scene {
       this.popup = null;
       this.registry.set('offlineReport', null);
     });
-    this.popup = this.add.container(0, 0, [dim, box, title, away, gains, ...ok.objects]).setDepth(1000);
+    const giantText = createText(this, W / 2, top + 62, giantLine, ink.body, 8).setOrigin(0.5, 0);
+    this.popup = this.add.container(0, 0, [dim, box, title, away, gains, giantText, ...ok.objects]).setDepth(1000);
   }
 }

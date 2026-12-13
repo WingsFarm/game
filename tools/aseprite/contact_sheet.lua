@@ -54,7 +54,7 @@ end
 local GROUP_TITLE = { panel = 'PANELS', button = 'BUTTONS', bar = 'PROGRESS BARS', bubble = 'MAP BUBBLE', icon = 'ICONS', nav = 'NAV ICONS',
   item = 'ITEMS', shell = 'BUILDING SHELL', machine = 'MACHINES', sky = 'SKY',
   map_bld = 'MAP BUILDINGS', map_land = 'MAP LAND', map_sky = 'MAP SKY', map_wx = 'MAP WEATHER', map_snow = 'MAP SNOW CAPS',
-  house = 'HOUSE', gift = 'GIFT BOXES', gear = 'GEAR', hat = 'HATS (WORN)' }
+  giant = 'GIANT TREES', house = 'HOUSE', gift = 'GIFT BOXES', gear = 'GEAR', hat = 'HATS (WORN)' }
 local STRETCH = { panel = { 72, 40 }, button = { 44, 18 }, bar = { 30, 5 } }
 local PAD, MAXW = 6, 420
 local items, x, y, rowH, lastGroup = {}, PAD, PAD, 0, nil

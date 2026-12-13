@@ -7,7 +7,7 @@ import { onAppBackground } from '../platform/lifecycle';
 import { SaveManager } from '../platform/SaveManager';
 import { USE_PLACEHOLDERS } from '../config/art';
 import { PIXEL_FONT } from '../render/text';
-import { HOUSE_ATLAS, MAP_ATLAS, PROPS_ATLAS, UI_ATLAS } from '../render/ui/skin';
+import { GIANT_ATLAS, HOUSE_ATLAS, MAP_ATLAS, PROPS_ATLAS, UI_ATLAS } from '../render/ui/skin';
 import { ASEPRITE_SHEETS, SPRITESHEETS, STATION_ART } from '../render/visuals';
 
 /** Loads sprite sheets and the save, then starts the game. */
@@ -26,6 +26,7 @@ export class BootScene extends Phaser.Scene {
       this.load.atlas(PROPS_ATLAS.key, PROPS_ATLAS.png, PROPS_ATLAS.json);
       this.load.atlas(MAP_ATLAS.key, MAP_ATLAS.png, MAP_ATLAS.json);
       this.load.atlas(HOUSE_ATLAS.key, HOUSE_ATLAS.png, HOUSE_ATLAS.json);
+      this.load.atlas(GIANT_ATLAS.key, GIANT_ATLAS.png, GIANT_ATLAS.json);
     }
   }
 

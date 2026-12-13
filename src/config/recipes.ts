@@ -35,6 +35,7 @@ export const RECIPES: RecipeDef[] = [
   { id: 'sleeper', name: 'Sleeper', station: 'saw', ...R.sleeper },
   { id: 'birchDowel', name: 'Birch Dowels', station: 'saw', ...R.birchDowel },
   { id: 'birchVeneer', name: 'Birch Veneer', station: 'saw', ...R.birchVeneer },
+  { id: 'cherryPlank', name: 'Cherry Planks', station: 'saw', ...R.cherryPlank },
   { id: 'mapleBoard', name: 'Maple Boards', station: 'saw', ...R.mapleBoard },
   { id: 'mapleBeam', name: 'Maple Beams', station: 'saw', ...R.mapleBeam },
   // Workbench: parts first, then furniture (the pop-up groups them by output kind).
@@ -59,6 +60,9 @@ export const RECIPES: RecipeDef[] = [
   { id: 'dresser', name: 'Dresser', station: 'bench', ...R.dresser },
   { id: 'cabinet', name: 'Cabinet', station: 'bench', ...R.cabinet },
   { id: 'picnicTable', name: 'Picnic Table', station: 'bench', ...R.picnicTable },
+  { id: 'oakChair', name: 'Oak Chair', station: 'bench', ...R.oakChair },
+  { id: 'oakTable', name: 'Oak Table', station: 'bench', ...R.oakTable },
+  { id: 'cherryDresser', name: 'Cherry Dresser', station: 'bench', ...R.cherryDresser },
 ];
 
 export const RECIPE_BY_ID: Record<string, RecipeDef> = Object.fromEntries(RECIPES.map((r) => [r.id, r]));

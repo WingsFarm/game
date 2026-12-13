@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { BALANCE } from '../../config/balance';
 import { SCREEN } from '../../config/screens';
 import { modMult } from '../../core/modifiers';
+import { giantPlayable } from '../../core/giant';
 import { BirdKind, BirdReward, collectBirdReward, EarningsSampler, nextBirdDelay, rollBirdKind, rollBirdReward } from '../../core/birds';
 import { isNight } from '../../core/systems/daySystem';
 import { GameContext } from '../../GameContext';
@@ -239,7 +240,7 @@ export class BirdFlyby {
   private dropPouch(x: number, y: number, kind: BirdKind) {
     const scene = this.scene;
     const S = this.S;
-    const reward = rollBirdReward(kind, this.sampler.rate(), Math.random, modMult(this.ctx.state, 'birdValue'));
+    const reward = rollBirdReward(kind, this.sampler.rate(), Math.random, modMult(this.ctx.state, 'birdValue'), giantPlayable(this.ctx.state));
     const bag = scene.add.image(x, y, 'bird_pouch').setOrigin(0.5, 0).setScale(S).setDepth(DEPTH + 1);
     scene.tweens.add({
       targets: bag,
@@ -265,6 +266,9 @@ export class BirdFlyby {
     } else if (reward.kind === 'boost') {
       this.starBurst(x, y);
       this.badge(x, y - 22, `x${reward.mult} income ${reward.seconds}s`, false);
+    } else if (reward.kind === 'giantBoost') {
+      this.starBurst(x, y);
+      this.badge(x, y - 22, `x2 giant damage ${Math.round(reward.seconds / 60)}m`, false);
     } else if (reward.kind === 'diamonds') {
       this.starBurst(x, y);
       this.badge(x, y - 22, `+${reward.amount} diamond${reward.amount > 1 ? 's' : ''}`, false);

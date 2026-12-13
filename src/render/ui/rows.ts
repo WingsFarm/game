@@ -25,6 +25,7 @@ import { createText, UIText } from '../text';
 import { COLORS, KIND_ICONS, RESOURCE_ICONS, TEXT_STYLE, TREE_ART } from '../visuals';
 import { Button, makeButton } from './Button';
 import { icon, kitImage, nine, PAPER_TEXT, UI_DENSITY, useArt } from './skin';
+import { giantForRecipe, giantForTree } from '../../config/giantTrees';
 
 /** A row in a bottom sheet. Objects are positioned relative to the sheet container. */
 export interface Row {
@@ -279,6 +280,8 @@ export function recipeListRow(
       const missing = locked ? recipeInputsMissing(state, r).map((m) => RESOURCE_BY_ID[m]?.name ?? m) : [];
       // Some unlocks also need a City level (reputation from orders).
       if (locked && recipeNeedsCity(state, r.id)) missing.push(`Village Lv ${recipeCityLevel(r.id)}`);
+      const giant = locked ? giantForRecipe(r.id) : undefined;
+      if (giant && !state.giant.felled.includes(giant.id)) missing.splice(0, missing.length, `fell the ${giant.name}`);
       time.setText(missing.length ? `${r.time}s · needs ${missing.join(', ')}` : `${r.time}s`);
       time.setColor(missing.length ? '#f2c94c' : COLORS.muted);
     },
@@ -334,8 +337,10 @@ export function treeListRow(scene: Phaser.Scene, y: number, w: number, plotId: n
       name.setColor(locked ? COLORS.muted : TEXT_STYLE.color);
       button.icon?.setVisible(locked);
       button.label.setX(Math.round(w - PAD - bw / 2 + (locked && button.icon ? 8 : 0)));
+      const giant = giantForTree(tree.id);
+      desc.setText(locked && giant ? `Fell the ${giant.name} to unlock` : tree.desc);
       if (locked) {
-        button.label.setText(unlock ? `${getCost(state, unlock)}c` : 'Locked');
+        button.label.setText(unlock ? `${getCost(state, unlock)}c` : giant ? 'Giant' : 'Locked');
         button.setStyle('primary').setEnabled(!!unlock && canBuy(state, unlock));
         return;
       }

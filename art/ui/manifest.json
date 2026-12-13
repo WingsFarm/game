@@ -81,5 +81,12 @@
   {"name": "icon_ad", "group": "icon", "desc": "Rewarded ad: screen with a play button"},
   {"name": "icon_bird", "group": "icon", "desc": "Bird (bird upgrades)"},
   {"name": "icon_warp", "group": "icon", "desc": "Time warp: clock with a fast-forward arrow"},
-  {"name": "icon_moon_clock", "group": "icon", "desc": "Offline time (moon)"}
+  {"name": "icon_moon_clock", "group": "icon", "desc": "Offline time (moon)"},
+  {"name": "icon_tree_cherry", "group": "item", "desc": "Tree: cherry (blossom)"},
+  {"name": "icon_cherry_log", "group": "item", "desc": "Cherry log: dark red bark"},
+  {"name": "icon_cherry_plank", "group": "item", "desc": "Cherry planks: reddish boards"},
+  {"name": "icon_oak_chair", "group": "item", "desc": "Oak chair: dark oak, veneered seat"},
+  {"name": "icon_oak_table", "group": "item", "desc": "Oak table: dark oak top and legs"},
+  {"name": "icon_cherry_dresser", "group": "item", "desc": "Cherry dresser: red wood, gold handles"},
+  {"name": "icon_giant", "group": "icon", "desc": "Giant Tree (headers and cards)"}
 ]

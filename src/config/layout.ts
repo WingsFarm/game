@@ -22,7 +22,10 @@ export const HOME_ID = 'house';
 /** Map art px -> screen px (4/3: each art px is 2 render px at RES 1.5). */
 export const MAP_SCALE = 4 / 3;
 /** Workers walk between building doors along the map ground. */
-export const mapDoorX = (id: string) => MAP_BUILDINGS[id].x + MAP_BUILDINGS[id].w / 2;
+export const mapDoorX = (id: string) => (id === GIANT_ID ? GIANT_MAP.door : MAP_BUILDINGS[id].x + MAP_BUILDINGS[id].w / 2);
+/** The Giant Tree towers at the right edge, behind the forest (not a MAP_BUILDINGS entry: drawn by MapScene). */
+export const GIANT_ID = 'giant';
+export const GIANT_MAP = { x: 340, door: 350 };
 
 // --- Forest (plots) -------------------------------------------------------------------
 /**

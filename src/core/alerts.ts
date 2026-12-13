@@ -21,6 +21,8 @@ export interface BuildingAlerts {
 
 export function buildingAlerts(state: GameState, id: string): BuildingAlerts {
   const def = BUILDINGS[id];
+  // Screens that aren't buildings (the Giant Tree): only the upgrade alert.
+  if (!def) return { idle: false, full: false, upgrade: UPGRADES.some((u) => u.sheet === id && canBuy(state, u)) };
   let idle = false;
   let full = false;
   if (def.kind === 'processor') {

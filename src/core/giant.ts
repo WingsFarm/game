@@ -1,0 +1,104 @@
+import { BALANCE } from '../config/balance';
+import { GIANTS } from '../config/giantTrees';
+import { emitGameEvent } from './events';
+import { addItems } from './GameState';
+import { gearMult } from './gear';
+import { grantDiamonds } from './modifiers';
+import { crewSlots, giantCritChance, giantDamageMult, giantSpeedMult } from './stats';
+import { GameState, Phase, WorkerState } from './types';
+
+const B = BALANCE.giant;
+
+/**
+ * The Giant Tree: crew damage over time (workers with the 'giant' role chopping at its base), tap
+ * damage, a crew damage boost, and the fall (unlocks + the next giant). Pure and part of stepWorld,
+ * so it also runs offline, capped like production.
+ */
+
+/** The standing giant (the last entry once the ladder runs out). */
+export const currentGiant = (s: GameState) => GIANTS[Math.min(s.giant.index, GIANTS.length - 1)];
+/** The giant after the standing one (preview), if any. */
+export const nextGiant = (s: GameState) => GIANTS[s.giant.index + 1] ?? null;
+/** False for "coming soon" giants: no damage, shown as a locked tree. */
+export const giantPlayable = (s: GameState) => s.giant.index < GIANTS.length && GIANTS[s.giant.index].playable;
+export const isGiantFelled = (s: GameState, id: string) => s.giant.felled.includes(id);
+
+/** Average damage multiplier from crits. */
+export const critAverage = (s: GameState) => 1 + giantCritChance(s) * (B.crit.mult - 1);
+export const giantBoostMult = (s: GameState) => (s.giant.boost > 0 ? B.boost.mult : 1);
+
+/** One crew worker's damage per second (their axe gear counts). */
+export const workerGiantDps = (s: GameState, w: WorkerState) =>
+  B.workerDps * giantDamageMult(s) * giantSpeedMult(s) * critAverage(s) * gearMult(s, w, 'chop') * giantBoostMult(s);
+
+/** Crew workers chopping right now. */
+export const choppingCrew = (s: GameState) => s.workers.filter((w) => w.role === 'giant' && w.phase === Phase.WORKING && w.task?.kind === 'giant');
+export const crewWorkers = (s: GameState) => s.workers.filter((w) => w.role === 'giant');
+export const crewCount = (s: GameState) => s.roles.giant ?? 0;
+export { crewSlots };
+
+/** Damage per second dealt right now. */
+export const giantDps = (s: GameState) => (giantPlayable(s) ? choppingCrew(s).reduce((sum, w) => sum + workerGiantDps(s, w), 0) : 0);
+/** Damage per second once the whole crew is at work (for the time-to-fell estimate). */
+export const crewDps = (s: GameState) => (giantPlayable(s) ? crewWorkers(s).reduce((sum, w) => sum + workerGiantDps(s, w), 0) : 0);
+
+/** Seconds to fell at the crew's DPS (Infinity without a crew). */
+export const giantEta = (s: GameState) => {
+  const dps = crewDps(s);
+  return dps > 0 ? s.giant.hp / dps : Infinity;
+};
+
+export function updateGiant(s: GameState, dt: number) {
+  const g = s.giant;
+  if (g.boost > 0) g.boost = Math.max(0, g.boost - dt);
+  if (!giantPlayable(s)) return;
+  g.time += dt;
+  const d = giantDps(s) * dt;
+  if (d > 0) damageGiant(s, d, 'crew');
+}
+
+/** A tap on the giant: tap damage x Heavy Axe, may crit. */
+export function tapGiant(s: GameState, rand: () => number = Math.random): { amount: number; crit: boolean } | null {
+  if (!giantPlayable(s)) return null;
+  const crit = rand() < giantCritChance(s);
+  const amount = B.tapDamage * giantDamageMult(s) * (crit ? B.crit.mult : 1);
+  damageGiant(s, amount, 'tap');
+  return { amount, crit };
+}
+
+export function damageGiant(s: GameState, amount: number, source: 'crew' | 'tap') {
+  const g = s.giant;
+  g.hp -= amount;
+  g.dealt[source] += amount;
+  if (g.hp <= 0) fellGiant(s);
+}
+
+export function startGiantBoost(s: GameState, seconds: number) {
+  s.giant.boost = Math.max(s.giant.boost, seconds);
+}
+
+/** The giant falls: unlocks, starting stock, diamonds, then the next giant at full HP. */
+function fellGiant(s: GameState) {
+  const g = s.giant;
+  const def = GIANTS[g.index];
+  g.felled.push(def.id);
+  s.meta.giantsFelled++;
+  for (const [res, n] of Object.entries(def.unlocks.stock)) addItems(s.stock, res, n);
+  grantDiamonds(s, def.unlocks.diamonds, 'giant');
+  g.totalTime += g.time;
+  emitGameEvent('giant_felled', { index: g.index, id: def.id, timeSincePrevious: Math.round(g.time), crew: crewCount(s), totalTime: Math.round(g.totalTime) });
+  g.celebrate = def.id;
+  g.index++;
+  g.hp = GIANTS[g.index]?.hp ?? 0;
+  g.time = 0;
+  g.dealt = { crew: 0, tap: 0 };
+}
+
+/** 1234 -> "1,234", 1.2e6 -> "1.2M". */
+export function formatBig(n: number): string {
+  const v = Math.max(0, n);
+  if (v >= 1e9) return `${(v / 1e9).toFixed(1)}B`;
+  if (v >= 1e6) return `${(v / 1e6).toFixed(1)}M`;
+  if (v >= 1e4) return `${(v / 1e3).toFixed(1)}k`;
+  return Math.round(v).toLocaleString('en-US');
+}

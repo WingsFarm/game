@@ -7,6 +7,7 @@ import { updateStations } from './systems/stationSystem';
 import { updateTrees } from './systems/treeSystem';
 import { updateTruck } from './systems/truckSystem';
 import { updateWorkers } from './systems/workerSystem';
+import { updateGiant } from './giant';
 import { updateGoals } from './goals';
 import { autoCollectLogs } from './systems/logistics';
 import { GameState } from './types';
@@ -20,6 +21,7 @@ export function stepWorld(state: GameState, dt: number) {
   updateStations(state, dt);
   updateWorkers(state, dt);
   updateTruck(state, dt);
+  updateGiant(state, dt);
   updateBoost(state, dt);
   updateCity(state, dt);
   updateGoals(state);

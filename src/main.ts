@@ -16,6 +16,7 @@ import { ProcessorScene } from './scenes/ProcessorScene';
 import { WarehouseScene } from './scenes/WarehouseScene';
 import { ShopScene } from './scenes/ShopScene';
 import { HouseScene } from './scenes/HouseScene';
+import { GiantScene } from './scenes/GiantScene';
 import { FxScene } from './scenes/FxScene';
 
 // Taller phones get a taller layout instead of black bars (before any scene is created).
@@ -65,7 +66,7 @@ const game = new Phaser.Game({
     preBoot: (g) => g.registry.set('saves', saves),
   },
   // Hud is last so it draws above whichever screen scene is running.
-  scene: [BootScene, new MapScene(), new CityScene(), new RegionScene(), ...buildingScenes, new ShopScene(), new HouseScene(), HudScene, NightScene, FxScene],
+  scene: [BootScene, new MapScene(), new CityScene(), new RegionScene(), ...buildingScenes, new ShopScene(), new HouseScene(), new GiantScene(), HudScene, NightScene, FxScene],
 });
 
 window.addEventListener('resize', () => game.scale.setZoom(zoomForWindow()));

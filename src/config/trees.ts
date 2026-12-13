@@ -35,6 +35,7 @@ export const TREES: Record<string, TreeDef> = {
   pine: { id: 'pine', name: 'Pine', building: 'forest', log: 'pineLog', desc: 'Grows fast. Boards, beams, slats', ...B.pine },
   oak: { id: 'oak', name: 'Oak', building: 'forest', log: 'oakLog', desc: 'Hard wood. Shingles, veneer, sleepers', ...B.oak },
   birch: { id: 'birch', name: 'Birch', building: 'forest', log: 'birchLog', desc: 'Quick, light wood. Dowels, veneer', ...B.birch },
+  cherry: { id: 'cherry', name: 'Cherry', building: 'forest', log: 'cherryLog', desc: 'Fine red wood. Cherry planks', ...B.cherry },
   maple: { id: 'maple', name: 'Maple', building: 'forest', log: 'mapleLog', desc: 'Slow, lots of logs. Many boards', ...B.maple },
 };
 export const TREE_LIST = Object.values(TREES);

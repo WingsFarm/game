@@ -613,5 +613,42 @@ return function(W)
     c:shade('honey', function(x, y) return x < 8 end)
     c:px(17, 15, 'paper_lt'); c:px(19, 5, 'paper_lt'); c:px(20, 12, 'paper_lt')
   end)
+
+  -- Giant Tree ladder: cherry wood, oak / cherry furniture, the giant itself ----------------------
+  icon('item', 'icon_tree_cherry', 'Tree: cherry (blossom)', function(c) treeIcon(c, 'leafy', { 'cream', 'skin_lt', 'skin' }, { 'rust', 'wood_dk' }) end)
+  icon('item', 'icon_cherry_log', 'Cherry log: dark red bark', function(c)
+    log(c, { 'red', 'rust', 'wood_dk', 'plum', 'rust', 'skin_dk', 'skin' })
+    c:px(9, 4, 'skin_lt'); c:px(10, 5, 'cream'); c:px(8, 5, 'skin_lt')
+  end)
+  icon('item', 'icon_cherry_plank', 'Cherry planks: reddish boards', function(c)
+    for k, y in ipairs({ 6, 11, 16 }) do
+      local x = 3 + (k % 2) * 2
+      c:hline(x, y, 17, 'skin'); c:hline(x, y + 1, 17, 'red'); c:hline(x, y + 2, 17, 'rust'); c:hline(x, y + 3, 17, 'rust'); c:hline(x, y + 4, 17, 'wood_dk')
+      c:px(x + 6, y + 2, 'wood_dk'); c:px(x + 12, y + 3, 'wood_dk')
+    end
+  end)
+  local function chair(c, wood, dark, lit)
+    c:rect(5, 3, 3, 18, wood); c:vline(5, 3, 18, lit)                                     -- back post
+    c:rect(16, 12, 3, 9, wood); c:rect(8, 12, 2, 9, dark)                               -- legs
+    c:rect(5, 11, 14, 3, lit); c:hline(5, 13, 14, dark)                                 -- seat
+    c:rect(8, 4, 2, 7, dark); c:hline(8, 4, 2, lit)                                     -- back slat
+    c:rect(5, 3, 7, 2, lit)
+  end
+  icon('item', 'icon_oak_chair', 'Oak chair: dark oak, veneered seat', function(c) chair(c, 'wood_md', 'wood_dk', 'oak') end)
+  icon('item', 'icon_oak_table', 'Oak table: dark oak top and legs', function(c)
+    c:rect(2, 8, 20, 4, 'oak'); c:hline(2, 8, 20, 'honey'); c:hline(2, 11, 20, 'wood_dk')
+    c:rect(4, 12, 3, 9, 'wood_md'); c:rect(17, 12, 3, 9, 'wood_md'); c:vline(4, 12, 9, 'oak'); c:vline(17, 12, 9, 'oak')
+    c:rect(9, 12, 6, 2, 'wood_dk')
+  end)
+  icon('item', 'icon_cherry_dresser', 'Cherry dresser: red wood, gold handles', function(c)
+    c:rect(3, 3, 18, 18, 'rust'); c:hline(3, 3, 18, 'red'); c:rect(2, 2, 20, 2, 'red')
+    for y = 6, 16, 5 do c:rect(5, y, 14, 4, 'red'); c:hline(5, y + 3, 14, 'wood_dk'); c:px(11, y + 1, 'gold'); c:px(12, y + 1, 'gold') end
+    c:rect(3, 21, 3, 2, 'wood_dk'); c:rect(18, 21, 3, 2, 'wood_dk')
+  end)
+  icon('icon', 'icon_giant', 'Giant Tree (headers and cards)', function(c)
+    c:disc(12, 8, 8, 'green'); c:disc(7, 10, 5, 'green'); c:disc(17, 10, 5, 'green_dk'); c:disc(10, 6, 4, 'green_lt')
+    c:rect(9, 12, 6, 10, 'wood_md'); c:vline(9, 12, 10, 'oak'); c:rect(7, 21, 10, 2, 'wood_dk')
+    c:px(12, 16, 'wood_dk'); c:px(13, 17, 'wood_dk')
+  end)
   return A
 end

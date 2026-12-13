@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { BUILDINGS } from '../config/buildings';
-import { HOME_ID, MAP_BUILDINGS, MAP_GROUND_Y, MAP_SCALE } from '../config/layout';
+import { GIANT_MAP, HOME_ID, MAP_BUILDINGS, MAP_GROUND_Y, MAP_SCALE } from '../config/layout';
 import { SCREEN } from '../config/screens';
 import { RESOURCE_BY_ID } from '../config/resources';
 import { buildingAlerts } from '../core/alerts';
@@ -15,12 +15,14 @@ import { daylight, Daylight, landGlow, mix, skyBand, skyTint } from '../render/d
 import { createGroup } from '../render/shapes';
 import { createText, UIText } from '../render/text';
 import { onTap } from '../render/ui/input';
+import { GIANT_ATLAS, useGiantArt } from '../render/ui/skin';
 import { icon as kitIcon, kitImage, MAP_ATLAS, nine, PAPER_TEXT, PROPS_ATLAS, UI_DENSITY, useArt, useMapArt, useProps } from '../render/ui/skin';
 import { ProgressBar } from '../render/views/ProgressBar';
 import { WorkerSpot } from '../render/views/WorkerView';
 import { BUILDING_LOOK, COLORS, ICON_COLORS, STATION_ART, STATUS_ICONS, TREE_VISUALS } from '../render/visuals';
 import { ScreenScene } from './ScreenScene';
 import { crispScale } from '../render/resolution';
+import { currentGiant, giantPlayable } from '../core/giant';
 
 interface MapIcons {
   idle: Phaser.GameObjects.Container;
@@ -142,6 +144,11 @@ export class MapScene extends ScreenScene {
   /** Smoothed 0..1 strength of the current weather. */
   private cover = 0;
 
+  // Giant Tree at the right edge.
+  private giantImg: Phaser.GameObjects.Image | null = null;
+  private giantDmg: Phaser.GameObjects.Image | null = null;
+  private giantBar: Phaser.GameObjects.Rectangle | null = null;
+
   private nextPuff = 0;
   private nextZ = 0;
   private light: Daylight = { night: 0, warm: 0, dusk: false };
@@ -168,6 +175,8 @@ export class MapScene extends ScreenScene {
     this.snowy = [];
     this.puddles = [];
     this.bolt = null;
+    this.giantImg = this.giantDmg = null;
+    this.giantBar = null;
     this.sun = this.moon = this.saw = this.dayIcon = this.mountains = this.dayWindow = this.skyline = this.skylineLit = null;
     super.create();
   }
@@ -177,6 +186,7 @@ export class MapScene extends ScreenScene {
     this.buildSky();
     this.buildGround();
     for (const id of Object.keys(MAP_BUILDINGS)) this.buildBuilding(id);
+    this.buildGiant();
     // Night: one dark wash over land and buildings (sky has its own colors), lit windows above it.
     this.dark = this.add.rectangle(0, HORIZON - 40, SCREEN.width, SCREEN.view.h - HORIZON + 40, 0x10163a).setOrigin(0, 0).setDepth(7).setAlpha(0);
     this.warmth = this.add.rectangle(0, HORIZON - 40, SCREEN.width, SCREEN.view.h - HORIZON + 40, 0xff8a3a).setOrigin(0, 0).setDepth(7).setAlpha(0);
@@ -505,6 +515,8 @@ export class MapScene extends ScreenScene {
       this.zzz();
     }
 
+    this.refreshGiant(night);
+
     // Status bubbles, warehouse ETA, day card.
     for (const [id, icons] of Object.entries(this.icons)) {
       const a = buildingAlerts(state, id);
@@ -623,6 +635,37 @@ export class MapScene extends ScreenScene {
         for (let i = 2; i < p.length; i += 2) g.lineBetween(p[i - 2], p[i - 1], p[i], p[i + 1]);
       }
     }
+  }
+
+  /**
+   * The Giant Tree towers at the right edge behind the forest (2/3 of its screen size, partly off
+   * screen), with a thin HP bar over its crown. Tap the crown: the Giant Tree screen.
+   */
+  private buildGiant() {
+    if (!useGiantArt(this)) return;
+    const x = GIANT_MAP.x;
+    this.giantImg = this.add.image(x, G + 2, GIANT_ATLAS.key, 'giant_oak').setOrigin(0.5, 1).setScale(2 / 3).setDepth(1.5);
+    this.giantDmg = this.add.image(x, G + 2, GIANT_ATLAS.key, 'giant_damage_1').setOrigin(0.5, 1).setScale(2 / 3).setDepth(1.6).setVisible(false);
+    const top = G + 2 - 280 * (2 / 3);
+    // HP bar over the visible part of the crown (the tree runs off the right edge).
+    this.add.rectangle(x - 36, top - 6, 44, 4, 0x21101b).setOrigin(0, 0).setDepth(9);
+    this.giantBar = this.add.rectangle(x - 35, top - 5, 42, 2, 0x6aa84f).setOrigin(0, 0).setDepth(9);
+    onTap(this.add.zone(x - 54, top, 108, G - 72 - top).setOrigin(0, 0).setDepth(4), () => this.goTo('giant'));
+  }
+
+  private refreshGiant(night: number) {
+    if (!this.giantImg) return;
+    const s = this.ctx.state;
+    const g = currentGiant(s);
+    const playable = giantPlayable(s);
+    const frac = playable ? Math.max(0, s.giant.hp / g.hp) : 1;
+    const shade = mix(0xffffff, 0x5c6a9c, night);
+    this.giantImg.setFrame(g.art).setTint(playable ? shade : 0x2a2e40);
+    const stage = frac <= 0.25 ? 3 : frac <= 0.5 ? 2 : frac <= 0.75 ? 1 : 0;
+    this.giantDmg?.setVisible(playable && stage > 0).setTint(shade);
+    if (stage > 0) this.giantDmg?.setFrame(`giant_damage_${stage}`);
+    this.giantBar?.setVisible(playable).setFillStyle(frac > 0.5 ? 0x6aa84f : frac > 0.25 ? 0xefc65a : 0xc4413a);
+    if (this.giantBar) this.giantBar.width = 42 * frac;
   }
 
   /** Round to the render pixel grid (1/1.5 layout px) so moving sprites stay crisp. */

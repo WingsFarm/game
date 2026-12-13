@@ -11,6 +11,7 @@ import { canRun } from './stationSystem';
 import { chooseTask, releaseTask, taskBuilding } from './taskSystem';
 import { chopPlot, replantPlot } from './treeSystem';
 import { gearMult } from '../gear';
+import { giantPlayable } from '../giant';
 
 /**
  * Worker state machine, per task:
@@ -101,6 +102,7 @@ function work(state: GameState, w: WorkerState, dt: number) {
     if (replantPlot(plot, (dt / BALANCE.worker.replantTime) * roleMult(w, 'replant'))) finish(state, w);
   }
   // operate / assemble: the station system does the work while this worker is WORKING there.
+  // giant: core/giant.ts deals the crew's damage while they are WORKING at its base.
 }
 
 /** The target may have changed under the worker (a tap felled the tree, a station ran dry...). */
@@ -109,6 +111,7 @@ function taskStillValid(state: GameState, w: WorkerState): boolean {
   if (!t) return false;
   if (t.kind === 'chop') return state.plots.some((p) => p.id === t.plotId && p.stage === GROWN);
   if (t.kind === 'replant') return state.plots.some((p) => p.id === t.plotId && p.stage === STUMP);
+  if (t.kind === 'giant') return w.role === 'giant' && giantPlayable(state);
   if (t.stationId) {
     const st = findStation(state, t.stationId);
     // Auto stations need nobody (a worker from an older save leaves).

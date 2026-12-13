@@ -15,6 +15,7 @@ export const RESOURCES: ResourceDef[] = [
   { id: 'birchLog', name: 'Birch Log', color: 0xe8e0d0, kind: 'log' },
   { id: 'oakLog', name: 'Oak Log', color: 0x7a4c26, kind: 'log' },
   { id: 'mapleLog', name: 'Maple Log', color: 0xb8643a, kind: 'log' },
+  { id: 'cherryLog', name: 'Cherry Log', color: 0x8a3a32, kind: 'log' },
   { id: 'board', name: 'Cut Board', color: 0xe0bd85, kind: 'material' },
   { id: 'beam', name: 'Beam', color: 0x9c6b3a, kind: 'material' },
   { id: 'slat', name: 'Slat', color: 0xd9b27a, kind: 'material' },
@@ -23,6 +24,7 @@ export const RESOURCES: ResourceDef[] = [
   { id: 'shingle', name: 'Shingle', color: 0x7d5a3c, kind: 'material' },
   { id: 'veneer', name: 'Veneer', color: 0xc48a52, kind: 'material' },
   { id: 'sleeper', name: 'Sleeper', color: 0x5e3d22, kind: 'material' },
+  { id: 'cherryPlank', name: 'Cherry Plank', color: 0xb85a48, kind: 'material' },
   { id: 'leg', name: 'Leg', color: 0xc9a06a, kind: 'part' },
   { id: 'seat', name: 'Seat', color: 0xd4884a, kind: 'part' },
   { id: 'backrest', name: 'Backrest', color: 0xb86b3c, kind: 'part' },
@@ -43,6 +45,9 @@ export const RESOURCES: ResourceDef[] = [
   { id: 'cabinet', name: 'Cabinet', color: 0x5e3d22, kind: 'product' },
   { id: 'roofKit', name: 'Roof Kit', color: 0x7d5a3c, kind: 'product' },
   { id: 'picnicTable', name: 'Picnic Table', color: 0x6a4428, kind: 'product' },
+  { id: 'oakChair', name: 'Oak Chair', color: 0x7a4c26, kind: 'product' },
+  { id: 'oakTable', name: 'Oak Table', color: 0x6a4020, kind: 'product' },
+  { id: 'cherryDresser', name: 'Cherry Dresser', color: 0x8a3a32, kind: 'product' },
 ];
 
 export const RESOURCE_BY_ID: Record<string, ResourceDef> = Object.fromEntries(RESOURCES.map((r) => [r.id, r]));

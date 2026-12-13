@@ -29,6 +29,9 @@ export const ORDER_TEMPLATES: OrderTemplate[] = [
   { id: 'library', customer: 'Reading Room', items: [{ res: 'bookshelf', qty: [2, 4] }, { res: 'table', qty: [1, 3] }], minLevel: 4 },
   { id: 'hotel', customer: 'Coaching Inn', items: [{ res: 'dresser', qty: [1, 3] }, { res: 'cabinet', qty: [1, 2] }, { res: 'chair', qty: [4, 8] }], minLevel: 5, deadline: [360, 720], rewardMult: [2.2, 3] },
   { id: 'campground', customer: 'Riverside Camp', items: [{ res: 'picnicTable', qty: [2, 4] }, { res: 'bench', qty: [2, 4] }], minLevel: 6, deadline: [360, 720] },
+  // Giant Tree woods: offered once the giant that unlocks them has fallen (their items must be unlocked).
+  { id: 'oakInn', customer: 'Oak Inn', items: [{ res: 'oakChair', qty: [2, 4] }, { res: 'oakTable', qty: [1, 2] }], minLevel: 2, rewardMult: [1.8, 2.6] },
+  { id: 'manor', customer: 'Manor House', items: [{ res: 'cherryDresser', qty: [1, 2] }, { res: 'bookshelf', qty: [1, 2] }], minLevel: 3, deadline: [480, 900], rewardMult: [2.6, 3.6] },
 ];
 
 export const ORDER_TEMPLATE_BY_ID: Record<string, OrderTemplate> = Object.fromEntries(ORDER_TEMPLATES.map((t) => [t.id, t]));

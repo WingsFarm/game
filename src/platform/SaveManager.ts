@@ -84,6 +84,7 @@ function migrate(saved: Partial<GameState>): GameState {
     weather: { ...fresh.weather, ...saved.weather },
     meta: { ...fresh.meta, ...saved.meta, lifetime: { ...fresh.meta.lifetime, ...saved.meta?.lifetime }, gifts: { ...fresh.meta.gifts, ...saved.meta?.gifts } },
     house: { ...fresh.house, ...saved.house },
+    giant: { ...fresh.giant, ...saved.giant, dealt: { ...fresh.giant.dealt, ...saved.giant?.dealt } },
     boost: { ...fresh.boost, ...saved.boost },
     city: { ...fresh.city, ...saved.city, orders: Array.isArray(saved.city?.orders) ? saved.city.orders : [] },
     reserve: { ...saved.reserve },

@@ -1,6 +1,7 @@
 import { BALANCE } from '../config/balance';
 import { grantDiamonds } from './modifiers';
 import { GameState } from './types';
+import { startGiantBoost } from './giant';
 
 /**
  * Birds: a bonus that flies across the screen now and then; tapping one drops a reward.
@@ -13,7 +14,8 @@ export type BirdKind = 'blue' | 'golden';
 export type BirdReward =
   | { kind: 'coins'; amount: number }
   | { kind: 'boost'; mult: number; seconds: number }
-  | { kind: 'diamonds'; amount: number };
+  | { kind: 'diamonds'; amount: number }
+  | { kind: 'giantBoost'; seconds: number };
 
 const B = BALANCE.birds;
 
@@ -28,9 +30,11 @@ export const rollBirdKind = (rand = Math.random): BirdKind => (rand() < B.golden
  * Golden bird: a big pouch (coinSeconds of income) or a sales boost (boostChance).
  * value = modMult(state, 'birdValue') scales coin pouches; diamonds stay scarce and aren't scaled.
  */
-export function rollBirdReward(bird: BirdKind, coinsPerSecond: number, rand = Math.random, value = 1): BirdReward {
+export function rollBirdReward(bird: BirdKind, coinsPerSecond: number, rand = Math.random, value = 1, giantActive = false): BirdReward {
   const [dMin, dMax] = B.diamonds;
   if (rand() < B.diamondChance) return { kind: 'diamonds', amount: dMin + Math.floor(rand() * (dMax - dMin + 1)) };
+  // While a Giant Tree stands: now and then x2 crew damage instead.
+  if (giantActive && rand() < BALANCE.giant.boost.birdChance) return { kind: 'giantBoost', seconds: BALANCE.giant.boost.birdSeconds };
   if (bird === 'golden') {
     const G = B.golden;
     if (rand() < G.boostChance) return { kind: 'boost', mult: G.boost.mult, seconds: G.boost.seconds };
@@ -50,6 +54,9 @@ export function collectBirdReward(state: GameState, reward: BirdReward): boolean
       return true;
     case 'diamonds':
       grantDiamonds(state, reward.amount, 'bird');
+      return true;
+    case 'giantBoost':
+      startGiantBoost(state, reward.seconds);
       return true;
     default:
       return false;

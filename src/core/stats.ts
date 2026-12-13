@@ -38,6 +38,13 @@ export const truckLoad = (s: GameState) => BALANCE.truck.load + sumEffect(s, (e)
 
 export const truckPriceMult = (s: GameState) => 1 + sumEffect(s, (e) => e.type === 'truckPrice');
 
+// --- Giant Tree ---
+export const giantDamageMult = (s: GameState) => 1 + sumEffect(s, (e) => e.type === 'giantDamage');
+export const giantSpeedMult = (s: GameState) => 1 + sumEffect(s, (e) => e.type === 'giantSpeed');
+export const giantCritChance = (s: GameState) => Math.min(0.5, sumEffect(s, (e) => e.type === 'giantCrit'));
+/** Workers that can be on the Giant Tree crew. */
+export const crewSlots = (s: GameState) => BALANCE.giant.baseCrew + (s.upgrades.giantCrew ?? 0);
+
 /** Active City order slots. */
 export const orderSlots = (s: GameState) => BALANCE.city.startSlots + sumEffect(s, (e) => e.type === 'orderSlots') + getModifier(s, 'orderSlots');
 

@@ -6,6 +6,10 @@ import { TREE_LIST } from './trees';
 export type UpgradeEffect =
   | { type: 'addWorker' }
   | { type: 'addBed' } // +1 bed in the house (a hire needs a free bed)
+  | { type: 'giantDamage'; perLevel: number } // +x damage per hit on the Giant Tree (crew and taps)
+  | { type: 'giantSpeed'; perLevel: number } // +x crew attack speed
+  | { type: 'giantCrit'; perLevel: number } // +x crit chance (crits deal BALANCE.giant.crit.mult)
+  | { type: 'giantCrew' } // +1 crew slot
   | { type: 'unlockRoles' }
   | { type: 'addPlot'; tree: string } // plant the next empty plot bed
   | { type: 'unlockTree'; tree: string } // the tree can be picked in plot pop-ups
@@ -44,6 +48,10 @@ const B = BALANCE.upgrades;
 /** Order here = order in each sheet. */
 export const UPGRADES: UpgradeDef[] = [
   { id: 'hireWorker', name: 'Hire Worker', desc: '+1 worker (needs a free bed)', sheet: 'workers', ...B.hireWorker, effect: { type: 'addWorker' } },
+  { id: 'giantAxe', name: 'Heavy Axe', desc: '+25% damage per hit', sheet: 'giant', ...B.giantAxe, effect: { type: 'giantDamage', perLevel: B.giantAxe.perLevel } },
+  { id: 'giantSaw', name: 'Crosscut Saw', desc: '+15% crew chopping speed', sheet: 'giant', ...B.giantSaw, effect: { type: 'giantSpeed', perLevel: B.giantSaw.perLevel } },
+  { id: 'giantSharpen', name: 'Sharpening', desc: '+4% crit chance (x2 damage)', sheet: 'giant', ...B.giantSharpen, effect: { type: 'giantCrit', perLevel: B.giantSharpen.perLevel } },
+  { id: 'giantCrew', name: 'Crew Size', desc: '+1 Giant crew slot', sheet: 'giant', ...B.giantCrew, effect: { type: 'giantCrew' } },
   { id: 'addBed', name: 'Add a Bed', desc: '+1 bed in the house', sheet: 'workers', ...B.addBed, effect: { type: 'addBed' } },
   { id: 'workerSpeed', name: 'Worker Speed', desc: 'Walk faster', sheet: 'workers', ...B.workerSpeed, effect: { type: 'workerSpeed', perLevel: B.workerSpeed.perLevel } },
   { id: 'carryCapacity', name: 'Carry Capacity', desc: '+1 per trip', sheet: 'workers', ...B.carryCapacity, effect: { type: 'carryCapacity', perLevel: B.carryCapacity.perLevel } },

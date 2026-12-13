@@ -28,6 +28,9 @@ export const PRODUCTS: ProductDef[] = [
   { id: 'dresser', name: 'Dresser', ...P.dresser },
   { id: 'cabinet', name: 'Cabinet', ...P.cabinet },
   { id: 'picnicTable', name: 'Picnic Table', ...P.picnicTable },
+  { id: 'oakChair', name: 'Oak Chair', ...P.oakChair },
+  { id: 'oakTable', name: 'Oak Table', ...P.oakTable },
+  { id: 'cherryDresser', name: 'Cherry Dresser', ...P.cherryDresser },
 ];
 
 export const PRODUCT_BY_ID: Record<string, ProductDef> = Object.fromEntries(PRODUCTS.map((p) => [p.id, p]));

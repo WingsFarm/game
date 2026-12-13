@@ -26,6 +26,10 @@ export const useProps = (scene: Phaser.Scene) => !USE_PLACEHOLDERS && scene.text
 export const MAP_ATLAS = { key: 'map', png: 'assets/map/map.png', json: 'assets/map/map.json' };
 export const useMapArt = (scene: Phaser.Scene) => !USE_PLACEHOLDERS && scene.textures.exists(MAP_ATLAS.key);
 
+/** Giant Tree kit (tools/aseprite/giant_assets.lua): giants at 160x280 and their damage overlays. */
+export const GIANT_ATLAS = { key: 'giant', png: 'assets/giant/giant.png', json: 'assets/giant/giant.json' };
+export const useGiantArt = (scene: Phaser.Scene) => !USE_PLACEHOLDERS && scene.textures.exists(GIANT_ATLAS.key);
+
 /** House kit (tools/aseprite/house_assets.lua): house interior at 2x, gift / gear icons, worn hats. */
 export const HOUSE_ATLAS = { key: 'house', png: 'assets/house/house.png', json: 'assets/house/house.json' };
 export const useHouseArt = (scene: Phaser.Scene) => !USE_PLACEHOLDERS && scene.textures.exists(HOUSE_ATLAS.key);

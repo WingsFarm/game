@@ -1,13 +1,15 @@
 import { BALANCE } from '../config/balance';
 import { BUILDINGS, stationSlots, STORAGE_ID } from '../config/buildings';
 import { mapDoorX, PLOT_SLOTS } from '../config/layout';
-import { ROLES } from '../config/roles';
+import { ALWAYS_ROLES, ROLES } from '../config/roles';
 import { recipesFor } from '../config/recipes';
 import { STATION_TYPES } from '../config/stations';
 import { UPGRADES } from '../config/upgrades';
 import { GameState, Phase, PlotState, StationState, WorkerState } from './types';
 import { isRecipeLocked } from './unlocks';
 import { freshWeather } from './systems/weatherSystem';
+import { GIANTS } from '../config/giantTrees';
+import { crewSlots } from './stats';
 
 /** Bump when the save format changes incompatibly (and handle it in SaveManager). */
 export const SAVE_VERSION = 5;
@@ -30,7 +32,8 @@ export function createInitialState(now = Date.now()): GameState {
     day: { phase: 'day', time: 0, count: 1 },
     weather: freshWeather(Date.now()),
     meta: { diamonds: 0, global: {}, lifetime: { diamondsEarned: 0, diamondsSpent: 0 }, achievements: [], daily: { lastDate: '', streak: 0 }, ads: { date: '', watched: 0 }, settings: {},
-      gear: {}, gifts: { opened: 0, sinceRare: 0, sinceEpic: 0, free: {} } },
+      gear: {}, gifts: { opened: 0, sinceRare: 0, sinceEpic: 0, free: {} }, giantsFelled: 0 },
+    giant: { index: 0, hp: GIANTS[0].hp, felled: [], time: 0, totalTime: 0, dealt: { crew: 0, tap: 0 }, boost: 0, celebrate: null },
     house: { beds: BALANCE.house.startBeds },
     boost: { mult: 1, left: 0 },
     city: { xp: 0, level: 1, orders: [], nextOrderIn: BALANCE.city.firstArrival, nextId: 1, unseen: false, refreshIn: 0, delivered: 0 },
@@ -143,7 +146,10 @@ export const rolesUnlocked = (state: GameState) => (state.upgrades.specializatio
  */
 export function applyRoles(state: GameState) {
   const queue: (string | null)[] = [];
-  if (rolesUnlocked(state)) for (const r of ROLES) for (let i = 0; i < (state.roles[r.id] ?? 0); i++) queue.push(r.id);
+  for (const r of ROLES) {
+    if (!rolesUnlocked(state) && !ALWAYS_ROLES.includes(r.id)) continue;
+    for (let i = 0; i < (state.roles[r.id] ?? 0); i++) queue.push(r.id);
+  }
   state.workers.forEach((w, i) => (w.role = queue[i] ?? null));
 }
 
@@ -152,6 +158,7 @@ export function changeRole(state: GameState, role: string, delta: number): boole
   const assigned = Object.values(state.roles).reduce((a, b) => a + b, 0);
   const next = (state.roles[role] ?? 0) + delta;
   if (next < 0 || (delta > 0 && assigned >= state.workers.length)) return false;
+  if (role === 'giant' && delta > 0 && next > crewSlots(state)) return false;
   state.roles[role] = next;
   applyRoles(state);
   return true;

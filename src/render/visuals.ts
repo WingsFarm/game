@@ -61,7 +61,7 @@ export const TREE_VISUALS: Record<string, Record<string, VisualDef[]>> = {
  * falls back to the TREE_VISUALS shapes.
  */
 export const TREE_ART: Record<string, { stages: Record<string, string>; stump: string; fallen: string; icon: string; log: string }> = Object.fromEntries(
-  ['pine', 'birch', 'oak', 'maple'].map((id) => [
+  ['pine', 'birch', 'oak', 'maple', 'cherry'].map((id) => [
     id,
     {
       icon: `icon_tree_${id}`,
@@ -258,6 +258,9 @@ export const STATION_ART: Record<string, StationArt> = {
       roofKit: 'prop_build_roof_kit',
       bookshelf: 'prop_build_bookshelf',
       dresser: 'prop_build_dresser',
+      cherryDresser: 'prop_build_dresser',
+      oakTable: 'prop_build_table',
+      oakChair: 'prop_build_chair',
       cabinet: 'prop_build_cabinet',
       picnicTable: 'prop_build_picnic_table',
       default: 'prop_piece_seat',
@@ -285,6 +288,11 @@ export const RESOURCE_ICONS: Record<string, string> = {
   oakLog: 'icon_oak_log',
   birchLog: 'icon_birch_log',
   mapleLog: 'icon_maple_log',
+  cherryLog: 'icon_cherry_log',
+  cherryPlank: 'icon_cherry_plank',
+  oakChair: 'icon_oak_chair',
+  oakTable: 'icon_oak_table',
+  cherryDresser: 'icon_cherry_dresser',
   board: 'icon_plank',
   beam: 'icon_beam',
   slat: 'icon_slat',
@@ -347,7 +355,7 @@ export type WorkerAction = 'idle' | 'walk' | 'carry' | 'chop' | 'mine';
 /** Animation key for a look + action (matches the Aseprite tag names). */
 export const workerAnim = (look: number, action: WorkerAction) => `w${look}_${action}`;
 /** Animation while WORKING on each task. */
-export const TASK_ANIM: Record<TaskKind, WorkerAction> = { chop: 'chop', replant: 'mine', operate: 'chop', assemble: 'mine', haul: 'carry' };
+export const TASK_ANIM: Record<TaskKind, WorkerAction> = { chop: 'chop', replant: 'mine', operate: 'chop', assemble: 'mine', haul: 'carry', giant: 'chop' };
 /** Height of the worker art above the ground at scale 1 (for placing the carried item). */
 export const WORKER_HEIGHT = 27;
 

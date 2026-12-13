@@ -15,7 +15,7 @@ export const Phase = {
 } as const;
 export type Phase = (typeof Phase)[keyof typeof Phase];
 
-export type TaskKind = 'chop' | 'replant' | 'haul' | 'operate' | 'assemble';
+export type TaskKind = 'chop' | 'replant' | 'haul' | 'operate' | 'assemble' | 'giant';
 
 /** Where hauled items are picked up: logs lying at a plot, or a building's dock. */
 export type Source = { kind: 'plot'; id: number } | { kind: 'dock'; id: string };
@@ -136,6 +136,8 @@ export interface MetaState {
   achievements: string[];
   /** Daily login reward: last claim (local YYYY-MM-DD) and streak day (1..7). */
   daily: { lastDate: string; streak: number };
+  /** Giant Trees felled over every run. */
+  giantsFelled: number;
   /** Gear owned (item id -> level, config/gear.ts). */
   gear: Record<string, number>;
   /** Gift counters: opened in total and since the last rare+ / epic+ (pity); free unopened gifts. */
@@ -143,6 +145,25 @@ export interface MetaState {
   /** Rewarded ads watched today (daily cap). */
   ads: { date: string; watched: number };
   settings: Record<string, string | number | boolean>;
+}
+
+/** The standing Giant Tree (config/giantTrees.ts) and what earlier ones unlocked. */
+export interface GiantState {
+  /** Index into GIANTS of the standing giant. */
+  index: number;
+  hp: number;
+  /** Giant ids felled this run (their species and recipes are unlocked). */
+  felled: string[];
+  /** Seconds of play on the standing giant (analytics: time to fell). */
+  time: number;
+  /** Damage dealt to the standing giant by source (analytics). */
+  dealt: { crew: number; tap: number };
+  /** Seconds of play summed over the giants felled this run (analytics). */
+  totalTime: number;
+  /** Crew damage boost: seconds left at BALANCE.giant.boost.mult. */
+  boost: number;
+  /** A giant fell and its celebration hasn't been shown yet (its id). */
+  celebrate: string | null;
 }
 
 export type WeatherKind = 'sunny' | 'cloudy' | 'rain' | 'hail' | 'snow';
@@ -222,6 +243,8 @@ export interface GameState {
   day: DayState;
   weather: WeatherState;
   meta: MetaState;
+  /** Giant Tree progress (run state: a future prestige starts the ladder again). */
+  giant: GiantState;
   /** The crew's house: beds cap how many workers can be hired. */
   house: { beds: number };
   /** Sales income boost (golden birds): sale coins x mult while left > 0 (seconds). */

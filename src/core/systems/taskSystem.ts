@@ -1,5 +1,5 @@
 import { BALANCE } from '../../config/balance';
-import { mapDoorX } from '../../config/layout';
+import { GIANT_ID, mapDoorX } from '../../config/layout';
 import { ALL_TASKS, ROLE_BY_ID } from '../../config/roles';
 import { STATION_TYPES } from '../../config/stations';
 import { STUMP, TREES } from '../../config/trees';
@@ -10,6 +10,7 @@ import { canFell } from './treeSystem';
 import { GameState, PlotState, Task, TaskKind, WorkerState } from '../types';
 import { batchesAvailable, currentRecipe } from './stationSystem';
 import { haulOptions, sourceBuilding } from './logistics';
+import { giantPlayable } from '../giant';
 
 const W = BALANCE.taskWeights;
 
@@ -21,7 +22,9 @@ export const plotBuilding = (plot: PlotState) => TREES[plot.tree].building;
  * Specialists only consider their role's tasks. Claims the target so others pick something else.
  */
 export function chooseTask(state: GameState, w: WorkerState): Task | null {
-  const allowed: TaskKind[] = w.role ? ROLE_BY_ID[w.role].tasks : ALL_TASKS;
+  // Giant crew with no giant to chop ("coming soon") work as generalists meanwhile.
+  const idleCrew = w.role === 'giant' && !giantPlayable(state);
+  const allowed: TaskKind[] = w.role && !idleCrew ? ROLE_BY_ID[w.role].tasks : ALL_TASKS;
   let best: { score: number; dist: number; task: Task } | null = null;
   const consider = (score: number, building: string, task: Task) => {
     if (score <= 0) return;
@@ -31,6 +34,8 @@ export function chooseTask(state: GameState, w: WorkerState): Task | null {
   const freePlots = (pred: (p: PlotState) => boolean) =>
     state.plots.filter((p) => p.claimedBy === null && pred(p)).sort((a, b) => a.slot - b.slot);
 
+  // Giant crew: chop the Giant Tree (only them; it's their whole job).
+  if (allowed.includes('giant') && giantPlayable(state)) return { kind: 'giant' };
   if (allowed.includes('chop')) {
     // Storage full of a log type: leave those trees standing.
     const grown = freePlots((p) => canFell(p) && !productionBlocked(state, TREES[p.tree].log));
@@ -103,6 +108,7 @@ export function taskBuilding(state: GameState, w: WorkerState): string | null {
   const t = w.task;
   if (!t) return null;
   if (t.kind === 'haul') return w.carrying ? t.to! : sourceBuilding(state, t.from!);
+  if (t.kind === 'giant') return GIANT_ID;
   if (t.stationId) return findStation(state, t.stationId)?.building ?? null;
   const plot = state.plots.find((p) => p.id === t.plotId);
   return plot ? plotBuilding(plot) : null;

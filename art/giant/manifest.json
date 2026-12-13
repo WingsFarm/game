@@ -1,0 +1,12 @@
+[
+  {"name": "giant_oak", "group": "giant", "desc": "Giant Oak: broad, gnarled, deep green"},
+  {"name": "giant_birch", "group": "giant", "desc": "Giant Birch: white bark with black marks, light leaves"},
+  {"name": "giant_cherry", "group": "giant", "desc": "Giant Cherry: red bark, pale pink blossom"},
+  {"name": "giant_maple", "group": "giant", "desc": "Giant Maple: autumn reds and golds"},
+  {"name": "giant_bolt", "group": "giant", "desc": "Giant Bolt Tree: steel trunk, bolts and gears growing out"},
+  {"name": "giant_slime", "group": "giant", "desc": "Giant Slime Tree: oozing green, drips hanging from the crown"},
+  {"name": "giant_mystery", "group": "giant", "desc": "Unknown giant (locked preview: drawn as a silhouette)"},
+  {"name": "giant_damage_1", "group": "giant", "desc": "Damage stage 1 (75/50/25% HP): chop notch and cracks"},
+  {"name": "giant_damage_2", "group": "giant", "desc": "Damage stage 2 (75/50/25% HP): chop notch and cracks"},
+  {"name": "giant_damage_3", "group": "giant", "desc": "Damage stage 3 (75/50/25% HP): chop notch and cracks"}
+]

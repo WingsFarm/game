@@ -50,4 +50,4 @@ export const NAV: { id: string; label: string }[] = [
 ];
 
 /** Building screens in street order: the ‹ › arrows in a building step through these. */
-export const BUILDING_ORDER = ['forest', 'sawmill', 'workshop', 'warehouse'];
+export const BUILDING_ORDER = ['forest', 'sawmill', 'workshop', 'warehouse', 'giant'];

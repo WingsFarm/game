@@ -4,12 +4,16 @@ import { RECIPE_BY_ID, RecipeDef, RECIPES } from '../config/recipes';
 import { TREES } from '../config/trees';
 import { UPGRADES } from '../config/upgrades';
 import { GameState } from './types';
+import { giantForRecipe, giantForTree } from '../config/giantTrees';
 
 /** The upgrade that unlocks a tree type, if it has to be unlocked. */
 export const treeUnlock = (treeId: string) => UPGRADES.find((u) => u.effect.type === 'unlockTree' && u.effect.tree === treeId);
 
 /** A tree type can't be planted until its unlock is bought. */
 export function isTreeLocked(state: GameState, treeId: string): boolean {
+  // Giant species: unlocked by felling their Giant Tree (saves that bought the old coin unlock keep it).
+  const g = giantForTree(treeId);
+  if (g) return !state.giant.felled.includes(g.id) && (state.upgrades[`tree_${treeId}`] ?? 0) < 1;
   const u = treeUnlock(treeId);
   return !!u && (state.upgrades[u.id] ?? 0) < 1;
 }
@@ -21,6 +25,8 @@ export const recipeUnlock = (recipeId: string) =>
 /** Locked while it makes a locked product, or while its unlock isn't bought. */
 export function isRecipeLocked(state: GameState, r: RecipeDef): boolean {
   if (Object.keys(r.output).some(isLockedResource)) return true;
+  const g = giantForRecipe(r.id);
+  if (g) return !state.giant.felled.includes(g.id) && (state.upgrades[`recipe_${r.id}`] ?? 0) < 1;
   const u = recipeUnlock(r.id);
   return !!u && (state.upgrades[u.id] ?? 0) < 1;
 }

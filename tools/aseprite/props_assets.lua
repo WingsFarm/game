@@ -388,6 +388,8 @@ return function(W)
     birch = { bark = { 'cream', 'paper_dk', 'gray_lt' }, leaf = { 'green_lt', 'green_lt', 'green', 'green_dk' }, cut = { 'paper', 'paper_dk' }, marks = 'gray_dk' },
     oak = { bark = { 'wood_md', 'wood_dk', 'plum' }, leaf = { 'green', 'green_dk', 'green_xd', 'green_xd' }, cut = { 'honey', 'oak' } },
     maple = { bark = { 'wood', 'wood_md', 'wood_dk' }, leaf = { 'gold', 'orange', 'rust', 'red' }, cut = { 'honey', 'oak' } },
+    -- Cherry: dark red bark, blossom canopy (Giant Cherry's small version).
+    cherry = { bark = { 'rust', 'wood_dk', 'plum' }, leaf = { 'cream', 'skin_lt', 'skin', 'red' }, cut = { 'skin_dk', 'rust' } },
   }
   -- Trunk: lit left column, dark right; birch gets dark bark marks.
   local function trunk(c, sp, cx, top, bottom, w)
@@ -473,7 +475,7 @@ return function(W)
     end
     c:outline('ink')
   end
-  for _, id in ipairs({ 'pine', 'birch', 'oak', 'maple' }) do
+  for _, id in ipairs({ 'pine', 'birch', 'oak', 'maple', 'cherry' }) do
     for _, stage in ipairs({ 'sapling', 'young', 'grown' }) do
       local s = STAGE[stage]
       add('forest', 'prop_tree_' .. id .. '_' .. stage, s[1], s[2], nil, id:sub(1, 1):upper() .. id:sub(2) .. ' tree, ' .. stage, function(c) drawTree(c, id, stage) end)
@@ -495,7 +497,7 @@ return function(W)
     end)
   end
   -- Logs lying sideways (next to the stump, and stacked in the log pile): bark on top, cut end right.
-  for _, id in ipairs({ 'pine', 'birch', 'oak', 'maple' }) do
+  for _, id in ipairs({ 'pine', 'birch', 'oak', 'maple', 'cherry' }) do
     local sp = SPECIES[id]
     add('forest', 'prop_log_' .. id, 12, 5, nil, id:sub(1, 1):upper() .. id:sub(2) .. ' log lying sideways (log pile)', function(c)
       for x = 1, 8 do

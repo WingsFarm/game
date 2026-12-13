@@ -1,0 +1,93 @@
+{ "frames": {
+   "giant_oak": {
+    "frame": { "x": 1, "y": 1, "w": 160, "h": 280 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 160, "h": 280 },
+    "sourceSize": { "w": 160, "h": 280 },
+    "duration": 100
+   },
+   "giant_birch": {
+    "frame": { "x": 163, "y": 1, "w": 160, "h": 280 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 160, "h": 280 },
+    "sourceSize": { "w": 160, "h": 280 },
+    "duration": 100
+   },
+   "giant_cherry": {
+    "frame": { "x": 325, "y": 1, "w": 160, "h": 280 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 160, "h": 280 },
+    "sourceSize": { "w": 160, "h": 280 },
+    "duration": 100
+   },
+   "giant_maple": {
+    "frame": { "x": 487, "y": 1, "w": 160, "h": 280 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 160, "h": 280 },
+    "sourceSize": { "w": 160, "h": 280 },
+    "duration": 100
+   },
+   "giant_bolt": {
+    "frame": { "x": 1, "y": 283, "w": 160, "h": 280 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 160, "h": 280 },
+    "sourceSize": { "w": 160, "h": 280 },
+    "duration": 100
+   },
+   "giant_slime": {
+    "frame": { "x": 163, "y": 283, "w": 160, "h": 280 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 160, "h": 280 },
+    "sourceSize": { "w": 160, "h": 280 },
+    "duration": 100
+   },
+   "giant_mystery": {
+    "frame": { "x": 325, "y": 283, "w": 160, "h": 280 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 160, "h": 280 },
+    "sourceSize": { "w": 160, "h": 280 },
+    "duration": 100
+   },
+   "giant_damage_1": {
+    "frame": { "x": 487, "y": 283, "w": 160, "h": 280 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 160, "h": 280 },
+    "sourceSize": { "w": 160, "h": 280 },
+    "duration": 100
+   },
+   "giant_damage_2": {
+    "frame": { "x": 1, "y": 565, "w": 160, "h": 280 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 160, "h": 280 },
+    "sourceSize": { "w": 160, "h": 280 },
+    "duration": 100
+   },
+   "giant_damage_3": {
+    "frame": { "x": 163, "y": 565, "w": 160, "h": 280 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 160, "h": 280 },
+    "sourceSize": { "w": 160, "h": 280 },
+    "duration": 100
+   }
+ },
+ "meta": {
+  "app": "https://www.aseprite.org/",
+  "version": "1.3.17.2-x64",
+  "image": "giant.png",
+  "format": "I8",
+  "size": { "w": 648, "h": 846 },
+  "scale": "1",
+  "slices": [
+  ]
+ }
+}
