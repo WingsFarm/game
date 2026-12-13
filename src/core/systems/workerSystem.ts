@@ -10,6 +10,7 @@ import { deliver, takeFrom } from './logistics';
 import { canRun } from './stationSystem';
 import { chooseTask, releaseTask, taskBuilding } from './taskSystem';
 import { chopPlot, replantPlot } from './treeSystem';
+import { gearMult } from '../gear';
 
 /**
  * Worker state machine, per task:
@@ -19,8 +20,9 @@ import { chopPlot, replantPlot } from './treeSystem';
  * At night a worker takes no new task: once idle it walks home (HOMEWARD) and sleeps until morning.
  */
 export function updateWorkers(state: GameState, dt: number) {
-  const speed = workerSpeed(state);
+  const baseSpeed = workerSpeed(state);
   for (const w of state.workers) {
+    const speed = baseSpeed * gearMult(state, w, 'speed'); // boots
     switch (w.phase) {
       case Phase.IDLE: {
         if (isNight(state)) {
@@ -93,7 +95,7 @@ function work(state: GameState, w: WorkerState, dt: number) {
   }
   if (t.kind === 'chop') {
     const plot = state.plots.find((p) => p.id === t.plotId)!;
-    if (chopPlot(plot, BALANCE.worker.chopRate * chopMult(state) * roleMult(w, 'chop') * dt)) finish(state, w);
+    if (chopPlot(plot, BALANCE.worker.chopRate * chopMult(state) * roleMult(w, 'chop') * gearMult(state, w, 'chop') * dt)) finish(state, w);
   } else if (t.kind === 'replant') {
     const plot = state.plots.find((p) => p.id === t.plotId)!;
     if (replantPlot(plot, (dt / BALANCE.worker.replantTime) * roleMult(w, 'replant'))) finish(state, w);

@@ -1,6 +1,7 @@
 import { BALANCE } from '../config/balance';
 import { RESOURCE_BY_ID, RESOURCES } from '../config/resources';
 import { addItems } from './GameState';
+import { modMult } from './modifiers';
 import { warehouseLevel } from './stats';
 import { GameState } from './types';
 import { isResourceUnlocked } from './unlocks';
@@ -9,7 +10,7 @@ import { lyingLog } from './systems/treeSystem';
 /** Max warehouse stock of a resource at the current Warehouse level. */
 export function storageCap(state: GameState, resource: string): number {
   const base = BALANCE.storage.base[RESOURCE_BY_ID[resource]?.kind] ?? 0;
-  return Math.floor(base * (1 + BALANCE.storage.perLevel * warehouseLevel(state)));
+  return Math.floor(base * (1 + BALANCE.storage.perLevel * warehouseLevel(state)) * modMult(state, 'storage'));
 }
 
 export const stockOf = (state: GameState, resource: string) => state.stock[resource] ?? 0;

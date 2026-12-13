@@ -2,6 +2,8 @@ import { BALANCE } from '../config/balance';
 import { ROLE_BY_ID } from '../config/roles';
 import { UPGRADES, UpgradeEffect } from '../config/upgrades';
 import { GameState, StationState, TaskKind, WorkerState } from './types';
+import { getModifier } from './modifiers';
+import { gearBonus } from './gear';
 
 /** Sum of level * perLevel over every upgrade whose effect matches. */
 function sumEffect(state: GameState, match: (e: UpgradeEffect) => boolean): number {
@@ -37,11 +39,11 @@ export const truckLoad = (s: GameState) => BALANCE.truck.load + sumEffect(s, (e)
 export const truckPriceMult = (s: GameState) => 1 + sumEffect(s, (e) => e.type === 'truckPrice');
 
 /** Active City order slots. */
-export const orderSlots = (s: GameState) => BALANCE.city.startSlots + sumEffect(s, (e) => e.type === 'orderSlots');
+export const orderSlots = (s: GameState) => BALANCE.city.startSlots + sumEffect(s, (e) => e.type === 'orderSlots') + getModifier(s, 'orderSlots');
 
 /** Specialists get the bonus on their own tasks; generalists work at 1x. */
 export const roleMult = (w: WorkerState, kind: TaskKind) =>
   w.role && ROLE_BY_ID[w.role]?.tasks.includes(kind) ? BALANCE.specialistBonus : 1;
 
 /** Items a worker carries per trip. */
-export const tripCapacity = (s: GameState, w: WorkerState) => Math.floor(carryCapacity(s) * roleMult(w, 'haul'));
+export const tripCapacity = (s: GameState, w: WorkerState) => Math.floor((carryCapacity(s) + gearBonus(s, w, 'carry')) * roleMult(w, 'haul'));

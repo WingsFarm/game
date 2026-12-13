@@ -1,0 +1,309 @@
+{ "frames": {
+   "house_wall": {
+    "frame": { "x": 125, "y": 21, "w": 16, "h": 16 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 16 },
+    "sourceSize": { "w": 16, "h": 16 },
+    "duration": 100
+   },
+   "house_floor": {
+    "frame": { "x": 125, "y": 69, "w": 16, "h": 8 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 8 },
+    "sourceSize": { "w": 16, "h": 8 },
+    "duration": 100
+   },
+   "house_beam": {
+    "frame": { "x": 79, "y": 71, "w": 16, "h": 6 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 6 },
+    "sourceSize": { "w": 16, "h": 6 },
+    "duration": 100
+   },
+   "house_window": {
+    "frame": { "x": 125, "y": 1, "w": 20, "h": 18 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 20, "h": 18 },
+    "sourceSize": { "w": 20, "h": 18 },
+    "duration": 100
+   },
+   "house_panes": {
+    "frame": { "x": 125, "y": 39, "w": 16, "h": 13 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 13 },
+    "sourceSize": { "w": 16, "h": 13 },
+    "duration": 100
+   },
+   "house_bunk": {
+    "frame": { "x": 1, "y": 1, "w": 32, "h": 46 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 32, "h": 46 },
+    "sourceSize": { "w": 32, "h": 46 },
+    "duration": 100
+   },
+   "house_mattress": {
+    "frame": { "x": 27, "y": 149, "w": 26, "h": 6 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 26, "h": 6 },
+    "sourceSize": { "w": 26, "h": 6 },
+    "duration": 100
+   },
+   "house_sleeper": {
+    "frame": { "x": 111, "y": 131, "w": 26, "h": 9 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 26, "h": 9 },
+    "sourceSize": { "w": 26, "h": 9 },
+    "duration": 100
+   },
+   "house_wardrobe": {
+    "frame": { "x": 35, "y": 1, "w": 26, "h": 42 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 26, "h": 42 },
+    "sourceSize": { "w": 26, "h": 42 },
+    "duration": 100
+   },
+   "house_stove": {
+    "frame": { "x": 63, "y": 1, "w": 22, "h": 40 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 22, "h": 40 },
+    "sourceSize": { "w": 22, "h": 40 },
+    "duration": 100
+   },
+   "house_rug": {
+    "frame": { "x": 79, "y": 145, "w": 48, "h": 6 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 48, "h": 6 },
+    "sourceSize": { "w": 48, "h": 6 },
+    "duration": 100
+   },
+   "house_shelf": {
+    "frame": { "x": 79, "y": 131, "w": 30, "h": 12 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 30, "h": 12 },
+    "sourceSize": { "w": 30, "h": 12 },
+    "duration": 100
+   },
+   "house_picture": {
+    "frame": { "x": 125, "y": 54, "w": 16, "h": 13 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 13 },
+    "sourceSize": { "w": 16, "h": 13 },
+    "duration": 100
+   },
+   "house_ladder": {
+    "frame": { "x": 87, "y": 1, "w": 10, "h": 58 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 10, "h": 58 },
+    "sourceSize": { "w": 10, "h": 58 },
+    "duration": 100
+   },
+   "gift_common": {
+    "frame": { "x": 53, "y": 71, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
+   "gift_rare": {
+    "frame": { "x": 1, "y": 75, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
+   "gift_epic": {
+    "frame": { "x": 79, "y": 79, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
+   "gear_hat_common": {
+    "frame": { "x": 105, "y": 79, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
+   "gear_hat_rare": {
+    "frame": { "x": 99, "y": 1, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
+   "gear_hat_epic": {
+    "frame": { "x": 27, "y": 71, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
+   "gear_hat_legendary": {
+    "frame": { "x": 99, "y": 53, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
+   "gear_shirt_common": {
+    "frame": { "x": 1, "y": 49, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
+   "gear_shirt_rare": {
+    "frame": { "x": 61, "y": 45, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
+   "gear_shirt_epic": {
+    "frame": { "x": 35, "y": 45, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
+   "gear_shirt_legendary": {
+    "frame": { "x": 99, "y": 27, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
+   "gear_boots_common": {
+    "frame": { "x": 27, "y": 97, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
+   "gear_boots_rare": {
+    "frame": { "x": 53, "y": 97, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
+   "gear_boots_epic": {
+    "frame": { "x": 1, "y": 101, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
+   "gear_boots_legendary": {
+    "frame": { "x": 79, "y": 105, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
+   "gear_tool_common": {
+    "frame": { "x": 105, "y": 105, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
+   "gear_tool_rare": {
+    "frame": { "x": 27, "y": 123, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
+   "gear_tool_epic": {
+    "frame": { "x": 53, "y": 123, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
+   "gear_tool_legendary": {
+    "frame": { "x": 1, "y": 127, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
+   "hat_common": {
+    "frame": { "x": 131, "y": 79, "w": 12, "h": 6 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 12, "h": 6 },
+    "sourceSize": { "w": 12, "h": 6 },
+    "duration": 100
+   },
+   "hat_rare": {
+    "frame": { "x": 131, "y": 95, "w": 10, "h": 6 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 10, "h": 6 },
+    "sourceSize": { "w": 10, "h": 6 },
+    "duration": 100
+   },
+   "hat_epic": {
+    "frame": { "x": 131, "y": 87, "w": 12, "h": 6 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 12, "h": 6 },
+    "sourceSize": { "w": 12, "h": 6 },
+    "duration": 100
+   },
+   "hat_legendary": {
+    "frame": { "x": 87, "y": 61, "w": 10, "h": 7 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 10, "h": 7 },
+    "sourceSize": { "w": 10, "h": 7 },
+    "duration": 100
+   }
+ },
+ "meta": {
+  "app": "https://www.aseprite.org/",
+  "version": "1.3.17.2-x64",
+  "image": "house.png",
+  "format": "I8",
+  "size": { "w": 146, "h": 156 },
+  "scale": "1",
+  "slices": [
+  ]
+ }
+}

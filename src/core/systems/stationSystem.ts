@@ -6,6 +6,7 @@ import { roleMult, stationSpeed } from '../stats';
 import { addStock, productionBlocked, stockOf } from '../storage';
 import { GameState, Phase, StationState } from '../types';
 import { isRecipeLocked } from '../unlocks';
+import { gearMult } from '../gear';
 
 /** Why a station is or isn't working. Shown on the station and drives worker choices. */
 export type StationStatus =
@@ -85,7 +86,7 @@ export function updateStations(state: GameState, dt: number) {
     const kind = STATION_TYPES[st.type].task;
     for (const id of st.workers) {
       const w = state.workers.find((x) => x.id === id);
-      if (w && w.phase === Phase.WORKING && w.task?.stationId === st.id) power += roleMult(w, kind);
+      if (w && w.phase === Phase.WORKING && w.task?.stationId === st.id) power += roleMult(w, kind) * gearMult(state, w, 'craft');
     }
     if (power > 0) workStation(state, st, dt * power);
   }

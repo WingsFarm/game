@@ -4,7 +4,9 @@ import { GameEventData, onGameEvent } from '../core/events';
  * Analytics. For now events are logged to the console and kept in `window.__analytics` (last 200).
  * Swap `send` for a real SDK (Firebase, GameAnalytics...) later.
  */
-const TRACKED = new Set(['order_offered', 'order_delivered', 'order_expired', 'order_declined', 'city_level_up', 'orders_refreshed_ad']);
+const TRACKED = new Set(['order_offered', 'order_delivered', 'order_expired', 'order_declined', 'city_level_up', 'orders_refreshed_ad',
+  'diamonds_earned', 'diamonds_spent', 'global_upgrade_bought', 'time_warp_used', 'achievement_claimed', 'daily_reward_claimed', 'purchase_attempt',
+  'gift_opened', 'gear_equipped']);
 const log: { t: number; name: string; data: GameEventData }[] = [];
 
 function send(name: string, data: GameEventData) {

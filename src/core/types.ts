@@ -104,6 +104,8 @@ export interface WorkerState {
   /** Progress timer for WORKING (replant) / pickup / DELIVERING (seconds). */
   timer: number;
   carrying: { resource: string; amount: number } | null;
+  /** Gear worn per slot (item ids from config/gear.ts; owned items live in meta.gear). */
+  gear?: Partial<Record<'hat' | 'shirt' | 'boots' | 'tool', string>>;
 }
 
 /**
@@ -115,6 +117,28 @@ export interface DayState {
   time: number;
   /** Day number, from 1. */
   count: number;
+}
+
+/**
+ * Meta progress: never resets (a future prestige resets everything else, the "run").
+ * Diamonds, global upgrade levels, lifetime stats, claimed achievements, daily streak, ad cap, settings.
+ */
+export interface MetaState {
+  diamonds: number;
+  /** Global upgrade id -> level (config/globalUpgrades.ts). */
+  global: Record<string, number>;
+  lifetime: { diamondsEarned: number; diamondsSpent: number };
+  /** Achievement ids already claimed. */
+  achievements: string[];
+  /** Daily login reward: last claim (local YYYY-MM-DD) and streak day (1..7). */
+  daily: { lastDate: string; streak: number };
+  /** Gear owned (item id -> level, config/gear.ts). */
+  gear: Record<string, number>;
+  /** Gift counters: opened in total and since the last rare+ / epic+ (pity); free unopened gifts. */
+  gifts: { opened: number; sinceRare: number; sinceEpic: number; free: Record<string, number> };
+  /** Rewarded ads watched today (daily cap). */
+  ads: { date: string; watched: number };
+  settings: Record<string, string | number | boolean>;
 }
 
 export type WeatherKind = 'sunny' | 'cloudy' | 'rain' | 'hail' | 'snow';
@@ -191,6 +215,9 @@ export interface GameState {
   stats: { sold: number; earned: number };
   day: DayState;
   weather: WeatherState;
+  meta: MetaState;
+  /** The crew's house: beds cap how many workers can be hired. */
+  house: { beds: number };
   /** Sales income boost (golden birds): sale coins x mult while left > 0 (seconds). */
   boost: { mult: number; left: number };
   city: CityState;

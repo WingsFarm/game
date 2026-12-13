@@ -8,6 +8,7 @@ import { buildingSpeedMult, orderSlots } from './stats';
 import { pendingOf, stockOf } from './storage';
 import { CityState, GameState, OrderState } from './types';
 import { isRecipeLocked, isResourceUnlocked } from './unlocks';
+import { grantDiamonds, modMult } from './modifiers';
 
 /**
  * City orders and reputation. Orders arrive on a timer while a slot is free, ask for products (or parts)
@@ -100,6 +101,10 @@ export function rollOrder(state: GameState, t: OrderTemplate, rand = Math.random
     items,
     reward: Math.round(value * mult),
     xp: Math.max(C.minXp, Math.round(value * C.xpPerCoin)),
+    // Now and then a special order that also pays diamonds.
+    ...(rand() < BALANCE.diamonds.order.chance
+      ? { diamonds: Math.floor(rollRange([BALANCE.diamonds.order.amount[0], BALANCE.diamonds.order.amount[1] + 1], rand)) }
+      : {}),
     deadline,
     left: deadline,
     age: 0,
@@ -140,14 +145,20 @@ function removeOrder(city: CityState, id: number) {
 }
 
 /** Hand the items over: takes them from the warehouse, pays coins and reputation. */
+/** Coins an order pays on delivery: its reward x the income modifier (the fixed tutorial order excepted). */
+export const orderPayout = (state: GameState, o: OrderState) =>
+  o.template === TUTORIAL_TEMPLATE ? o.reward : Math.round(o.reward * modMult(state, 'income'));
+
 export function deliverOrder(state: GameState, id: number): boolean {
   const o = findOrder(state, id);
   if (!o || !canDeliver(state, o)) return false;
   for (const i of o.items) state.stock[i.res] = stockOf(state, i.res) - i.qty;
-  state.coins += o.reward;
+  const coins = orderPayout(state, o);
+  state.coins += coins;
+  if (o.diamonds) grantDiamonds(state, o.diamonds, 'order');
   removeOrder(state.city, id);
   state.city.delivered++;
-  emitGameEvent('order_delivered', { template: o.template, reward: o.reward, xp: o.xp, timeTaken: Math.round(o.age) });
+  emitGameEvent('order_delivered', { template: o.template, reward: coins, xp: o.xp, timeTaken: Math.round(o.age), diamonds: o.diamonds ?? 0 });
   addXp(state, o.xp);
   if (o.template === TUTORIAL_TEMPLATE && state.tutorial.step !== 'done') {
     state.tutorial.step = 'explain';

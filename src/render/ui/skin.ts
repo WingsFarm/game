@@ -26,6 +26,10 @@ export const useProps = (scene: Phaser.Scene) => !USE_PLACEHOLDERS && scene.text
 export const MAP_ATLAS = { key: 'map', png: 'assets/map/map.png', json: 'assets/map/map.json' };
 export const useMapArt = (scene: Phaser.Scene) => !USE_PLACEHOLDERS && scene.textures.exists(MAP_ATLAS.key);
 
+/** House kit (tools/aseprite/house_assets.lua): house interior at 2x, gift / gear icons, worn hats. */
+export const HOUSE_ATLAS = { key: 'house', png: 'assets/house/house.png', json: 'assets/house/house.json' };
+export const useHouseArt = (scene: Phaser.Scene) => !USE_PLACEHOLDERS && scene.textures.exists(HOUSE_ATLAS.key);
+
 type Margins = { l: number; r: number; t: number; b: number };
 type AsepriteSlice = { name: string; keys: { bounds: { w: number; h: number }; center?: { x: number; y: number; w: number; h: number } }[] };
 

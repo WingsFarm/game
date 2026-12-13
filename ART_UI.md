@@ -118,6 +118,14 @@ Sprite colors are sampled from the lumberjack sheet; ui colors extend it (warm w
 | `icon_close` | 24x24 | Close (X) |
 | `ui_pip_on` | 12x12 | Station worker slot: taken |
 | `ui_pip_off` | 12x12 | Station worker slot: free |
+| `icon_diamond` | 24x24 | Diamond (premium currency) |
+| `icon_diamond_pack` | 24x24 | Diamond pack: a heap of gems in a pouch |
+| `icon_trophy` | 24x24 | Achievement trophy |
+| `icon_gift` | 24x24 | Daily reward gift box |
+| `icon_ad` | 24x24 | Rewarded ad: screen with a play button |
+| `icon_bird` | 24x24 | Bird (bird upgrades) |
+| `icon_warp` | 24x24 | Time warp: clock with a fast-forward arrow |
+| `icon_moon_clock` | 24x24 | Offline time (moon) |
 
 ## Bottom nav icons 16x16
 
@@ -130,6 +138,8 @@ Sprite colors are sampled from the lumberjack sheet; ui colors extend it (warm w
 | `icon_nav_warehouse` | 24x24 | Nav: storage (crate) |
 | `icon_nav_workers` | 24x24 | Nav: crew (two lumberjacks) |
 | `icon_nav_city` | 24x24 | Nav: village (cottage with a red roof and a smoking chimney) |
+| `icon_nav_region` | 24x24 | Nav: region map (unrolled scroll with a route) |
+| `icon_nav_shop` | 24x24 | Nav: shop (striped market stall with a gem on the counter) |
 
 ## Item icons (recipe lists)
 
@@ -207,17 +217,6 @@ Sprite colors are sampled from the lumberjack sheet; ui colors extend it (warm w
 | `prop_saw_blade_2` | 18x18 | Circular saw blade, spin frame 2 |
 | `prop_saw_blade_3` | 18x18 | Circular saw blade, spin frame 3 |
 | `prop_log_side` | 18x8 | Log lying on its side (fed into the saw) |
-| `prop_log_pine` | 12x5 | Pine log lying sideways (log pile) |
-| `prop_log_birch` | 12x5 | Birch log lying sideways (log pile) |
-| `prop_log_oak` | 12x5 | Oak log lying sideways (log pile) |
-| `prop_log_maple` | 12x5 | Maple log lying sideways (log pile) |
-| `prop_fr_far` | 7x11 | Background pine: small dark silhouette (scenery) |
-| `prop_fr_far_round` | 9x10 | Background leafy tree: small dark silhouette (scenery) |
-| `prop_fr_path` | 16x12 | Dirt path along the bottom (tiles horizontally) |
-| `prop_fr_cart` | 24x14 | Log cart next to the log pile |
-| `prop_fr_sign` | 18x14 | Board on a post by the log pile (count / FULL written on it) |
-| `prop_fr_stake` | 12x16 | Plot stake: a small board on a peg (the tree icon goes on it) |
-| `prop_fr_bed_bare` | 26x5 | Locked plot: a bare patch of dirt (price shown on it) |
 | `prop_slot_empty` | 36x14 | Empty station slot: chalk outline on the floor |
 | `prop_wh_truck` | 52x26 | Delivery truck, side view facing left: red box with stripe, steel cab |
 | `prop_wh_logs` | 10x8 | Rack stock: stacked log ends |
@@ -257,6 +256,17 @@ Sprite colors are sampled from the lumberjack sheet; ui colors extend it (warm w
 | `prop_tree_maple_grown` | 28x48 | Maple tree, grown |
 | `prop_stump_maple` | 12x7 | Maple stump |
 | `prop_fallen_maple` | 30x7 | Maple trunk lying on the ground |
+| `prop_log_pine` | 12x5 | Pine log lying sideways (log pile) |
+| `prop_log_birch` | 12x5 | Birch log lying sideways (log pile) |
+| `prop_log_oak` | 12x5 | Oak log lying sideways (log pile) |
+| `prop_log_maple` | 12x5 | Maple log lying sideways (log pile) |
+| `prop_fr_far` | 7x11 | Background pine: small dark silhouette (scenery) |
+| `prop_fr_far_round` | 9x10 | Background leafy tree: small dark silhouette (scenery) |
+| `prop_fr_path` | 16x12 | Dirt path along the bottom (tiles horizontally) |
+| `prop_fr_cart` | 24x14 | Log cart next to the log pile |
+| `prop_fr_sign` | 18x14 | Board on a post by the log pile (count / FULL written on it) |
+| `prop_fr_stake` | 12x16 | Plot stake: a small board on a peg (the tree icon goes on it) |
+| `prop_fr_bed_bare` | 26x5 | Locked plot: a bare patch of dirt (price shown on it) |
 | `prop_fr_grass` | 16x6 | Terrace edge: grass with tufts (tiles horizontally) |
 | `prop_fr_meadow` | 16x16 | Back terrace fill: meadow (tiles both ways) |
 | `prop_fr_dirt` | 16x16 | Front terrace fill: soil with pebbles (tiles both ways) |
@@ -350,3 +360,60 @@ Sprite colors are sampled from the lumberjack sheet; ui colors extend it (warm w
 | `map_sawmill_snow` | 60x50 | Snow cap over map_sawmill (fades in with snow cover) |
 | `map_pine_snow` | 20x34 | Snow cap over map_pine (fades in with snow cover) |
 | `map_pine_s_snow` | 14x24 | Snow cap over map_pine_s (fades in with snow cover) |
+
+## House interior (shown at 2x)
+
+| Frame | Size | Use |
+|---|---|---|
+| `house_wall` | 16x16 | Log wall (tiles both ways) |
+| `house_floor` | 16x8 | Floorboards (tiles horizontally) |
+| `house_beam` | 16x6 | Loft floor beam (tiles horizontally) |
+| `house_window` | 20x18 | Window (the game tints the panes with the sky) |
+| `house_panes` | 16x13 | Window panes only (tinted by the time of day, over house_window) |
+| `house_bunk` | 32x46 | Bunk bed frame: two bunks (mattresses are separate) |
+| `house_mattress` | 26x6 | Made bed: mattress, pillow, quilt (over a bunk) |
+| `house_sleeper` | 26x9 | Worker asleep under the quilt (over a made bed) |
+| `house_wardrobe` | 26x42 | Wardrobe (tap: gifts and gear) |
+| `house_stove` | 22x40 | Iron stove with a pipe (glows at night) |
+| `house_rug` | 48x6 | Braided rug |
+| `house_shelf` | 30x12 | Wall shelf with mugs and a lantern |
+| `house_picture` | 16x13 | Framed picture of the forest |
+| `house_ladder` | 10x58 | Ladder up to the loft |
+
+## Gift boxes 24x24
+
+| Frame | Size | Use |
+|---|---|---|
+| `gift_common` | 24x24 | Common gift box (green) |
+| `gift_rare` | 24x24 | Rare gift box (blue) |
+| `gift_epic` | 24x24 | Epic gift box (red with gold ribbon) |
+
+## Worker gear icons 24x24
+
+| Frame | Size | Use |
+|---|---|---|
+| `gear_hat_common` | 24x24 | Straw hat (common) |
+| `gear_hat_rare` | 24x24 | Knit beanie (rare) |
+| `gear_hat_epic` | 24x24 | Ranger hat (epic) |
+| `gear_hat_legendary` | 24x24 | Golden helmet (legendary) |
+| `gear_shirt_common` | 24x24 | Work tee (common) |
+| `gear_shirt_rare` | 24x24 | Flannel shirt (rare) |
+| `gear_shirt_epic` | 24x24 | Padded jacket (epic) |
+| `gear_shirt_legendary` | 24x24 | Golden vest (legendary) |
+| `gear_boots_common` | 24x24 | Work boots (common) |
+| `gear_boots_rare` | 24x24 | Rain boots (rare) |
+| `gear_boots_epic` | 24x24 | Steel-toe boots (epic) |
+| `gear_boots_legendary` | 24x24 | Golden boots (legendary) |
+| `gear_tool_common` | 24x24 | Stone axe (common) |
+| `gear_tool_rare` | 24x24 | Iron axe (rare) |
+| `gear_tool_epic` | 24x24 | Double-bit axe (epic) |
+| `gear_tool_legendary` | 24x24 | Golden axe (legendary) |
+
+## Hats worn on the worker sprite (its pixel size)
+
+| Frame | Size | Use |
+|---|---|---|
+| `hat_common` | 12x6 | Straw hat, worn |
+| `hat_rare` | 10x6 | Knit beanie, worn |
+| `hat_epic` | 12x6 | Ranger hat, worn |
+| `hat_legendary` | 10x7 | Golden helmet, worn |

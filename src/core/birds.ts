@@ -1,4 +1,5 @@
 import { BALANCE } from '../config/balance';
+import { grantDiamonds } from './modifiers';
 import { GameState } from './types';
 
 /**
@@ -8,7 +9,7 @@ import { GameState } from './types';
 
 export type BirdKind = 'blue' | 'golden';
 
-/** What a caught bird drops. Diamonds are planned: rolled with BALANCE.birds.diamondChance (0 for now). */
+/** What a caught bird drops: coins, a sales boost, or now and then diamonds (BALANCE.birds.diamondChance). */
 export type BirdReward =
   | { kind: 'coins'; amount: number }
   | { kind: 'boost'; mult: number; seconds: number }
@@ -16,8 +17,8 @@ export type BirdReward =
 
 const B = BALANCE.birds;
 
-/** Seconds until the next bird. */
-export const nextBirdDelay = (rand = Math.random) => B.minInterval + rand() * (B.maxInterval - B.minInterval);
+/** Seconds until the next bird; `freq` = modMult(state, 'birdFrequency') (more often = shorter wait). */
+export const nextBirdDelay = (rand = Math.random, freq = 1) => (B.minInterval + rand() * (B.maxInterval - B.minInterval)) / freq;
 
 /** Which bird comes next: mostly bluebirds, now and then a golden one. */
 export const rollBirdKind = (rand = Math.random): BirdKind => (rand() < B.golden.chance ? 'golden' : 'blue');
@@ -25,18 +26,20 @@ export const rollBirdKind = (rand = Math.random): BirdKind => (rand() < B.golden
 /**
  * Bluebird: coins worth rewardSeconds of recent income (at least minCoins).
  * Golden bird: a big pouch (coinSeconds of income) or a sales boost (boostChance).
+ * value = modMult(state, 'birdValue') scales coin pouches; diamonds stay scarce and aren't scaled.
  */
-export function rollBirdReward(bird: BirdKind, coinsPerSecond: number, rand = Math.random): BirdReward {
-  if (rand() < B.diamondChance) return { kind: 'diamonds', amount: B.diamonds };
+export function rollBirdReward(bird: BirdKind, coinsPerSecond: number, rand = Math.random, value = 1): BirdReward {
+  const [dMin, dMax] = B.diamonds;
+  if (rand() < B.diamondChance) return { kind: 'diamonds', amount: dMin + Math.floor(rand() * (dMax - dMin + 1)) };
   if (bird === 'golden') {
     const G = B.golden;
     if (rand() < G.boostChance) return { kind: 'boost', mult: G.boost.mult, seconds: G.boost.seconds };
-    return { kind: 'coins', amount: Math.max(G.minCoins, Math.round(coinsPerSecond * G.coinSeconds)) };
+    return { kind: 'coins', amount: Math.round(Math.max(G.minCoins, coinsPerSecond * G.coinSeconds) * value) };
   }
-  return { kind: 'coins', amount: Math.max(B.minCoins, Math.round(coinsPerSecond * B.rewardSeconds)) };
+  return { kind: 'coins', amount: Math.round(Math.max(B.minCoins, coinsPerSecond * B.rewardSeconds) * value) };
 }
 
-/** Apply a caught bird's reward. Returns false for a reward the game can't hold yet (diamonds). */
+/** Apply a caught bird's reward. */
 export function collectBirdReward(state: GameState, reward: BirdReward): boolean {
   switch (reward.kind) {
     case 'coins':
@@ -44,6 +47,9 @@ export function collectBirdReward(state: GameState, reward: BirdReward): boolean
       return true;
     case 'boost':
       startBoost(state, reward.mult, reward.seconds);
+      return true;
+    case 'diamonds':
+      grantDiamonds(state, reward.amount, 'bird');
       return true;
     default:
       return false;

@@ -10,6 +10,7 @@ import { UPGRADES } from '../config/upgrades';
 import { buildingAlerts } from '../core/alerts';
 import { cityBadge, cityOpened, finishTutorial, mapUnlocked } from '../core/city';
 import { onGameEvent } from '../core/events';
+import { dateKey, shopBadge } from '../core/meta';
 import { changeRole, findStation, rolesUnlocked } from '../core/GameState';
 import { applyOfflineProgress, OfflineReport } from '../core/offline';
 import { StockSampler } from '../core/storage';
@@ -79,6 +80,10 @@ export class HudScene extends Phaser.Scene {
   private ctx!: GameContext;
   private screenId = 'map';
   private coinText!: UIText;
+  /** Diamond counter (premium currency), right of the coins. */
+  private diamondIcon!: Phaser.GameObjects.GameObject & { setX(x: number): unknown };
+  private diamondText!: UIText;
+  private shopBadge!: Phaser.GameObjects.Container;
   /** Golden-bird sales boost: "x5 0:24" chip under the top bar's right end while it runs. */
   private boostChip!: Phaser.GameObjects.Container;
   private boostText!: UIText;
@@ -116,6 +121,7 @@ export class HudScene extends Phaser.Scene {
     });
     this.buildTitleBar();
     this.buildCityBadge();
+    this.buildShopBadge();
 
     this.registry.set('uiBlocks', (x: number, y: number) => {
       if (this.popup) return true;
@@ -169,7 +175,8 @@ export class HudScene extends Phaser.Scene {
     }
     this.updateTopBar(state);
     // Building screens belong to Base.
-    const tab = this.inBuilding() ? 'map' : this.screenId;
+    // Buildings and the House sit on the Base street: Base stays lit.
+    const tab = this.inBuilding() || this.screenId === 'house' ? 'map' : this.screenId;
     for (const n of NAV) this.navButtons[n.id].setStyle(n.id === tab ? 'active' : 'secondary');
     this.navButtons.workers.setStyle(this.sheet?.spec.kind === 'workers' ? 'active' : 'secondary');
     this.updateLockedTabs(state);
@@ -214,6 +221,8 @@ export class HudScene extends Phaser.Scene {
     if (this.art) icon(this, 11, cy, 'icon_coins');
     else this.add.circle(10, cy, 5, COLORS.coin);
     this.coinText = createText(this, this.art ? 21 : 18, cy, '').setOrigin(0, 0.5);
+    this.diamondIcon = this.art ? icon(this, 0, cy, 'icon_diamond') : this.add.rectangle(0, cy, 6, 6, 0x4f9de0).setAngle(45);
+    this.diamondText = createText(this, 0, cy, '').setOrigin(0, 0.5);
     this.buildBoostChip();
     this.groups = RESOURCE_GROUPS.map((g) => ({
       kind: g.kind,
@@ -245,6 +254,10 @@ export class HudScene extends Phaser.Scene {
     this.updateBoostChip(state);
     this.coinText.setText(String(Math.floor(state.coins)));
     let x = Math.max(62, this.coinText.x + this.coinText.width + 10);
+    const gemW = this.art ? 17 : 8;
+    this.diamondIcon.setX(x + Math.floor(gemW / 2));
+    this.diamondText.setX(x + gemW + 2).setText(String(state.meta.diamonds));
+    x += gemW + 2 + this.diamondText.width + (this.art ? 14 : 11);
     const kindOf = Object.fromEntries(RESOURCES.map((r) => [r.id, r.kind]));
     const totals: Record<string, number> = {};
     for (const [res, n] of Object.entries(state.stock)) totals[kindOf[res]] = (totals[kindOf[res]] ?? 0) + n;
@@ -284,6 +297,15 @@ export class HudScene extends Phaser.Scene {
       b.label.setAlpha(on ? 0.55 : 1);
       b.icon?.setAlpha(on ? 0.7 : 1);
     }
+  }
+
+  /** Dot on the Shop tab when a free reward, an achievement or an affordable upgrade waits there. */
+  private buildShopBadge() {
+    const b = this.navButtons.shop.bg;
+    const dot = this.add.circle(0, 0, 6, 0x4f9de0).setStrokeStyle(1, 0x21101b);
+    const mark = createText(this, 0, 0, '!', '#ffffff', 8).setOrigin(0.5, 0.5);
+    this.shopBadge = this.add.container(b.x + b.displayWidth - 9, b.y + 7, [dot, mark]).setDepth(50).setVisible(false);
+    this.tweens.add({ targets: this.shopBadge, scale: { from: 1, to: 1.2 }, duration: 450, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
   }
 
   private buildCityBadge() {
@@ -331,6 +353,7 @@ export class HudScene extends Phaser.Scene {
   /** City badge, tutorial pointer to the City tab, and the "how orders work" popup after the first delivery. */
   private updateTutorial(state: GameState) {
     this.cityBadge.setVisible(this.screenId !== 'city' && cityBadge(state));
+    this.shopBadge.setVisible(this.screenId !== 'shop' && !!this.scene.get('shop') && shopBadge(state, dateKey(new Date())));
     this.tutorialArrow.setVisible(state.tutorial.step === 'openCity' && this.screenId !== 'city' && !this.popup);
     if (state.tutorial.step === 'explain' && !this.popup && !this.explainShown) {
       this.explainShown = true;

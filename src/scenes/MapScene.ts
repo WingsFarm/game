@@ -112,6 +112,9 @@ export class MapScene extends ScreenScene {
   private warmth!: Phaser.GameObjects.Rectangle;
   private lampGlows: Phaser.GameObjects.Arc[] = [];
   private mountains: Phaser.GameObjects.TileSprite | null = null;
+  /** Distant village skyline and its night windows. */
+  private skyline: Phaser.GameObjects.Image | null = null;
+  private skylineLit: Phaser.GameObjects.Image | null = null;
   /** Little sky window behind the day card's sun / moon. */
   private dayWindow: Phaser.GameObjects.Rectangle | null = null;
   private saw: Phaser.GameObjects.Sprite | null = null;
@@ -164,7 +167,7 @@ export class MapScene extends ScreenScene {
     this.snowy = [];
     this.puddles = [];
     this.bolt = null;
-    this.sun = this.moon = this.saw = this.dayIcon = this.mountains = this.dayWindow = null;
+    this.sun = this.moon = this.saw = this.dayIcon = this.mountains = this.dayWindow = this.skyline = this.skylineLit = null;
     super.create();
   }
 
@@ -210,6 +213,9 @@ export class MapScene extends ScreenScene {
     const big: [number, number][] = [[30, 64], [200, 92], [110, 128], [300, 150]];
     big.forEach(([x, y], i) => this.bigClouds.push({ img: this.add.image(x, y, MAP_ATLAS.key, 'map_cloud_big').setScale(S).setDepth(-6.9).setAlpha(0), speed: 3 + (i % 2) * 2.5 }));
     this.mountains = this.add.tileSprite(-30, G - 14, Math.ceil((W + 30) / S), 44, MAP_ATLAS.key, 'map_mountains').setOrigin(0, 1).setScale(S).setDepth(-6.5);
+    // The village in the distance, left of town (shows above the house and between buildings).
+    this.skyline = this.add.image(4, G - 30, MAP_ATLAS.key, 'map_skyline').setOrigin(0, 1).setScale(S).setDepth(-6.3);
+    this.skylineLit = this.add.image(4, G - 30, MAP_ATLAS.key, 'map_skyline_lit').setOrigin(0, 1).setScale(S).setDepth(-6.25).setAlpha(0);
     this.add.tileSprite(0, G - 6, Math.ceil(W / S), 22, MAP_ATLAS.key, 'map_hills_far').setOrigin(0, 1).setScale(S).setDepth(-6).setTint(0xb8cfe0);
     this.add.tileSprite(-20, G, Math.ceil((W + 20) / S), 26, MAP_ATLAS.key, 'map_hills_near').setOrigin(0, 1).setScale(S).setDepth(-5);
   }
@@ -263,7 +269,7 @@ export class MapScene extends ScreenScene {
       const signW = Math.ceil(label.width / S) + 8;
       this.add.nineslice(x + w / 2, G + 24, PROPS_ATLAS.key, 'prop_sign', signW, 12, 4, 4, 4, 4).setScale(S).setDepth(3);
     }
-    const target = id === HOME_ID ? 'workers' : id;
+    const target = id === HOME_ID ? 'house' : id;
     onTap(this.add.zone(x + w / 2, G - h / 2 + 6, w + 6, h + 24).setDepth(4), () => this.goTo(target));
     if (id !== HOME_ID) this.icons[id] = this.makeIcons(x + w / 2, G - h - 6);
   }
@@ -458,7 +464,11 @@ export class MapScene extends ScreenScene {
     this.weatherFx(wx.kind, cover * (look.drops > 0 ? 1 : 0), look.drops, dt, now);
     const lit = Math.max(0, (night - 0.25) / 0.5);
     for (const g of this.lampGlows) g.setAlpha(Math.min(1, lit) * 0.22);
-    this.mountains?.setTint(mix(mix(0xd8e6f0, 0x56628c, night), this.light.dusk ? 0xf09a70 : 0xf0b8b0, warm * 0.6));
+    const farTint = mix(mix(mix(0xd8e6f0, 0x56628c, night), this.light.dusk ? 0xf09a70 : 0xf0b8b0, warm * 0.6), mix(look.low, 0x1a2040, night), cover * look.sky * 0.6);
+    this.mountains?.setTint(farTint);
+    // Hazy: blended toward the sky just above the horizon, so it reads as far away.
+    this.skyline?.setTint(mix(farTint, skyBand(SKY_BANDS - 1, SKY_BANDS, this.light), 0.4));
+    this.skylineLit?.setAlpha(Math.min(1, lit) * 0.9);
     this.dayWindow?.setFillStyle(skyBand(SKY_BANDS - 3, SKY_BANDS, this.light));
 
     // Windows: lit at night (workshop: built floors only), boards on unbuilt floors.

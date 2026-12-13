@@ -3,6 +3,7 @@ import { UPGRADE_BY_ID, UpgradeDef } from '../../config/upgrades';
 import { addPlot, addWorker, applyRoles, buildNextFloor, buildNextStation, findStation, freePlotSlot, unbuiltSlots } from '../GameState';
 import { GameState, StationState } from '../types';
 import { recipeUnlockReady } from '../unlocks';
+import { bedsMaxed, hasFreeBed } from '../gear';
 
 export const getLevel = (state: GameState, id: string) => state.upgrades[id] ?? 0;
 
@@ -21,6 +22,8 @@ export function hasRoom(state: GameState, def: UpgradeDef): boolean {
   if (e.type === 'addPlot') return freePlotSlot(state) >= 0;
   if (e.type === 'addStation' || e.type === 'addFloor') return unbuiltSlots(state, e.building) > 0;
   if (e.type === 'unlockRecipe') return recipeUnlockReady(state, e.recipe);
+  if (e.type === 'addWorker') return hasFreeBed(state);
+  if (e.type === 'addBed') return !bedsMaxed(state);
   return true;
 }
 
@@ -35,6 +38,7 @@ export function buyUpgrade(state: GameState, id: string): boolean {
   // Stat upgrades are read from levels by stats.ts; only builders / unlocks act here.
   const e = def.effect;
   if (e.type === 'addWorker') addWorker(state);
+  if (e.type === 'addBed') state.house.beds++;
   if (e.type === 'addPlot') addPlot(state, e.tree);
   if (e.type === 'addStation') buildNextStation(state, e.building);
   if (e.type === 'addFloor') buildNextFloor(state, e.building);

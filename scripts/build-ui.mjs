@@ -52,12 +52,13 @@ const OUT = 'public/assets/ui';
 const ui = buildKit('ui');
 const props = buildKit('props');
 const map = buildKit('map');
-const manifest = [...ui.manifest, ...props.manifest, ...map.manifest];
+const house = buildKit('house');
+const manifest = [...ui.manifest, ...props.manifest, ...map.manifest, ...house.manifest];
 // Pixel font: always rebuilt from tools/aseprite/font_glyphs.lua (the glyph text is the source).
 runAseprite(['--script-param', `out=${OUT}`, '--script', 'tools/aseprite/build_font.lua']);
 
 // ART_UI.md: generated from the exported atlas (sizes, slices) + manifest (descriptions), so it matches hand edits.
-const kits = [ui, props, map];
+const kits = [ui, props, map, house];
 const atlas = { frames: Object.assign({}, ...kits.map((k) => k.atlas.frames)), meta: { slices: kits.flatMap((k) => k.atlas.meta.slices ?? []) } };
 const slices = Object.fromEntries((atlas.meta.slices ?? []).map((s) => {
   const { bounds: b, center: c } = s.keys[0];
@@ -68,6 +69,7 @@ const GROUPS = {
   shell: 'Props: building shell (shown at 2x)', machine: 'Props: machines (shown at 2x)', sky: 'Props: sky (shown at 2x)', forest: 'Props: forest (shown at 2x)', village: 'Props: village / City screen (shown at 2x)',
   map_bld: 'Map: buildings and decor (shown at 4/3)', map_land: 'Map: land tiles and decor (shown at 4/3)', map_sky: 'Map: sky (shown at 4/3)',
   map_wx: 'Map: weather (shown at 4/3)', map_snow: 'Map: snow caps (shown at 4/3)',
+  house: 'House interior (shown at 2x)', gift: 'Gift boxes 24x24', gear: 'Worker gear icons 24x24', hat: 'Hats worn on the worker sprite (its pixel size)',
 };
 let md = `# UI kit
 

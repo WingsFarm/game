@@ -3,6 +3,7 @@ import { BALANCE } from '../config/balance';
 import { TUTORIAL_TEMPLATE } from '../config/orders';
 import { RESOURCE_BY_ID } from '../config/resources';
 import { SCREEN } from '../config/screens';
+import { orderPayout } from '../core/city';
 import { canDeliver, cityOpened, cityProgress, declineOrder, deliverOrder, refreshOrders, xpToNext } from '../core/city';
 import { orderSlots } from '../core/stats';
 import { formatClock, stockOf } from '../core/storage';
@@ -212,7 +213,15 @@ export class CityScene extends ScreenScene {
     // Reward: coins + reputation.
     if (this.art) objects.push(icon(this, CARD_X + 16, y + 49, 'icon_coins'));
     else objects.push(this.add.circle(CARD_X + 16, y + 49, 4, COLORS.coin));
-    objects.push(createText(this, CARD_X + 27, y + 49, `${o.reward}   +${o.xp} rep`, ink.highlight, 8).setOrigin(0, 0.5));
+    const rewardText = createText(this, CARD_X + 27, y + 49, `${orderPayout(this.ctx.state, o)}   +${o.xp} rep`, ink.highlight, 8).setOrigin(0, 0.5);
+    objects.push(rewardText);
+    if (o.diamonds) {
+      // Special order: diamonds on top of the coins.
+      const gx = rewardText.x + rewardText.width + 12;
+      if (this.art) objects.push(icon(this, gx, y + 49, 'icon_diamond'));
+      else objects.push(this.add.rectangle(gx, y + 49, 6, 6, 0x4f9de0).setAngle(45));
+      objects.push(createText(this, gx + 9, y + 49, `+${o.diamonds}`, ink.highlight, 8).setOrigin(0, 0.5));
+    }
     const deliver = makeButton(this, CARD_X + CARD_W - 86, y + 28, 78, 24, 'Deliver', () => this.deliver(o.id), { style: 'primary' });
     objects.push(...deliver.objects);
     if (o.template !== TUTORIAL_TEMPLATE) {

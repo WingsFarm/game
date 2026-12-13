@@ -82,6 +82,8 @@ function migrate(saved: Partial<GameState>): GameState {
     stats: { ...fresh.stats, ...saved.stats },
     day: { ...fresh.day, ...saved.day },
     weather: { ...fresh.weather, ...saved.weather },
+    meta: { ...fresh.meta, ...saved.meta, lifetime: { ...fresh.meta.lifetime, ...saved.meta?.lifetime }, gifts: { ...fresh.meta.gifts, ...saved.meta?.gifts } },
+    house: { ...fresh.house, ...saved.house },
     boost: { ...fresh.boost, ...saved.boost },
     city: { ...fresh.city, ...saved.city, orders: Array.isArray(saved.city?.orders) ? saved.city.orders : [] },
     reserve: { ...saved.reserve },
@@ -108,5 +110,7 @@ function migrate(saved: Partial<GameState>): GameState {
     if (plotId !== undefined && !plotIds.has(plotId)) Object.assign(w, { task: null, phase: Phase.IDLE, carrying: null, timer: 0 });
   }
   applyRoles(state);
+  // Beds (house update): every existing worker keeps a bed.
+  state.house.beds = Math.max(state.house.beds, state.workers.length);
   return state;
 }

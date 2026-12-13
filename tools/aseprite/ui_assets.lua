@@ -536,6 +536,82 @@ return function(W)
     c:rect(5, 17, 3, 3, 'blue_dk'); c:px(5, 17, 'gold'); c:rect(16, 17, 3, 3, 'blue_dk'); c:px(16, 17, 'gold')
     c:hline(0, 22, 24, 'green_dk'); c:hline(1, 21, 2, 'green'); c:hline(21, 21, 2, 'green')
   end)
-
+  icon('nav', 'icon_nav_region', 'Nav: region map (unrolled scroll with a route)', function(c)
+    c:rect(4, 5, 16, 14, 'paper'); c:shade('paper_dk', function(x, y) return y == 18 or x == 19 end)
+    c:rect(2, 4, 3, 16, 'oak'); c:vline(2, 4, 16, 'honey'); c:vline(4, 4, 16, 'wood')
+    c:rect(19, 4, 3, 16, 'oak'); c:vline(19, 4, 16, 'honey'); c:vline(21, 4, 16, 'wood')
+    c:disc(8, 9, 2, 'green'); c:px(7, 8, 'green_lt')
+    c:hline(13, 15, 4, 'blue'); c:hline(12, 16, 5, 'blue'); c:px(13, 15, 'blue_lt')
+    for _, q in ipairs({ { 7, 14 }, { 9, 13 }, { 11, 12 }, { 13, 11 } }) do c:px(q[1], q[2], 'wood') end
+    c:px(15, 8, 'red'); c:px(17, 8, 'red'); c:px(16, 9, 'red'); c:px(15, 10, 'red'); c:px(17, 10, 'red')
+  end)
+  icon('nav', 'icon_nav_shop', 'Nav: shop (striped market stall with a gem on the counter)', function(c)
+    for x = 2, 21 do
+      local col = (math.floor((x - 2) / 4) % 2 == 0) and 'red' or 'cream'
+      c:vline(x, 3, 5, col)
+      if (x - 2) % 4 == 1 or (x - 2) % 4 == 2 then c:px(x, 8, col) end
+    end
+    c:hline(2, 3, 20, 'rust')
+    c:rect(4, 9, 2, 9, 'wood'); c:rect(18, 9, 2, 9, 'wood')
+    c:rect(2, 15, 20, 6, 'oak'); c:hline(2, 15, 20, 'honey'); c:hline(2, 20, 20, 'wood_md')
+    c:hline(10, 10, 4, 'blue_lt'); c:hline(9, 11, 6, 'blue'); c:hline(10, 12, 4, 'blue'); c:hline(11, 13, 2, 'blue_dk')
+    c:px(10, 11, 'paper_lt')
+  end)
+  -- Diamonds (premium currency) and the Shop -------------------------------------------------
+  local function gem(c, cx, top, w, h)
+    -- Cut gem: flat table, crown facets, pointed pavilion.
+    local half = w // 2
+    for y = 0, h - 1 do
+      local hw
+      if y < 2 then hw = half - 2 + y else hw = math.floor(half * (h - 1 - y) / (h - 3) + 0.5) end
+      if hw > 0 then c:hline(cx - hw, top + y, 2 * hw, (y < 2) and 'blue_lt' or 'blue') end
+    end
+    c:shade('blue_dk', function(x, y) return y >= top + 2 and x >= cx + 1 and x < cx + half end)
+    c:shade('blue_lt', function(x, y) return y >= top + 2 and y < top + h - 2 and x == cx - 1 end)
+    c:px(cx - half + 2, top + 2, 'paper_lt'); c:px(cx - half + 3, top + 3, 'paper_lt')
+  end
+  icon('icon', 'icon_diamond', 'Diamond (premium currency)', function(c) gem(c, 12, 4, 18, 16) end)
+  icon('icon', 'icon_diamond_pack', 'Diamond pack: a heap of gems in a pouch', function(c)
+    c:round(3, 10, 18, 12, 4, 'red'); c:hline(5, 10, 14, 'rust'); c:shade('rust', function(x, y) return y >= 19 end)
+    c:hline(9, 9, 6, 'gold'); c:px(12, 8, 'gold')
+    gem(c, 8, 2, 8, 7); gem(c, 16, 3, 8, 7); gem(c, 12, 0, 8, 7)
+  end)
+  icon('icon', 'icon_trophy', 'Achievement trophy', function(c)
+    c:rect(6, 3, 12, 9, 'gold'); c:rect(7, 12, 10, 2, 'gold'); c:rect(9, 14, 6, 1, 'gold')
+    c:shade('honey', function(x, y) return x <= 8 and y < 14 end); c:shade('orange', function(x, y) return x >= 15 end)
+    c:frame(2, 4, 5, 6, 'gold'); c:frame(17, 4, 5, 6, 'gold')
+    c:rect(11, 15, 2, 3, 'orange'); c:rect(7, 18, 10, 3, 'wood'); c:hline(7, 18, 10, 'oak')
+    c:px(9, 5, 'paper_lt'); c:px(9, 6, 'paper_lt')
+  end)
+  icon('icon', 'icon_gift', 'Daily reward gift box', function(c)
+    c:rect(4, 10, 16, 11, 'red'); c:rect(3, 7, 18, 4, 'red'); c:hline(3, 7, 18, 'orange')
+    c:shade('rust', function(x, y) return y >= 19 or x >= 18 end)
+    c:rect(11, 7, 2, 14, 'gold'); c:hline(3, 9, 18, 'rust')
+    c:disc(8.5, 5, 2.6, 'gold'); c:disc(15.5, 5, 2.6, 'gold'); c:px(8, 5, 'red'); c:px(15, 5, 'red')
+  end)
+  icon('icon', 'icon_ad', 'Rewarded ad: screen with a play button', function(c)
+    c:rect(2, 4, 20, 14, 'gray_dk'); c:rect(4, 6, 16, 10, 'blue_dk')
+    for y = 0, 6 do c:hline(10, 7 + y, (y <= 3) and y + 1 or 7 - y, 'paper_lt') end
+    c:rect(10, 18, 4, 2, 'gray'); c:hline(7, 20, 10, 'gray')
+  end)
+  icon('icon', 'icon_bird', 'Bird (bird upgrades)', function(c)
+    c:disc(11, 13, 6, 'blue'); c:disc(16, 8, 4, 'blue')
+    c:shade('blue_lt', function(x, y) return y >= 15 and x < 14 end)
+    c:rect(19, 8, 3, 2, 'orange'); c:px(17, 7, 'ink')
+    c:hline(4, 9, 6, 'blue_dk'); c:hline(3, 10, 5, 'blue_dk'); c:hline(2, 11, 4, 'blue_dk')
+    c:rect(9, 19, 1, 3, 'orange'); c:rect(13, 19, 1, 3, 'orange')
+  end)
+  icon('icon', 'icon_warp', 'Time warp: clock with a fast-forward arrow', function(c)
+    c:disc(11, 12, 9, 'paper'); c:disc(11, 12, 7.5, 'paper_lt')
+    c:shade('paper_dk', function(x, y) return x + y > 26 end)
+    c:vline(11, 6, 6, 'ink'); c:hline(11, 12, 4, 'ink')
+    c:px(11, 4, 'gray'); c:px(11, 20, 'gray'); c:px(3, 12, 'gray'); c:px(19, 12, 'gray')
+    for k = 0, 3 do c:vline(18 + k, 14 + k, 7 - 2 * k, 'gold'); c:vline(21 + k - 2, 14 + k, 7 - 2 * k, 'orange') end
+  end)
+  icon('icon', 'icon_moon_clock', 'Offline time (moon)', function(c)
+    c:disc(12, 12, 8, 'gold'); c:disc(15, 9, 7, '.')
+    c:shade('honey', function(x, y) return x < 8 end)
+    c:px(17, 15, 'paper_lt'); c:px(19, 5, 'paper_lt'); c:px(20, 12, 'paper_lt')
+  end)
   return A
 end

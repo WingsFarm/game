@@ -4,6 +4,7 @@ import { PRODUCTS } from '../../config/products';
 import { truckLoad, truckPriceMult } from '../stats';
 import { addStock, stockOf } from '../storage';
 import { GameState } from '../types';
+import { modMult } from '../modifiers';
 
 /**
  * Delivery truck at the warehouse entrance: every interval it loads up to truckLoad products
@@ -31,7 +32,7 @@ export function updateTruck(state: GameState, dt: number) {
 
 /** Selling: coins and stats for n units at a base price (times any golden-bird boost). */
 export function sell(state: GameState, price: number, n: number): number {
-  const coins = Math.round(price * truckPriceMult(state) * boostMult(state) * n);
+  const coins = Math.round(price * truckPriceMult(state) * boostMult(state) * modMult(state, 'income') * n);
   state.coins += coins;
   state.stats.sold += n;
   state.stats.earned += coins;

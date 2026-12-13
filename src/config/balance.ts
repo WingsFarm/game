@@ -186,9 +186,42 @@ export const BALANCE = {
   truck: { interval: 8, load: 2 },
 
   /**
+   * Diamonds (premium currency, kept scarce). A free player should afford the first global upgrade
+   * (15) within ~1-2 days: first achievements ~8, daily 1/day, ads 3 x 2/day, a bird now and then.
+   */
+  diamonds: {
+    /** Daily login ladder (day 1..7 of the streak; a missed day restarts at day 1). */
+    daily: [1, 1, 2, 2, 3, 3, 5],
+    ad: { amount: 2, perDay: 3 },
+    /** City "special" orders: chance an offered order also pays diamonds, and how many. */
+    order: { chance: 0.12, amount: [1, 3] as [number, number] },
+    /** Time warp: hours of current (daytime) production per size, and its diamond price. */
+    warps: [
+      { hours: 1, cost: 10 },
+      { hours: 4, cost: 30 },
+      { hours: 8, cost: 50 },
+    ],
+    /** Mock store packs (no real payments yet). */
+    packs: [
+      { id: 'pack_small', diamonds: 60, price: '$0.99' },
+      { id: 'pack_medium', diamonds: 330, price: '$4.99' },
+      { id: 'pack_large', diamonds: 720, price: '$9.99' },
+    ],
+  },
+
+  /**
+   * House and gear. Beds cap the crew: hiring needs a free bed (addBed upgrade, up to maxBeds).
+   * Gifts: every pity.rare-th gift is at least rare, every pity.epic-th at least epic (counters reset
+   * when that rarity drops anyway). Duplicates level an item up to maxLevel (+levelBonus of its value
+   * per level), then pay RARITIES[].dupRefund diamonds.
+   */
+  house: { startBeds: 2, maxBeds: 12 },
+  gear: { maxLevel: 5, levelBonus: 0.25, pity: { rare: 10, epic: 40 } },
+
+  /**
    * A bird crosses the screen every minInterval..maxInterval seconds (flyTime to cross). Tap it: it drops
    * coins worth rewardSeconds of the average sales income over averageWindow seconds, at least minCoins.
-   * diamondChance / diamonds: for the planned diamond currency (0 = coins only for now).
+   * diamondChance: odds a pouch holds diamonds (diamonds: min..max) instead of its usual reward.
    */
   birds: {
     minInterval: 120,
@@ -197,8 +230,8 @@ export const BALANCE = {
     rewardSeconds: 60,
     minCoins: 15,
     averageWindow: 300,
-    diamondChance: 0,
-    diamonds: 1,
+    diamondChance: 0.04,
+    diamonds: [1, 2] as [number, number],
     /**
      * Golden bird: `chance` of any bird; flies `speed`x faster. Drops either a big pouch (coinSeconds of
      * income, at least minCoins) or, with boostChance, a sales boost: income x mult for boost.seconds.
@@ -248,6 +281,7 @@ export const BALANCE = {
     /** +1 City order slot per level. */
     orderSlots: { cost: 300, costScale: 2.5, maxLevel: 3, perLevel: 1 },
     hireWorker: { cost: 15, costScale: 1.6, maxLevel: 40 },
+    addBed: { cost: 40, costScale: 1.75, maxLevel: 10 },
     specialization: { cost: 150, costScale: 1, maxLevel: 1 },
     workerSpeed: { cost: 30, costScale: 1.55, maxLevel: 20, perLevel: 0.15 },
     carryCapacity: { cost: 50, costScale: 1.75, maxLevel: 10, perLevel: 1 },

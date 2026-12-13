@@ -5,6 +5,7 @@ import { TREE_LIST } from './trees';
 /** What buying one level does. Stat effects are read by core/stats.ts, builders by upgradeSystem. */
 export type UpgradeEffect =
   | { type: 'addWorker' }
+  | { type: 'addBed' } // +1 bed in the house (a hire needs a free bed)
   | { type: 'unlockRoles' }
   | { type: 'addPlot'; tree: string } // plant the next empty plot bed
   | { type: 'unlockTree'; tree: string } // the tree can be picked in plot pop-ups
@@ -42,7 +43,8 @@ const B = BALANCE.upgrades;
 
 /** Order here = order in each sheet. */
 export const UPGRADES: UpgradeDef[] = [
-  { id: 'hireWorker', name: 'Hire Worker', desc: '+1 worker', sheet: 'workers', ...B.hireWorker, effect: { type: 'addWorker' } },
+  { id: 'hireWorker', name: 'Hire Worker', desc: '+1 worker (needs a free bed)', sheet: 'workers', ...B.hireWorker, effect: { type: 'addWorker' } },
+  { id: 'addBed', name: 'Add a Bed', desc: '+1 bed in the house', sheet: 'workers', ...B.addBed, effect: { type: 'addBed' } },
   { id: 'workerSpeed', name: 'Worker Speed', desc: 'Walk faster', sheet: 'workers', ...B.workerSpeed, effect: { type: 'workerSpeed', perLevel: B.workerSpeed.perLevel } },
   { id: 'carryCapacity', name: 'Carry Capacity', desc: '+1 per trip', sheet: 'workers', ...B.carryCapacity, effect: { type: 'carryCapacity', perLevel: B.carryCapacity.perLevel } },
   { id: 'specialization', name: 'Specialization', desc: 'Assign worker roles', sheet: 'workers', ...B.specialization, effect: { type: 'unlockRoles' } },
