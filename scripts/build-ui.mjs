@@ -67,6 +67,7 @@ const GROUPS = {
   panel: 'Panels (9-slice)', button: 'Buttons (9-slice)', bar: 'Progress bars (9-slice)', bubble: 'Map status bubble', icon: 'Icons 16x16', nav: 'Bottom nav icons 16x16', item: 'Item icons (recipe lists)',
   shell: 'Props: building shell (shown at 2x)', machine: 'Props: machines (shown at 2x)', sky: 'Props: sky (shown at 2x)',
   map_bld: 'Map: buildings and decor (shown at 4/3)', map_land: 'Map: land tiles and decor (shown at 4/3)', map_sky: 'Map: sky (shown at 4/3)',
+  map_wx: 'Map: weather (shown at 4/3)', map_snow: 'Map: snow caps (shown at 4/3)',
 };
 let md = `# UI kit
 

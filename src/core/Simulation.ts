@@ -1,6 +1,7 @@
 import { BALANCE } from '../config/balance';
 import { updateBoost } from './birds';
 import { updateDay } from './systems/daySystem';
+import { updateWeather } from './systems/weatherSystem';
 import { updateStations } from './systems/stationSystem';
 import { updateTrees } from './systems/treeSystem';
 import { updateTruck } from './systems/truckSystem';
@@ -10,6 +11,7 @@ import { GameState } from './types';
 /** One step of game logic. Used by the live fixed-timestep loop, offline catch-up and the dev bot. */
 export function stepWorld(state: GameState, dt: number) {
   updateDay(state, dt);
+  updateWeather(state, dt);
   updateTrees(state, dt);
   updateStations(state, dt);
   updateWorkers(state, dt);

@@ -6,8 +6,17 @@ import { layoutCamera } from '../render/resolution';
 import { createText, UIText } from '../render/text';
 import { MAP_ATLAS, nine, PAPER_TEXT, useArt, useMapArt } from '../render/ui/skin';
 import { ProgressBar } from '../render/views/ProgressBar';
+import { WeatherKind } from '../core/types';
 
 const FADE = 0.6;
+/** Tomorrow's forecast on the sleep card. */
+const FORECAST: Record<WeatherKind, { text: string; icon: string }> = {
+  sunny: { text: 'Forecast: sunny', icon: 'map_sun' },
+  cloudy: { text: 'Forecast: cloudy', icon: 'wx_cloud' },
+  rain: { text: 'Forecast: rain', icon: 'wx_rain' },
+  hail: { text: 'Forecast: hailstorm', icon: 'wx_hail' },
+  snow: { text: 'Forecast: snow', icon: 'wx_snow' },
+};
 
 /**
  * Overlay above the HUD while everyone sleeps (day phase 'sleep'): the screen dims, a card shows
@@ -20,6 +29,8 @@ export class NightScene extends Phaser.Scene {
   private title!: UIText;
   private sub!: UIText;
   private bar!: ProgressBar;
+  private forecast!: UIText;
+  private forecastIcon: Phaser.GameObjects.Image | null = null;
   private blocker!: Phaser.GameObjects.Zone;
   private alpha = 0;
 
@@ -44,9 +55,14 @@ export class NightScene extends Phaser.Scene {
       parts.push(this.add.rectangle(-cw / 2 + 24, -12, 28, 28, 0x1b2350).setStrokeStyle(1, 0x21101b));
       parts.push(this.add.image(-cw / 2 + 24, -12, MAP_ATLAS.key, 'map_moon').setScale(4 / 3));
     }
-    this.title = createText(this, 12, -20, 'Sleeping...', art ? PAPER_TEXT.title : '#ffffff').setOrigin(0.5, 0.5);
-    this.sub = createText(this, 12, -4, '', art ? PAPER_TEXT.body : '#c9b8a6', 8).setOrigin(0.5, 0.5);
-    parts.push(this.title, this.sub);
+    this.title = createText(this, 12, -24, 'Sleeping...', art ? PAPER_TEXT.title : '#ffffff').setOrigin(0.5, 0.5);
+    this.sub = createText(this, 12, -10, '', art ? PAPER_TEXT.body : '#c9b8a6', 8).setOrigin(0.5, 0.5);
+    this.forecast = createText(this, 18, 4, '', art ? PAPER_TEXT.title : '#f3e2bd', 8).setOrigin(0.5, 0.5);
+    parts.push(this.title, this.sub, this.forecast);
+    if (useMapArt(this)) {
+      this.forecastIcon = this.add.image(0, 4, MAP_ATLAS.key, 'map_sun').setScale(2 / 3);
+      parts.push(this.forecastIcon);
+    }
     this.card = this.add.container(W / 2, H / 2 - 20, parts);
     this.bar = new ProgressBar(this, 150, 6, 'grow');
     this.setShown(0);
@@ -63,6 +79,9 @@ export class NightScene extends Phaser.Scene {
     if (this.alpha <= 0) return;
     const progress = asleep ? day.time / BALANCE.day.sleepTime : 1;
     this.sub.setText(`Day ${asleep ? day.count + 1 : day.count} is coming`);
+    const f = FORECAST[asleep ? ctx.state.weather.next : ctx.state.weather.kind];
+    this.forecast.setText(f.text);
+    this.forecastIcon?.setFrame(f.icon).setX(this.forecast.x - this.forecast.width / 2 - 10);
     this.bar.update(SCREEN.width / 2, SCREEN.height / 2 + 6, Math.min(1, progress), true, 2);
   }
 

@@ -236,7 +236,32 @@ Sprite colors are sampled from the lumberjack sheet; ui colors extend it (warm w
 | Frame | Size | Use |
 |---|---|---|
 | `map_sun` | 22x22 | Sun with rays |
+| `map_sun_big` | 36x36 | Sky sun: shaded disc with long and short rays (the game tints it orange near the horizon) |
 | `map_moon` | 16x16 | Crescent moon |
 | `map_mountains` | 96x44 | Distant snowy mountains (tiles horizontally; tinted by the time of day) |
 | `map_hills_far` | 64x22 | Far hills (tiles horizontally; tinted by the time of day) |
 | `map_hills_near` | 64x26 | Near hills with a pine line (tiles horizontally) |
+
+## Map: weather (shown at 4/3)
+
+| Frame | Size | Use |
+|---|---|---|
+| `map_cloud_big` | 48x20 | Heavy cumulus (tinted by weather) |
+| `map_overcast` | 64x26 | Overcast cloud sheet with a lumpy underside (tiles horizontally; tinted) |
+| `map_snow_ground` | 16x10 | Snow over the grass edge (tiles horizontally; fades in with snow cover) |
+| `map_puddle` | 16x4 | Puddle on the road (fades in when wet) |
+| `wx_cloud` | 22x22 | Day card icon: cloudy (sun peeking out) |
+| `wx_rain` | 22x22 | Day card icon: rain |
+| `wx_hail` | 22x22 | Day card icon: hail and lightning |
+| `wx_snow` | 22x22 | Day card icon: snow |
+
+## Map: snow caps (shown at 4/3)
+
+| Frame | Size | Use |
+|---|---|---|
+| `map_house_snow` | 36x38 | Snow cap over map_house (fades in with snow cover) |
+| `map_warehouse_snow` | 60x46 | Snow cap over map_warehouse (fades in with snow cover) |
+| `map_workshop_snow` | 46x88 | Snow cap over map_workshop (fades in with snow cover) |
+| `map_sawmill_snow` | 60x50 | Snow cap over map_sawmill (fades in with snow cover) |
+| `map_pine_snow` | 20x34 | Snow cap over map_pine (fades in with snow cover) |
+| `map_pine_s_snow` | 14x24 | Snow cap over map_pine_s (fades in with snow cover) |

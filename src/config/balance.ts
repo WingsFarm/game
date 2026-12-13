@@ -55,6 +55,30 @@ export const BALANCE = {
     sleepTime: 5,
   },
 
+  /**
+   * Weather (looks only). chain[today][tomorrow] = relative odds: warm spells tend to last,
+   * rain follows clouds, hail is rare, snow comes in spells.
+   */
+  weather: {
+    chain: {
+      sunny: { sunny: 55, cloudy: 25, rain: 15, hail: 3, snow: 2 },
+      cloudy: { sunny: 30, cloudy: 25, rain: 30, hail: 8, snow: 7 },
+      rain: { sunny: 25, cloudy: 30, rain: 30, hail: 10, snow: 5 },
+      hail: { sunny: 30, cloudy: 40, rain: 25, hail: 0, snow: 5 },
+      snow: { sunny: 20, cloudy: 30, rain: 5, hail: 0, snow: 45 },
+    },
+    /** Odds that a non-sunny day lasts all day (else it sets in / clears up during the day). */
+    allDay: 0.4,
+    /** Fraction of the day it takes to set in / clear up. */
+    ramp: 0.05,
+    /** Seconds of full snowfall to cover everything / to melt it (half that in sunshine). */
+    snowBuild: 90,
+    snowMelt: 240,
+    /** Seconds of rain to fill the puddles / to dry them. */
+    wetBuild: 40,
+    wetDry: 120,
+  },
+
   worker: {
     speed: 48,
     /** Items per trip before Carry Capacity upgrades. */

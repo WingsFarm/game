@@ -345,5 +345,89 @@ return function(W)
       end
     end
   end)
+  -- Weather ---------------------------------------------------------------------------------------
+  -- Clouds are drawn light and tinted in game (white by day, gray in rain, dark in hail, pale in snow).
+  local function puffs(c, list, body, shade, lit)
+    for _, d in ipairs(list) do c:disc(d[1], d[2], d[3], body) end
+    for _, d in ipairs(list) do c:disc(d[1] - 1, d[2] - 1, d[3] * 0.55, lit) end
+    for y = 0, c.h - 1 do for x = 0, c.w - 1 do
+      if c:get(x, y) ~= 0 and (y >= c.h - 4) then c:px(x, y, shade) end
+    end end
+  end
+  add('map_wx', 'map_cloud_big', 48, 20, nil, 'Heavy cumulus (tinted by weather)', function(c)
+    puffs(c, { { 9, 13, 6 }, { 18, 9, 8 }, { 29, 8, 8.5 }, { 39, 12, 6.5 }, { 24, 14, 6 } }, 'cream', 'paper', 'paper_lt')
+    c:rect(4, 13, 40, 5, 'cream'); c:hline(5, 18, 38, 'paper_dk'); c:hline(7, 19, 34, 'paper_dk')
+  end)
+  add('map_wx', 'map_overcast', 64, 26, nil, 'Overcast cloud sheet with a lumpy underside (tiles horizontally; tinted)', function(c)
+    c:rect(0, 0, 64, 14, 'cream')
+    for x = 0, 63 do
+      local h = 14 + math.floor(4 + 3 * math.sin(x * math.pi / 16) + 2 * math.sin(x * math.pi / 8 + 1))
+      for y = 14, h do c:px(x, y, y >= h - 1 and 'paper_dk' or 'cream') end
+      if (x * 5) % 7 == 0 then c:px(x, 6 + (x % 5), 'paper') end
+    end
+    for x = 0, 63, 2 do c:px(x, 0, 'paper') end
+  end)
+  add('map_wx', 'map_snow_ground', 16, 10, nil, 'Snow over the grass edge (tiles horizontally; fades in with snow cover)', function(c)
+    local top = { 1, 0, 1, 1, 0, 1, 2, 1, 0, 1, 1, 0, 1, 2, 1, 1 }
+    for x = 0, 15 do
+      for y = top[x + 1], 7 do c:px(x, y, y == top[x + 1] and 'paper_lt' or 'cream') end
+      if x % 4 == 1 then c:px(x, 4, 'steel') end
+      if x % 5 ~= 3 then c:px(x, 8, 'steel') end
+    end
+  end)
+  add('map_wx', 'map_puddle', 16, 4, nil, 'Puddle on the road (fades in when wet)', function(c)
+    c:rect(2, 1, 12, 2, 'blue_lt'); c:hline(4, 0, 8, 'blue_lt'); c:hline(4, 3, 8, 'blue_lt')
+    c:hline(5, 1, 4, 'steel'); c:px(11, 2, 'blue')
+  end)
+  -- Weather icons for the Day card (shown at 2/3 like the small sun).
+  local function iconCloud(c, oy, col, shade)
+    for _, d in ipairs({ { 6, 7 + oy, 3.6 }, { 11, 5 + oy, 4.6 }, { 15, 8 + oy, 3.2 } }) do c:disc(d[1], d[2], d[3], col) end
+    c:rect(4, 8 + oy, 13, 3, col); c:hline(4, 10 + oy, 13, shade)
+  end
+  add('map_wx', 'wx_cloud', 22, 22, nil, 'Day card icon: cloudy (sun peeking out)', function(c)
+    c:disc(14, 6, 4.4, 'gold'); c:disc(13, 5, 2, 'cream')
+    iconCloud(c, 6, 'paper_lt', 'gray_lt')
+    c:outline('ink')
+  end)
+  add('map_wx', 'wx_rain', 22, 22, nil, 'Day card icon: rain', function(c)
+    iconCloud(c, 2, 'gray_lt', 'gray')
+    for _, x in ipairs({ 6, 10, 14 }) do c:px(x, 15, 'blue_lt'); c:px(x - 1, 17, 'blue_lt'); c:px(x, 19, 'blue_lt') end
+    c:outline('ink')
+  end)
+  add('map_wx', 'wx_hail', 22, 22, nil, 'Day card icon: hail and lightning', function(c)
+    iconCloud(c, 2, 'gray', 'gray_dk')
+    for _, p in ipairs({ { 6, 16 }, { 14, 17 }, { 8, 19 } }) do c:rect(p[1], p[2], 2, 2, 'steel') end
+    c:px(11, 14, 'gold'); c:px(10, 15, 'gold'); c:px(11, 16, 'gold'); c:px(10, 17, 'gold')
+    c:outline('ink')
+  end)
+  add('map_wx', 'wx_snow', 22, 22, nil, 'Day card icon: snow', function(c)
+    iconCloud(c, 2, 'paper_lt', 'steel')
+    for _, p in ipairs({ { 6, 16 }, { 11, 18 }, { 15, 15 } }) do
+      c:px(p[1], p[2], 'paper_lt'); c:px(p[1] - 1, p[2], 'steel'); c:px(p[1] + 1, p[2], 'steel'); c:px(p[1], p[2] - 1, 'steel'); c:px(p[1], p[2] + 1, 'steel')
+    end
+    c:outline('ink')
+  end)
+
+  -- Snow caps: for each building / tree, snow on every surface that faces the sky (the topmost
+  -- pixel of each column), drawn over the sprite. Derived from the sprite itself, so it always fits.
+  local byName = {}
+  for _, e in ipairs(A) do byName[e.name] = e end
+  for _, name in ipairs({ 'map_house', 'map_warehouse', 'map_workshop', 'map_sawmill', 'map_pine', 'map_pine_s' }) do
+    local e = byName[name]
+    add('map_snow', name .. '_snow', e.w, e.h, nil, 'Snow cap over ' .. name .. ' (fades in with snow cover)', function(c)
+      e.draw(c)
+      -- Every opaque pixel with sky above it (roof slopes, chimney tops, sills, tree tiers).
+      local caps = {}
+      for y = 0, e.h - 4 do for x = 0, e.w - 1 do
+        if c:get(x, y) ~= 0 and (y == 0 or c:get(x, y - 1) == 0) then caps[#caps + 1] = { x, y } end
+      end end
+      c:rect(0, 0, e.w, e.h, '.')
+      for _, p in ipairs(caps) do
+        local x, y = p[1], p[2]
+        c:px(x, y - 1, 'paper_lt'); c:px(x, y, 'paper_lt'); c:px(x, y + 1, 'cream')
+        if (x + y) % 3 == 0 then c:px(x, y + 2, 'steel') end
+      end
+    end)
+  end
   return A
 end

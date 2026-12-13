@@ -112,6 +112,24 @@ export interface DayState {
   count: number;
 }
 
+export type WeatherKind = 'sunny' | 'cloudy' | 'rain' | 'hail' | 'snow';
+
+/**
+ * Today's weather (rolled at dawn) and tomorrow's (rolled at dusk, shown while sleeping).
+ * start / end = fraction of the day when it sets in / clears up. snow / wet = 0..1 cover that
+ * builds while it snows / rains and fades afterwards (looks only).
+ */
+export interface WeatherState {
+  kind: WeatherKind;
+  start: number;
+  end: number;
+  next: WeatherKind;
+  snow: number;
+  wet: number;
+  /** RNG state, so the forecast is reproducible from the save. */
+  seed: number;
+}
+
 export interface GameState {
   version: number;
   /** Wall-clock ms of the last save (offline progress is measured from here). */
@@ -131,6 +149,7 @@ export interface GameState {
   nextId: number;
   stats: { sold: number; earned: number };
   day: DayState;
+  weather: WeatherState;
   /** Sales income boost (golden birds): sale coins x mult while left > 0 (seconds). */
   boost: { mult: number; left: number };
 }

@@ -20,5 +20,19 @@
   {"name": "map_moon", "group": "map_sky", "desc": "Crescent moon"},
   {"name": "map_mountains", "group": "map_sky", "desc": "Distant snowy mountains (tiles horizontally; tinted by the time of day)"},
   {"name": "map_hills_far", "group": "map_sky", "desc": "Far hills (tiles horizontally; tinted by the time of day)"},
-  {"name": "map_hills_near", "group": "map_sky", "desc": "Near hills with a pine line (tiles horizontally)"}
+  {"name": "map_hills_near", "group": "map_sky", "desc": "Near hills with a pine line (tiles horizontally)"},
+  {"name": "map_cloud_big", "group": "map_wx", "desc": "Heavy cumulus (tinted by weather)"},
+  {"name": "map_overcast", "group": "map_wx", "desc": "Overcast cloud sheet with a lumpy underside (tiles horizontally; tinted)"},
+  {"name": "map_snow_ground", "group": "map_wx", "desc": "Snow over the grass edge (tiles horizontally; fades in with snow cover)"},
+  {"name": "map_puddle", "group": "map_wx", "desc": "Puddle on the road (fades in when wet)"},
+  {"name": "wx_cloud", "group": "map_wx", "desc": "Day card icon: cloudy (sun peeking out)"},
+  {"name": "wx_rain", "group": "map_wx", "desc": "Day card icon: rain"},
+  {"name": "wx_hail", "group": "map_wx", "desc": "Day card icon: hail and lightning"},
+  {"name": "wx_snow", "group": "map_wx", "desc": "Day card icon: snow"},
+  {"name": "map_house_snow", "group": "map_snow", "desc": "Snow cap over map_house (fades in with snow cover)"},
+  {"name": "map_warehouse_snow", "group": "map_snow", "desc": "Snow cap over map_warehouse (fades in with snow cover)"},
+  {"name": "map_workshop_snow", "group": "map_snow", "desc": "Snow cap over map_workshop (fades in with snow cover)"},
+  {"name": "map_sawmill_snow", "group": "map_snow", "desc": "Snow cap over map_sawmill (fades in with snow cover)"},
+  {"name": "map_pine_snow", "group": "map_snow", "desc": "Snow cap over map_pine (fades in with snow cover)"},
+  {"name": "map_pine_s_snow", "group": "map_snow", "desc": "Snow cap over map_pine_s (fades in with snow cover)"}
 ]

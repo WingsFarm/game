@@ -7,7 +7,8 @@ import { buildingAlerts } from '../core/alerts';
 import { builtFloors, stationsIn } from '../core/GameState';
 import { formatClock, StockSampler, timeToFull } from '../core/storage';
 import { dayProgress } from '../core/systems/daySystem';
-import { Phase, WorkerState } from '../core/types';
+import { weatherIntensity } from '../core/systems/weatherSystem';
+import { Phase, WeatherKind, WorkerState } from '../core/types';
 import { daylight, Daylight, landGlow, mix, skyBand, skyTint } from '../render/daylight';
 import { createGroup } from '../render/shapes';
 import { createText, UIText } from '../render/text';
@@ -52,6 +53,34 @@ const SAW_SIGN = { x: 22, y: 9 };
 const LAMPS = [54, 138, 204, 288];
 
 /**
+ * Look of each weather at full strength: sky top / horizon, cloud tint, gloom over the land,
+ * how much it repaints the sky and hides the sun, overcast sheet and precipitation (max drops).
+ */
+const WX: Record<WeatherKind, { top: number; low: number; cloud: number; gloom: number; sky: number; sun: number; sheet: number; drops: number }> = {
+  sunny: { top: 0, low: 0, cloud: 0xffffff, gloom: 0, sky: 0, sun: 0, sheet: 0, drops: 0 },
+  cloudy: { top: 0x8ea4bc, low: 0xc8d2dc, cloud: 0xe6e9ee, gloom: 0.08, sky: 0.5, sun: 0.4, sheet: 0.45, drops: 0 },
+  rain: { top: 0x4a525e, low: 0x88909a, cloud: 0x868e9a, gloom: 0.2, sky: 0.9, sun: 1, sheet: 1, drops: 260 },
+  hail: { top: 0x2c3140, low: 0x5a6072, cloud: 0x52576a, gloom: 0.32, sky: 0.94, sun: 1, sheet: 1, drops: 110 },
+  snow: { top: 0xa4aab6, low: 0xe6e8ec, cloud: 0xe2e5ea, gloom: 0.05, sky: 0.92, sun: 0.95, sheet: 1, drops: 110 },
+};
+/** Map icon for the day card while the weather shows. */
+const WX_ICON: Partial<Record<WeatherKind, string>> = { cloudy: 'wx_cloud', rain: 'wx_rain', hail: 'wx_hail', snow: 'wx_snow' };
+/** Buildings with a snow cap sprite (map_<id>_snow). */
+const SNOW_CAPS = ['house', 'warehouse', 'workshop', 'sawmill'];
+
+interface Drop {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  /** Where it lands (in front of the town, at varied depths). */
+  ground: number;
+  bounced: boolean;
+  kind: WeatherKind;
+  phase: number;
+}
+
+/**
  * Main map: a side-view town strip with every building, a sky that follows the day clock
  * (sun arc, dusk, stars and moon), status bubbles above buildings. Tap a building to enter;
  * the house opens the House sheet. At night workers walk home and sleep (Zzz over the house).
@@ -88,6 +117,23 @@ export class MapScene extends ScreenScene {
   private dayLabel!: UIText;
   private dayBar!: ProgressBar;
 
+  // Weather
+  private sheets: Phaser.GameObjects.TileSprite[] = [];
+  private bigClouds: { img: Phaser.GameObjects.Image; speed: number }[] = [];
+  private gloom!: Phaser.GameObjects.Rectangle;
+  private flash!: Phaser.GameObjects.Rectangle;
+  /** Rain, hail, snow, splashes and lightning bolts, redrawn every frame. */
+  private fx!: Phaser.GameObjects.Graphics;
+  private drops: Drop[] = [];
+  private splashes: { x: number; y: number; t: number }[] = [];
+  private bolt: { pts: number[]; t: number } | null = null;
+  private nextBolt = 0;
+  /** Snow caps on buildings / trees and the snow strips on the grass. */
+  private snowy: Phaser.GameObjects.Components.Alpha[] = [];
+  private puddles: Phaser.GameObjects.Image[] = [];
+  /** Smoothed 0..1 strength of the current weather. */
+  private cover = 0;
+
   private nextPuff = 0;
   private nextZ = 0;
   private light: Daylight = { night: 0, warm: 0, dusk: false };
@@ -107,6 +153,13 @@ export class MapScene extends ScreenScene {
     this.clouds = [];
     this.lampGlows = [];
     this.halo = [];
+    this.sheets = [];
+    this.bigClouds = [];
+    this.drops = [];
+    this.splashes = [];
+    this.snowy = [];
+    this.puddles = [];
+    this.bolt = null;
     this.sun = this.moon = this.saw = this.dayIcon = this.mountains = this.dayWindow = null;
     super.create();
   }
@@ -119,6 +172,9 @@ export class MapScene extends ScreenScene {
     // Night: one dark wash over land and buildings (sky has its own colors), lit windows above it.
     this.dark = this.add.rectangle(0, HORIZON - 40, SCREEN.width, SCREEN.view.h - HORIZON + 40, 0x10163a).setOrigin(0, 0).setDepth(7).setAlpha(0);
     this.warmth = this.add.rectangle(0, HORIZON - 40, SCREEN.width, SCREEN.view.h - HORIZON + 40, 0xff8a3a).setOrigin(0, 0).setDepth(7).setAlpha(0);
+    this.gloom = this.add.rectangle(0, HORIZON - 40, SCREEN.width, SCREEN.view.h - HORIZON + 40, 0x30384a).setOrigin(0, 0).setDepth(6.9).setAlpha(0);
+    this.fx = this.add.graphics().setDepth(6.5);
+    this.flash = this.add.rectangle(0, 0, SCREEN.width, SCREEN.view.h, 0xf4f0ff).setOrigin(0, 0).setDepth(9.5).setAlpha(0);
     this.buildCards();
   }
 
@@ -144,6 +200,11 @@ export class MapScene extends ScreenScene {
       const spots: [number, number, string][] = [[40, 70, 'prop_cloud_a'], [170, 40, 'prop_cloud_b'], [260, 96, 'prop_cloud_a'], [110, 150, 'prop_cloud_b'], [320, 176, 'prop_cloud_b']];
       spots.forEach(([x, y, f], i) => this.clouds.push({ img: this.add.image(x, y, PROPS_ATLAS.key, f).setScale(S).setDepth(-7), speed: 2 + (i % 3) * 1.3 }));
     }
+    // Weather clouds: an overcast sheet (two layers) across the top and heavy cumulus below it.
+    this.sheets = [0, 22].map((y, k) => this.add.tileSprite(0, y - 8, Math.ceil(SCREEN.width / S) + 1, 26, MAP_ATLAS.key, 'map_overcast').setOrigin(0, 0).setScale(S).setDepth(-7.5 + k * 0.1).setAlpha(0));
+    this.sheets[1].setFlipY(false).tilePositionX = 23;
+    const big: [number, number][] = [[30, 64], [200, 92], [110, 128], [300, 150]];
+    big.forEach(([x, y], i) => this.bigClouds.push({ img: this.add.image(x, y, MAP_ATLAS.key, 'map_cloud_big').setScale(S).setDepth(-6.9).setAlpha(0), speed: 3 + (i % 2) * 2.5 }));
     this.mountains = this.add.tileSprite(-30, G - 14, Math.ceil((W + 30) / S), 44, MAP_ATLAS.key, 'map_mountains').setOrigin(0, 1).setScale(S).setDepth(-6.5);
     this.add.tileSprite(0, G - 6, Math.ceil(W / S), 22, MAP_ATLAS.key, 'map_hills_far').setOrigin(0, 1).setScale(S).setDepth(-6).setTint(0xb8cfe0);
     this.add.tileSprite(-20, G, Math.ceil((W + 20) / S), 26, MAP_ATLAS.key, 'map_hills_near').setOrigin(0, 1).setScale(S).setDepth(-5);
@@ -175,6 +236,9 @@ export class MapScene extends ScreenScene {
       [20, G + 26, 'map_flowers'], [96, G + 27, 'map_rock'], [176, G + 26, 'map_bush'], [250, G + 26, 'map_flowers'], [330, G + 27, 'map_rock'],
     ];
     for (const [x, y, f] of decor) this.add.image(x, y, MAP_ATLAS.key, f).setOrigin(0.5, 1).setScale(S).setDepth(1);
+    // Snow strips over both grass verges and puddles on the road (faded in by the weather).
+    for (const y of [G - 5, G + 13]) this.snowy.push(tile(y, 'map_snow_ground', 10, 0.5).setAlpha(0));
+    for (const x of [30, 118, 186, 262, 334]) this.puddles.push(this.add.image(x, G + 8 + (x % 3), MAP_ATLAS.key, 'map_puddle').setScale(S).setDepth(0.5).setAlpha(0));
     for (const x of LAMPS) {
       this.add.image(x, G + 4, MAP_ATLAS.key, 'map_lamp').setOrigin(0.5, 1).setScale(S).setDepth(3);
       this.lampGlows.push(this.add.circle(x, G + 4 - 31, 10, 0xffd27a).setDepth(8).setAlpha(0));
@@ -204,11 +268,15 @@ export class MapScene extends ScreenScene {
     const { x, w } = MAP_BUILDINGS[id];
     if (BUILDINGS[id]?.kind === 'plots') {
       const trees: [number, string][] = [[x + 6, 'map_pine_s'], [x + 18, 'map_pine'], [x + 38, 'map_pine_s'], [x + 52, 'map_pine']];
-      trees.forEach(([tx, f]) => this.add.image(tx, G, MAP_ATLAS.key, f).setOrigin(0.5, 1).setScale(S).setDepth(2));
+      trees.forEach(([tx, f]) => {
+        this.add.image(tx, G, MAP_ATLAS.key, f).setOrigin(0.5, 1).setScale(S).setDepth(2);
+        this.snowy.push(this.add.image(tx, G, MAP_ATLAS.key, `${f}_snow`).setOrigin(0.5, 1).setScale(S).setDepth(2.1).setAlpha(0));
+      });
       this.add.image(x + 30, G + 2, MAP_ATLAS.key, 'map_stump').setOrigin(0.5, 1).setScale(S).setDepth(2);
       return;
     }
     this.add.image(x, G, MAP_ATLAS.key, `map_${id}`).setOrigin(0, 1).setScale(S).setDepth(2);
+    if (SNOW_CAPS.includes(id)) this.snowy.push(this.add.image(x, G, MAP_ATLAS.key, `map_${id}_snow`).setOrigin(0, 1).setScale(S).setDepth(2.1).setAlpha(0));
     const top = (artY: number) => G - this.textures.getFrame(MAP_ATLAS.key, `map_${id}`).height * S + artY * S;
     for (const p of WINDOWS[id] ?? []) {
       const gx = x + p.x * S;
@@ -321,8 +389,17 @@ export class MapScene extends ScreenScene {
     const { night, warm } = this.light;
 
     // Sky, stars, sun, moon, clouds.
-    this.bands.forEach((b, i) => b.setFillStyle(skyBand(i, SKY_BANDS, this.light)));
-    const starA = Math.max(0, (night - 0.45) / 0.4);
+    const wx = state.weather;
+    const look = WX[wx.kind];
+    const target = wx.kind === 'sunny' ? 0 : weatherIntensity(state);
+    this.cover += (target - this.cover) * Math.min(1, dt * 1.5);
+    const cover = this.cover;
+    const wxSky = (f: number) => mix(mix(look.top, look.low, f), 0x0c1022, night * 0.85);
+    this.bands.forEach((b, i) => {
+      const f = i / (SKY_BANDS - 1);
+      b.setFillStyle(mix(skyBand(i, SKY_BANDS, this.light), wxSky(f), cover * look.sky));
+    });
+    const starA = Math.max(0, (night - 0.45) / 0.4) * (1 - cover * look.sun);
     for (const s of this.stars) s.r.setAlpha(Math.min(1, starA) * (0.55 + 0.45 * Math.sin(now / 700 + s.phase)));
     const p = dayProgress(state);
     const arc = (u: number, lift: number) => ({ x: 24 + u * (SCREEN.width - 48), y: HORIZON + 10 - Math.sin(Math.PI * u) * lift });
@@ -334,26 +411,41 @@ export class MapScene extends ScreenScene {
       const x = SCREEN.width / 2 - Math.cos(ang) * 150;
       const y = G - 46 - Math.sin(ang) * (G - 140);
       const low = Math.max(0, 1 - Math.sin(ang) / 0.45); // 1 at the horizon, 0 once well up
-      this.sun.setVisible(up).setPosition(this.snap(x), this.snap(y)).setTint(mix(0xffffff, 0xff8a3a, low * 0.85));
+      const veil = 1 - cover * look.sun;
+      this.sun.setVisible(up && veil > 0.02).setPosition(this.snap(x), this.snap(y)).setTint(mix(0xffffff, 0xff8a3a, low * 0.85)).setAlpha(veil);
       this.halo.forEach((h, k) => {
         h.setVisible(up).setPosition(x, y);
         h.setFillStyle(mix(0xfff0b0, 0xff8a2a, low));
         h.setScale(1 + low * (k === 0 ? 1.2 : 0.6));
-        h.setAlpha((k === 0 ? 0.07 : 0.15) + low * (k === 0 ? 0.09 : 0.12));
+        h.setAlpha(((k === 0 ? 0.07 : 0.15) + low * (k === 0 ? 0.09 : 0.12)) * veil);
       });
     }
     if (this.moon) {
       const a = arc(0.2 + 0.6 * p, HORIZON - 90);
-      this.moon.setVisible(state.day.phase !== 'day').setPosition(this.snap(a.x), this.snap(a.y));
+      this.moon.setVisible(state.day.phase !== 'day').setPosition(this.snap(a.x), this.snap(a.y)).setAlpha(1 - cover * look.sun * 0.9);
     }
-    const tint = skyTint(this.light);
+    const wxCloud = mix(look.cloud, 0x3a4060, night * 0.7);
+    const tint = mix(skyTint(this.light), wxCloud, cover);
     for (const c of this.clouds) {
-      c.img.x += c.speed * dt;
+      c.img.x += c.speed * (1 + cover) * dt;
       if (c.img.x - c.img.displayWidth / 2 > SCREEN.width) c.img.x = -c.img.displayWidth / 2;
       c.img.setTint(tint);
     }
+    for (const c of this.bigClouds) {
+      c.img.x += c.speed * (1 + cover) * dt;
+      if (c.img.x - c.img.displayWidth / 2 > SCREEN.width) c.img.x = -c.img.displayWidth / 2;
+      c.img.setTint(tint).setAlpha(cover);
+    }
+    this.sheets.forEach((sh, k) => {
+      sh.tilePositionX += (k ? 2.4 : 1.4) * dt;
+      sh.setTint(k ? tint : mix(tint, 0x000000, 0.12)).setAlpha(cover * look.sheet * (k ? 0.85 : 1));
+    });
+    this.gloom.setAlpha(cover * look.gloom * (1 - night * 0.5));
     this.dark.setAlpha(night * 0.55);
-    this.warmth.setFillStyle(landGlow(this.light)).setAlpha(warm * 0.2 * (1 - night * 0.6));
+    this.warmth.setFillStyle(landGlow(this.light)).setAlpha(warm * 0.2 * (1 - night * 0.6) * (1 - cover * look.sky));
+    for (const o of this.snowy) o.setAlpha(Math.min(1, wx.snow * 1.15));
+    for (const pd of this.puddles) pd.setAlpha(wx.wet * 0.9);
+    this.weatherFx(wx.kind, cover * (look.drops > 0 ? 1 : 0), look.drops, dt, now);
     const lit = Math.max(0, (night - 0.25) / 0.5);
     for (const g of this.lampGlows) g.setAlpha(Math.min(1, lit) * 0.22);
     this.mountains?.setTint(mix(mix(0xd8e6f0, 0x56628c, night), this.light.dusk ? 0xf09a70 : 0xf0b8b0, warm * 0.6));
@@ -403,8 +495,110 @@ export class MapScene extends ScreenScene {
     this.eta.setColor(t && t.seconds <= 0 ? '#b3261e' : PAPER_TEXT.body);
     const day = state.day;
     this.dayLabel.setText(day.phase === 'day' ? `Day ${day.count}` : `Night ${day.count}`);
-    this.dayIcon?.setFrame(day.phase === 'day' ? 'map_sun' : 'map_moon');
+    const wxIcon = this.cover > 0.35 ? WX_ICON[wx.kind] : undefined;
+    this.dayIcon?.setFrame(wxIcon ?? (day.phase === 'day' ? 'map_sun' : 'map_moon'));
     this.dayBar.update(106, 16, day.phase === 'day' ? 1 - p : 0, day.phase === 'day', 11);
+  }
+
+  /**
+   * Precipitation: a pool of drops spawned above the town that fall to varied depths in front of it.
+   * Rain slants and splashes, hail falls fast and bounces once, snow drifts and sways.
+   * Hail (and the heaviest rain) brings lightning.
+   */
+  private weatherFx(kind: WeatherKind, strength: number, max: number, dt: number, now: number) {
+    const W = SCREEN.width;
+    const want = Math.round(max * strength);
+    let alive = 0;
+    for (const d of this.drops) if (d.y < d.ground || (d.kind === 'hail' && !d.bounced)) alive++;
+    // Spawn toward the wanted count; the first ones start spread over the whole height.
+    const spawn = (d: Drop | null, spread: boolean) => {
+      const n: Drop = d ?? ({} as Drop);
+      n.kind = kind;
+      n.x = -40 + Math.random() * (W + 50);
+      // Respawns start at staggered heights above the screen so drops never fall in waves.
+      n.y = spread ? -20 + Math.random() * G : -10 - Math.random() * (kind === 'snow' ? 40 : G * 0.6);
+      n.vx = kind === 'rain' ? 70 : kind === 'hail' ? 35 : 10;
+      n.vy = kind === 'rain' ? 360 + Math.random() * 80 : kind === 'hail' ? 300 + Math.random() * 60 : 22 + Math.random() * 14;
+      n.ground = G - 6 + Math.random() * 44;
+      n.bounced = false;
+      n.phase = Math.random() * 6.28;
+      if (!d) this.drops.push(n);
+    };
+    const g = this.fx;
+    g.clear();
+    const px = 1 / 1.5;
+    for (const d of this.drops) {
+      const done = d.y >= d.ground && !(d.kind === 'hail' && !d.bounced) && d.vy >= 0;
+      if (done) {
+        if (alive < want) {
+          spawn(d, false);
+          alive++;
+        } else continue;
+      }
+      d.x += (d.vx + (d.kind === 'snow' ? Math.sin(now / 600 + d.phase) * 14 : 0)) * dt;
+      if (d.kind === 'hail' && d.bounced) d.vy += 500 * dt;
+      d.y += d.vy * dt;
+      if (d.y >= d.ground) {
+        if (d.kind === 'hail' && !d.bounced) {
+          d.bounced = true;
+          d.y = d.ground;
+          d.vy = -60 - Math.random() * 40;
+          d.ground += 2;
+        } else if (d.kind === 'rain' && Math.random() < 0.5) this.splashes.push({ x: d.x, y: d.ground, t: 0 });
+      }
+      if (d.y < -4) continue;
+      const x = Math.round(d.x * 1.5) / 1.5;
+      const y = Math.round(d.y * 1.5) / 1.5;
+      if (d.kind === 'rain') {
+        g.lineStyle(px, 0xc4d4ea, 0.65);
+        g.lineBetween(x, y, x - d.vx * 0.03, y - d.vy * 0.03);
+      } else if (d.kind === 'hail') {
+        if (!d.bounced) {
+          g.lineStyle(px, 0xc8d2e0, 0.45);
+          g.lineBetween(x + px, y, x + px - d.vx * 0.025, y - d.vy * 0.025);
+        }
+        g.fillStyle(0x6c7688, 1).fillRect(x - px, y - px, px * 4, px * 4);
+        g.fillStyle(0xf4f8fc, 1).fillRect(x - px, y - px, px * 3, px * 3);
+      } else {
+        g.fillStyle(0xffffff, 0.9).fillRect(x, y, d.phase > 4 ? px * 3 : px * 2, d.phase > 4 ? px * 3 : px * 2);
+      }
+    }
+    if (alive < want) for (let i = 0; i < Math.min(12, want - alive); i++) spawn(null, true);
+    // Splashes: two droplets hopping out sideways.
+    g.fillStyle(0xd4e2f2, 0.8);
+    this.splashes = this.splashes.filter((s) => (s.t += dt) < 0.18);
+    for (const s of this.splashes) {
+      const k = s.t / 0.18;
+      const h = Math.sin(k * Math.PI) * 3;
+      g.fillRect(Math.round((s.x - 1 - k * 3) * 1.5) / 1.5, Math.round((s.y - h) * 1.5) / 1.5, px, px);
+      g.fillRect(Math.round((s.x + 1 + k * 3) * 1.5) / 1.5, Math.round((s.y - h) * 1.5) / 1.5, px, px);
+    }
+    // Lightning: a jagged bolt from the clouds to the hills plus a double flash of the whole scene.
+    const stormy = (kind === 'hail' && strength > 0.5) || (kind === 'rain' && strength > 0.95 && this.ctx.state.day.count % 3 === 0);
+    if (stormy && now >= this.nextBolt) {
+      this.nextBolt = now + 5000 + Math.random() * 9000;
+      let bx = 30 + Math.random() * (W - 60);
+      let by = 30;
+      const pts = [bx, by];
+      while (by < HORIZON - 6) {
+        bx += (Math.random() - 0.5) * 22;
+        by += 8 + Math.random() * 10;
+        pts.push(bx, Math.min(by, HORIZON - 6));
+      }
+      this.bolt = { pts, t: 0 };
+      this.flash.setAlpha(0.5);
+      this.time.delayedCall(140, () => this.flash.setAlpha(0.35));
+    }
+    if (this.flash.alpha > 0) this.flash.setAlpha(Math.max(0, this.flash.alpha - dt * 2.4));
+    if (this.bolt) {
+      this.bolt.t += dt;
+      if (this.bolt.t > 0.22) this.bolt = null;
+      else {
+        g.lineStyle(px * 2, 0xfff6c8, 1);
+        const p = this.bolt.pts;
+        for (let i = 2; i < p.length; i += 2) g.lineBetween(p[i - 2], p[i - 1], p[i], p[i + 1]);
+      }
+    }
   }
 
   /** Round to the render pixel grid (1/1.5 layout px) so moving sprites stay crisp. */

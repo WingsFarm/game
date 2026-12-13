@@ -7,6 +7,7 @@ import { STATION_TYPES } from '../config/stations';
 import { UPGRADES } from '../config/upgrades';
 import { GameState, Phase, PlotState, StationState, WorkerState } from './types';
 import { isRecipeLocked } from './unlocks';
+import { freshWeather } from './systems/weatherSystem';
 
 /** Bump when the save format changes incompatibly (and handle it in SaveManager). */
 export const SAVE_VERSION = 5;
@@ -27,6 +28,7 @@ export function createInitialState(now = Date.now()): GameState {
     nextId: 1,
     stats: { sold: 0, earned: 0 },
     day: { phase: 'day', time: 0, count: 1 },
+    weather: freshWeather(Date.now()),
     boost: { mult: 1, left: 0 },
   };
   for (const p of BALANCE.start.plots) addPlot(state, p.tree, p.stage);
