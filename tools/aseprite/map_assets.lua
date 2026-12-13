@@ -285,6 +285,22 @@ return function(W)
     end
     c:disc(11, 11, 6.6, 'orange'); c:disc(11, 11, 5.6, 'gold'); c:disc(10, 10, 3, 'cream'); c:px(8, 8, 'paper_lt')
   end)
+  add('map_sky', 'map_sun_big', 36, 36, nil, 'Sky sun: shaded disc with long and short rays (the game tints it orange near the horizon)', function(c)
+    local cx, cy = 18, 18
+    for i = 0, 15 do
+      local a = i * math.pi / 8
+      local r0, r1 = 13, (i % 2 == 0) and 17.2 or 15.2
+      for r = r0, r1, 0.5 do c:px(math.floor(cx + math.cos(a) * r), math.floor(cy + math.sin(a) * r), (r > r1 - 1) and 'orange' or 'gold') end
+    end
+    c:disc(cx, cy, 11.4, 'orange')
+    c:disc(cx, cy, 10.4, 'gold')
+    for y = 0, 35 do for x = 0, 35 do                      -- warmer lower-right crescent
+      local d = (x - cx) ^ 2 + (y - cy) ^ 2
+      if d < 10.4 ^ 2 and (x - cx) + (y - cy) > 7 then c:px(x, y, 'honey') end
+    end end
+    c:disc(cx - 3, cy - 3, 5.2, 'cream')
+    c:disc(cx - 4, cy - 4, 2.6, 'paper_lt')
+  end)
   add('map_sky', 'map_moon', 16, 16, nil, 'Crescent moon', function(c)
     c:disc(8, 8, 6.4, 'paper')
     for y = 0, 15 do for x = 0, 15 do if (x - 11) ^ 2 + (y - 6) ^ 2 < 30 then c:px(x, y, '.') end end end

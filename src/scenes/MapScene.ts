@@ -8,7 +8,7 @@ import { builtFloors, stationsIn } from '../core/GameState';
 import { formatClock, StockSampler, timeToFull } from '../core/storage';
 import { dayProgress } from '../core/systems/daySystem';
 import { Phase, WorkerState } from '../core/types';
-import { daylight, Daylight, mix, skyBand, skyTint } from '../render/daylight';
+import { daylight, Daylight, landGlow, mix, skyBand, skyTint } from '../render/daylight';
 import { createGroup } from '../render/shapes';
 import { createText, UIText } from '../render/text';
 import { onTap } from '../render/ui/input';
@@ -71,6 +71,8 @@ export class MapScene extends ScreenScene {
   private bands: Phaser.GameObjects.Rectangle[] = [];
   private stars: { r: Phaser.GameObjects.Rectangle; phase: number }[] = [];
   private sun: Phaser.GameObjects.Image | null = null;
+  /** Soft glow around the sun, bigger and warmer near the horizon. */
+  private halo: Phaser.GameObjects.Arc[] = [];
   private moon: Phaser.GameObjects.Image | null = null;
   private clouds: { img: Phaser.GameObjects.Image; speed: number }[] = [];
   private dark!: Phaser.GameObjects.Rectangle;
@@ -88,7 +90,7 @@ export class MapScene extends ScreenScene {
 
   private nextPuff = 0;
   private nextZ = 0;
-  private light: Daylight = { night: 0, warm: 0 };
+  private light: Daylight = { night: 0, warm: 0, dusk: false };
 
   constructor() {
     super('map');
@@ -104,6 +106,7 @@ export class MapScene extends ScreenScene {
     this.stars = [];
     this.clouds = [];
     this.lampGlows = [];
+    this.halo = [];
     this.sun = this.moon = this.saw = this.dayIcon = this.mountains = this.dayWindow = null;
     super.create();
   }
@@ -134,7 +137,8 @@ export class MapScene extends ScreenScene {
       this.stars.push({ r: this.add.rectangle(x, y, size, size, i % 5 === 0 ? 0xf3e2bd : 0xffffff).setOrigin(0, 0).setDepth(-9), phase: i * 1.7 });
     }
     if (!this.art) return;
-    this.sun = this.add.image(0, 0, MAP_ATLAS.key, 'map_sun').setScale(S).setDepth(-8);
+    this.halo = [44, 28].map((r) => this.add.circle(0, 0, r, 0xffd27a).setDepth(-8.5).setAlpha(0));
+    this.sun = this.add.image(0, 0, MAP_ATLAS.key, 'map_sun_big').setScale(S).setDepth(-8);
     this.moon = this.add.image(0, 0, MAP_ATLAS.key, 'map_moon').setScale(S).setDepth(-8);
     if (useProps(this)) {
       const spots: [number, number, string][] = [[40, 70, 'prop_cloud_a'], [170, 40, 'prop_cloud_b'], [260, 96, 'prop_cloud_a'], [110, 150, 'prop_cloud_b'], [320, 176, 'prop_cloud_b']];
@@ -323,9 +327,20 @@ export class MapScene extends ScreenScene {
     const p = dayProgress(state);
     const arc = (u: number, lift: number) => ({ x: 24 + u * (SCREEN.width - 48), y: HORIZON + 10 - Math.sin(Math.PI * u) * lift });
     if (this.sun) {
+      // Steady angular speed along an arc: climbs steeply out of the hills at sunrise, glides across
+      // at noon, sinks back behind them at sunset (it starts and ends just behind the mountain line).
       const up = state.day.phase === 'day';
-      const a = arc(p, HORIZON - 70);
-      this.sun.setVisible(up).setPosition(this.snap(a.x), this.snap(a.y));
+      const ang = Math.PI * p;
+      const x = SCREEN.width / 2 - Math.cos(ang) * 150;
+      const y = G - 46 - Math.sin(ang) * (G - 140);
+      const low = Math.max(0, 1 - Math.sin(ang) / 0.45); // 1 at the horizon, 0 once well up
+      this.sun.setVisible(up).setPosition(this.snap(x), this.snap(y)).setTint(mix(0xffffff, 0xff8a3a, low * 0.85));
+      this.halo.forEach((h, k) => {
+        h.setVisible(up).setPosition(x, y);
+        h.setFillStyle(mix(0xfff0b0, 0xff8a2a, low));
+        h.setScale(1 + low * (k === 0 ? 1.2 : 0.6));
+        h.setAlpha((k === 0 ? 0.07 : 0.15) + low * (k === 0 ? 0.09 : 0.12));
+      });
     }
     if (this.moon) {
       const a = arc(0.2 + 0.6 * p, HORIZON - 90);
@@ -338,10 +353,10 @@ export class MapScene extends ScreenScene {
       c.img.setTint(tint);
     }
     this.dark.setAlpha(night * 0.55);
-    this.warmth.setAlpha(warm * 0.12 * (1 - night * 0.6));
+    this.warmth.setFillStyle(landGlow(this.light)).setAlpha(warm * 0.2 * (1 - night * 0.6));
     const lit = Math.max(0, (night - 0.25) / 0.5);
     for (const g of this.lampGlows) g.setAlpha(Math.min(1, lit) * 0.22);
-    this.mountains?.setTint(mix(mix(0xd8e6f0, 0x56628c, night), 0xf0b8a0, warm * 0.5));
+    this.mountains?.setTint(mix(mix(0xd8e6f0, 0x56628c, night), this.light.dusk ? 0xf09a70 : 0xf0b8b0, warm * 0.6));
     this.dayWindow?.setFillStyle(skyBand(SKY_BANDS - 3, SKY_BANDS, this.light));
 
     // Windows: lit at night (workshop: built floors only), boards on unbuilt floors.

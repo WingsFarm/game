@@ -32,7 +32,7 @@
     "duration": 100
    },
    "map_pine": {
-    "frame": { "x": 147, "y": 41, "w": 20, "h": 34 },
+    "frame": { "x": 63, "y": 47, "w": 20, "h": 34 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 20, "h": 34 },
@@ -40,7 +40,7 @@
     "duration": 100
    },
    "map_pine_s": {
-    "frame": { "x": 63, "y": 47, "w": 14, "h": 24 },
+    "frame": { "x": 25, "y": 99, "w": 14, "h": 24 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 14, "h": 24 },
@@ -48,7 +48,7 @@
     "duration": 100
    },
    "map_stump": {
-    "frame": { "x": 183, "y": 77, "w": 10, "h": 6 },
+    "frame": { "x": 85, "y": 58, "w": 10, "h": 6 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 10, "h": 6 },
@@ -72,7 +72,7 @@
     "duration": 100
    },
    "map_grass": {
-    "frame": { "x": 169, "y": 65, "w": 16, "h": 10 },
+    "frame": { "x": 147, "y": 79, "w": 16, "h": 10 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 10 },
@@ -80,7 +80,7 @@
     "duration": 100
    },
    "map_path": {
-    "frame": { "x": 165, "y": 77, "w": 16, "h": 8 },
+    "frame": { "x": 1, "y": 123, "w": 16, "h": 8 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 8 },
@@ -88,7 +88,7 @@
     "duration": 100
    },
    "map_soil": {
-    "frame": { "x": 79, "y": 47, "w": 16, "h": 16 },
+    "frame": { "x": 41, "y": 99, "w": 16, "h": 16 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 16 },
@@ -96,7 +96,7 @@
     "duration": 100
    },
    "map_fence": {
-    "frame": { "x": 63, "y": 73, "w": 12, "h": 9 },
+    "frame": { "x": 85, "y": 47, "w": 12, "h": 9 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 12, "h": 9 },
@@ -104,7 +104,7 @@
     "duration": 100
    },
    "map_bush": {
-    "frame": { "x": 147, "y": 77, "w": 16, "h": 9 },
+    "frame": { "x": 165, "y": 79, "w": 16, "h": 9 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 9 },
@@ -112,7 +112,7 @@
     "duration": 100
    },
    "map_flowers": {
-    "frame": { "x": 77, "y": 83, "w": 12, "h": 5 },
+    "frame": { "x": 85, "y": 66, "w": 12, "h": 5 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 12, "h": 5 },
@@ -120,7 +120,7 @@
     "duration": 100
    },
    "map_rock": {
-    "frame": { "x": 1, "y": 99, "w": 10, "h": 6 },
+    "frame": { "x": 85, "y": 73, "w": 10, "h": 6 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 10, "h": 6 },
@@ -128,15 +128,23 @@
     "duration": 100
    },
    "map_sun": {
-    "frame": { "x": 169, "y": 41, "w": 22, "h": 22 },
+    "frame": { "x": 1, "y": 99, "w": 22, "h": 22 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 22, "h": 22 },
     "sourceSize": { "w": 22, "h": 22 },
     "duration": 100
    },
+   "map_sun_big": {
+    "frame": { "x": 147, "y": 41, "w": 36, "h": 36 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 36, "h": 36 },
+    "sourceSize": { "w": 36, "h": 36 },
+    "duration": 100
+   },
    "map_moon": {
-    "frame": { "x": 79, "y": 65, "w": 16, "h": 16 },
+    "frame": { "x": 41, "y": 117, "w": 16, "h": 16 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 16, "h": 16 },

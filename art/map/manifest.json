@@ -16,6 +16,7 @@
   {"name": "map_flowers", "group": "map_land", "desc": "Flower patch"},
   {"name": "map_rock", "group": "map_land", "desc": "Mossy rock"},
   {"name": "map_sun", "group": "map_sky", "desc": "Sun with rays"},
+  {"name": "map_sun_big", "group": "map_sky", "desc": "Sky sun: shaded disc with long and short rays (the game tints it orange near the horizon)"},
   {"name": "map_moon", "group": "map_sky", "desc": "Crescent moon"},
   {"name": "map_mountains", "group": "map_sky", "desc": "Distant snowy mountains (tiles horizontally; tinted by the time of day)"},
   {"name": "map_hills_far", "group": "map_sky", "desc": "Far hills (tiles horizontally; tinted by the time of day)"},
