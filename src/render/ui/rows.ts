@@ -7,7 +7,7 @@ import { UpgradeDef } from '../../config/upgrades';
 import { findStation } from '../../core/GameState';
 import { stationSpeed } from '../../core/stats';
 import { currentRecipe } from '../../core/systems/stationSystem';
-import { isRecipeLocked, recipeUnlock } from '../../core/unlocks';
+import { isRecipeLocked, recipeInputsMissing, recipeUnlock } from '../../core/unlocks';
 import {
   canBuy,
   canBuyStation,
@@ -273,6 +273,16 @@ export function recipeListRow(
         button.setStyle(chosen ? 'active' : 'secondary').setEnabled(true);
       }
       name.setColor(locked ? COLORS.muted : TEXT_STYLE.color);
+      // Unlock order: say which material has to be unlocked first (button is disabled then).
+      const missing = locked ? recipeInputsMissing(state, r) : [];
+      time.setText(missing.length ? `${r.time}s · needs ${missing.map((m) => RESOURCE_BY_ID[m]?.name ?? m).join(', ')}` : `${r.time}s`);
+      time.setColor(missing.length ? '#f2c94c' : COLORS.muted);
     },
   };
+}
+
+/** Section title inside a list (e.g. "Parts" / "Furniture" in the workbench pop-up). */
+export function sectionRow(scene: Phaser.Scene, y: number, label: string): Row {
+  const t = createText(scene, PAD + 2, y + 6, label, '#f2c94c');
+  return { height: 22, objects: [t], update: () => {} };
 }

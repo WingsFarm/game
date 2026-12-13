@@ -40,6 +40,7 @@ export const RESOURCES: ResourceDef[] = [
   { id: 'dresser', name: 'Dresser', color: 0x7a4a2a, kind: 'product' },
   { id: 'cabinet', name: 'Cabinet', color: 0x5e3d22, kind: 'product' },
   { id: 'roofKit', name: 'Roof Kit', color: 0x7d5a3c, kind: 'product' },
+  { id: 'picnicTable', name: 'Picnic Table', color: 0x6a4428, kind: 'product' },
 ];
 
 export const RESOURCE_BY_ID: Record<string, ResourceDef> = Object.fromEntries(RESOURCES.map((r) => [r.id, r]));
@@ -49,5 +50,5 @@ export const RESOURCE_GROUPS: { kind: ResourceKind; label: string }[] = [
   { kind: 'log', label: 'Logs' },
   { kind: 'material', label: 'Boards' },
   { kind: 'part', label: 'Parts' },
-  { kind: 'product', label: 'Goods' },
+  { kind: 'product', label: 'Furniture' },
 ];

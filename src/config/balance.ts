@@ -97,42 +97,45 @@ export const BALANCE = {
     oakBeam: recipe({ oakLog: 2 }, { beam: 2 }, 4, 3500),
     veneer: recipe({ oakLog: 1 }, { veneer: 6 }, 6, 5000),
     sleeper: recipe({ oakLog: 4 }, { sleeper: 1 }, 8, 8000),
-    // Part bench (workshop): the three chair parts are free.
+    // Workbench parts: made from sawmill materials. Each unlock costs a bit more than the saw recipe
+    // it needs, and can't be bought before it (core/unlocks.ts recipeInputsMissing).
     leg: recipe({ board: 1 }, { leg: 2 }, 1.5),
     seat: recipe({ board: 1 }, { seat: 1 }, 2),
     backrest: recipe({ board: 1 }, { backrest: 1 }, 2),
-    tableTop: recipe({ board: 3 }, { tableTop: 1 }, 4, 300),
-    slatBackrest: recipe({ slat: 3 }, { backrest: 1 }, 1.5, 500),
-    spindle: recipe({ dowel: 2 }, { spindle: 1 }, 2, 800),
-    shelf: recipe({ board: 2 }, { shelf: 1 }, 3, 1200),
-    drawer: recipe({ board: 2, veneer: 1 }, { drawer: 1 }, 4, 2000),
-    frame: recipe({ beam: 2 }, { frame: 1 }, 4, 3000),
-    panel: recipe({ veneer: 2, board: 1 }, { panel: 1 }, 5, 4500),
-    // Assembly (workshop): products the truck sells.
+    tableTop: recipe({ board: 2, beam: 1 }, { tableTop: 1 }, 4, 600), // after Beam (400)
+    slatBackrest: recipe({ slat: 3 }, { backrest: 1 }, 1.5, 900), // after Slats (700)
+    shelf: recipe({ board: 2 }, { shelf: 1 }, 3, 1300),
+    spindle: recipe({ dowel: 2 }, { spindle: 1 }, 2, 1900), // after Dowels (1600)
+    frame: recipe({ beam: 2 }, { frame: 1 }, 4, 2800),
+    drawer: recipe({ board: 2, veneer: 1 }, { drawer: 1 }, 4, 5500), // after Veneer (5000)
+    panel: recipe({ veneer: 2, board: 1 }, { panel: 1 }, 5, 6500),
+    // Workbench furniture: parts + materials, sold by the truck. Each comes after its parts.
     chair: recipe({ leg: 4, seat: 1, backrest: 1 }, { chair: 1 }, 3),
-    stool: recipe({ leg: 3, seat: 1 }, { stool: 1 }, 2.5, 300),
-    table: recipe({ leg: 4, tableTop: 1 }, { table: 1 }, 5, 800),
-    bench: recipe({ leg: 4, slat: 4 }, { bench: 1 }, 4, 1200),
-    rockingChair: recipe({ leg: 4, seat: 1, backrest: 1, spindle: 4 }, { rockingChair: 1 }, 6, 2000),
-    bookshelf: recipe({ frame: 1, shelf: 3 }, { bookshelf: 1 }, 6, 3000),
-    fence: recipe({ post: 4, slat: 6 }, { fence: 1 }, 5, 4000),
-    dresser: recipe({ frame: 1, drawer: 3 }, { dresser: 1 }, 8, 6000),
-    cabinet: recipe({ frame: 1, panel: 2, shelf: 1 }, { cabinet: 1 }, 8, 8000),
-    roofKit: recipe({ beam: 2, shingle: 20 }, { roofKit: 1 }, 8, 10000),
+    stool: recipe({ leg: 3, seat: 1 }, { stool: 1 }, 2.5, 150),
+    table: recipe({ leg: 4, tableTop: 1 }, { table: 1 }, 5, 900),
+    bench: recipe({ leg: 4, slat: 4 }, { bench: 1 }, 4, 1000),
+    fence: recipe({ post: 4, slat: 6 }, { fence: 1 }, 5, 1500), // after Fence Post (1100)
+    rockingChair: recipe({ leg: 4, seat: 1, backrest: 1, spindle: 4 }, { rockingChair: 1 }, 6, 2600),
+    roofKit: recipe({ beam: 2, shingle: 20 }, { roofKit: 1 }, 8, 3000), // after Shingles (2400)
+    bookshelf: recipe({ frame: 1, shelf: 3 }, { bookshelf: 1 }, 6, 4000),
+    dresser: recipe({ frame: 1, drawer: 3 }, { dresser: 1 }, 8, 7500),
+    cabinet: recipe({ frame: 1, panel: 2, shelf: 1 }, { cabinet: 1 }, 8, 9000),
+    picnicTable: recipe({ sleeper: 2, tableTop: 1 }, { picnicTable: 1 }, 6, 10000), // after Sleeper (8000)
   },
 
   /** Coins per unit when the truck sells it. */
   products: {
     chair: { price: 16 },
     stool: { price: 10 },
-    table: { price: 30 },
-    bench: { price: 26 },
-    rockingChair: { price: 45 },
+    table: { price: 34 },
+    bench: { price: 24 },
+    fence: { price: 50 },
+    rockingChair: { price: 42 },
+    roofKit: { price: 80 },
     bookshelf: { price: 60 },
-    fence: { price: 55 },
     dresser: { price: 110 },
     cabinet: { price: 130 },
-    roofKit: { price: 150 },
+    picnicTable: { price: 120 },
   },
 
   /** The delivery truck sells up to `load` products from the warehouse every `interval` seconds. */

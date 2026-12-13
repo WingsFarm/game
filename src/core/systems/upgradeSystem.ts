@@ -2,6 +2,7 @@ import { BALANCE } from '../../config/balance';
 import { UPGRADE_BY_ID, UpgradeDef } from '../../config/upgrades';
 import { addPlot, addWorker, applyRoles, buildNextFloor, buildNextStation, findStation, freePlotSlot, unbuiltSlots } from '../GameState';
 import { GameState, StationState } from '../types';
+import { recipeUnlockReady } from '../unlocks';
 
 export const getLevel = (state: GameState, id: string) => state.upgrades[id] ?? 0;
 
@@ -19,6 +20,7 @@ export function hasRoom(state: GameState, def: UpgradeDef): boolean {
   const e = def.effect;
   if (e.type === 'addPlot') return freePlotSlot(state) >= 0;
   if (e.type === 'addStation' || e.type === 'addFloor') return unbuiltSlots(state, e.building) > 0;
+  if (e.type === 'unlockRecipe') return recipeUnlockReady(state, e.recipe);
   return true;
 }
 

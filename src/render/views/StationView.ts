@@ -144,7 +144,7 @@ export class StationView {
       parts.push(scene.add.circle(0, -14, 9, look.tool).setStrokeStyle(2, 0x6d727c));
       this.blade = { x: 0, y: -14, r: 9 };
     }
-    else if (type === 'part') parts.push(scene.add.rectangle(10, -14, 14, 8, look.tool).setOrigin(0.5, 1), scene.add.rectangle(-12, -14, 10, 4, 0xe0bd85).setOrigin(0.5, 1));
+    else if (type === 'bench') parts.push(scene.add.rectangle(10, -14, 14, 8, look.tool).setOrigin(0.5, 1), scene.add.rectangle(-12, -14, 10, 4, 0xe0bd85).setOrigin(0.5, 1));
     else parts.push(scene.add.rectangle(0, -14, 14, 3, look.tool).setOrigin(0.5, 1), scene.add.rectangle(-6, -17, 3, 12, look.tool).setOrigin(0.5, 1));
     return parts;
   }
@@ -165,18 +165,21 @@ export class StationView {
       else p.setFillStyle(on ? 0x5fcf5f : 0x333333);
     });
     const running = st.job !== null;
+    // Furniture is assembled (fades in, no shavings); parts are worked whole and throw shavings.
+    const out = r ? Object.keys(r.output)[0] : '';
+    const product = RESOURCE_BY_ID[out]?.kind === 'product';
     if (this.piece && this.art?.pieces) {
       this.piece.setVisible(running);
       if (running && r) {
-        const out = Object.keys(r.output)[0];
-        this.piece.setFrame(this.art.pieces[out] ?? this.art.pieces.default);
-        // Assembly: the product fades in as it is put together. Both: a 1px hammer-tap bob.
-        if (this.art.buildUp) this.piece.setAlpha(0.35 + 0.65 * jobProgress(st));
+        const pieces = this.art.pieces;
+        this.piece.setFrame(pieces[out] ?? (product ? pieces.defaultProduct : undefined) ?? pieces.default);
+        // A 1px hammer-tap bob either way.
+        this.piece.setAlpha(this.art.buildUp && product ? 0.35 + 0.65 * jobProgress(st) : 1);
         const tap = Math.floor(this.scene.time.now / 220) % 3 === 0;
         this.piece.y = this.pieceY - (tap ? INSIDE_SCALE : 0);
       }
     }
-    const throwsDust = this.blade && (this.auto || this.art?.shavings);
+    const throwsDust = this.blade && (this.auto || this.art?.shavings) && !(this.art?.shavings && product);
     if (running && throwsDust && this.blade && this.scene.time.now >= this.nextDust) {
       this.nextDust = this.scene.time.now + (this.auto && !this.art?.shavings ? DUST_EVERY_MS : DUST_EVERY_MS * 2.5);
       this.dust(this.blade);

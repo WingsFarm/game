@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
 import { BALANCE } from '../config/balance';
 import { BUILDINGS, stationSlots } from '../config/buildings';
-import { recipesFor } from '../config/recipes';
-import { RESOURCE_GROUPS, RESOURCES } from '../config/resources';
+import { RecipeDef, recipesFor } from '../config/recipes';
+import { RESOURCE_BY_ID, RESOURCE_GROUPS, RESOURCES } from '../config/resources';
 import { ROLES } from '../config/roles';
 import { NAV, RES, SCREEN } from '../config/screens';
 import { STATION_TYPES } from '../config/stations';
@@ -20,7 +20,7 @@ import { GameContext, getContext } from '../GameContext';
 import { createText, UIText } from '../render/text';
 import { Button, makeButton } from '../render/ui/Button';
 import { icon, PAPER_TEXT, panel, useArt } from '../render/ui/skin';
-import { currentRecipeRow, recipeListRow, recipeRow, roleRow, Row, stationUpgradeRow, textRow, upgradeRow } from '../render/ui/rows';
+import { currentRecipeRow, recipeListRow, recipeRow, roleRow, Row, sectionRow, stationUpgradeRow, textRow, upgradeRow } from '../render/ui/rows';
 import { statusText } from '../render/views/StationView';
 import { COLORS, KIND_ICONS, NAV_ICONS } from '../render/visuals';
 import { layoutCamera, layoutPoint } from '../render/resolution';
@@ -266,9 +266,16 @@ export class HudScene extends Phaser.Scene {
         // Pop-up list: every recipe with its input -> output, locked ones show their price.
         scrollFrom = y;
         maxH = SCREEN.sheet.listMaxH;
-        for (const r of recipesFor(st.type)) {
-          const unlock = recipeUnlock(r.id);
-          add(recipeListRow(this, y, W, st.id, r, () => setRecipe(this.ctx.state, st.id, r.id) && this.ctx.save(), () => unlock && this.buy(unlock.id)));
+        // Grouped by what they make (workbench: Parts, then Furniture); one group gets no title.
+        const kindOf = (r: RecipeDef) => RESOURCE_BY_ID[Object.keys(r.output)[0]]?.kind;
+        const list = recipesFor(st.type);
+        const kinds = RESOURCE_GROUPS.filter((g) => list.some((r) => kindOf(r) === g.kind));
+        for (const g of kinds) {
+          if (kinds.length > 1) add(sectionRow(this, y, g.label));
+          for (const r of list.filter((x) => kindOf(x) === g.kind)) {
+            const unlock = recipeUnlock(r.id);
+            add(recipeListRow(this, y, W, st.id, r, () => setRecipe(this.ctx.state, st.id, r.id) && this.ctx.save(), () => unlock && this.buy(unlock.id)));
+          }
         }
       } else if (type.choosable) {
         add(recipeRow(this, y, W, state, st.id, st.type, (r) => setRecipe(this.ctx.state, st.id, r) && this.ctx.save()));

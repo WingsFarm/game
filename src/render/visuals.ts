@@ -67,8 +67,7 @@ export const INTERIOR_COLORS = {
 /** Station looks per station type: bench + a part that says what it does. */
 export const STATION_LOOK: Record<string, { bench: number; tool: number }> = {
   saw: { bench: 0x8a8f99, tool: 0xd8dce4 },
-  part: { bench: 0x9a6b3a, tool: 0x6d727c },
-  assembly: { bench: 0x7a5230, tool: 0xa8552f },
+  bench: { bench: 0x9a6b3a, tool: 0x6d727c },
 };
 
 /**
@@ -118,11 +117,14 @@ export interface StationArt {
   stand: number;
   /** Art px from the bench image's top down to its work surface (where pieces sit). */
   topDy?: number;
-  /** While a job runs: the piece on the bench, by the recipe's output (missing ids use 'default'). */
+  /**
+   * While a job runs: the piece on the bench, by the recipe's output. Missing ids use
+   * 'defaultProduct' for products and 'default' for everything else.
+   */
   pieces?: Record<string, string>;
-  /** Pieces fade in with job progress (assembly) instead of showing whole (part bench). */
+  /** Products fade in with job progress (being put together); parts show whole. */
   buildUp?: boolean;
-  /** Throw wood shavings off the piece while working. */
+  /** Throw wood shavings off the piece while making a part (not while assembling furniture). */
   shavings?: boolean;
 }
 export const STATION_ART: Record<string, StationArt> = {
@@ -132,19 +134,22 @@ export const STATION_ART: Record<string, StationArt> = {
     feed: 'prop_log_side',
     stand: 48,
   },
-  part: {
+  bench: {
     bench: 'prop_ws_bench',
     stand: 48,
     topDy: 10,
     shavings: true,
-    pieces: { leg: 'prop_piece_leg', seat: 'prop_piece_seat', backrest: 'prop_piece_backrest', default: 'prop_piece_seat' },
-  },
-  assembly: {
-    bench: 'prop_ws_table',
-    stand: 48,
-    topDy: 0,
     buildUp: true,
-    pieces: { chair: 'prop_build_chair', stool: 'prop_build_stool', table: 'prop_build_table', default: 'prop_build_chair' },
+    pieces: {
+      leg: 'prop_piece_leg',
+      seat: 'prop_piece_seat',
+      backrest: 'prop_piece_backrest',
+      chair: 'prop_build_chair',
+      stool: 'prop_build_stool',
+      table: 'prop_build_table',
+      default: 'prop_piece_seat',
+      defaultProduct: 'prop_build_chair',
+    },
   },
 };
 

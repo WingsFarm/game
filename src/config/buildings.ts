@@ -29,11 +29,12 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     id: 'workshop',
     name: 'Workshop',
     kind: 'processor',
+    // Every slot is a general Workbench: the player picks a part or a piece of furniture per bench.
     floors: [
-      ['part', 'assembly'],
-      ['part', 'part', 'part'],
-      ['part', 'part', 'assembly'],
-      ['part', 'part', 'assembly'],
+      ['bench', 'bench'],
+      ['bench', 'bench', 'bench'],
+      ['bench', 'bench', 'bench'],
+      ['bench', 'bench', 'bench'],
     ],
     startStations: 2,
     dockCapacity: BALANCE.dockCapacity.workshop,

@@ -1,4 +1,6 @@
 import { stationSlots } from '../config/buildings';
+import { RECIPE_BY_ID } from '../config/recipes';
+import { STATION_TYPES } from '../config/stations';
 import { PLOT_SLOTS } from '../config/layout';
 import { TREES } from '../config/trees';
 import { applyRoles, createInitialState, SAVE_VERSION } from '../core/GameState';
@@ -61,8 +63,16 @@ function migrate(saved: Partial<GameState>): GameState {
     // Drop entries whose tree type / slot / station slot no longer exists in config.
     plots: Array.isArray(saved.plots) ? saved.plots.filter((p) => TREES[p.tree] && p.slot < PLOT_SLOTS.length) : fresh.plots,
     buildings,
+    // A slot whose station type changed (part bench / assembly -> workbench) keeps its station as the new type.
     stations: Array.isArray(saved.stations)
-      ? saved.stations.filter((s) => buildings[s.building] && stationSlots(s.building)[s.slot]?.type === s.type)
+      ? saved.stations
+          .filter((s) => buildings[s.building] && stationSlots(s.building)[s.slot])
+          .map((s) => {
+            const type = stationSlots(s.building)[s.slot].type;
+            if (type === s.type) return s;
+            const recipe = s.recipe && RECIPE_BY_ID[s.recipe]?.station === type ? s.recipe : (STATION_TYPES[type].defaultRecipe ?? null);
+            return { ...s, type, recipe, job: null, workers: [] };
+          })
       : fresh.stations,
     stock: { ...saved.stock },
     truck: { ...fresh.truck, ...saved.truck },

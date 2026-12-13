@@ -2,9 +2,11 @@ import { BALANCE } from '../config/balance';
 import { BUILDINGS, stationSlots, STORAGE_ID } from '../config/buildings';
 import { mapDoorX, PLOT_SLOTS } from '../config/layout';
 import { ROLES } from '../config/roles';
+import { recipesFor } from '../config/recipes';
 import { STATION_TYPES } from '../config/stations';
 import { UPGRADES } from '../config/upgrades';
 import { GameState, Phase, PlotState, StationState, WorkerState } from './types';
+import { isRecipeLocked } from './unlocks';
 
 /** Bump when the save format changes incompatibly (and handle it in SaveManager). */
 export const SAVE_VERSION = 5;
@@ -82,13 +84,25 @@ export function buildNextStation(state: GameState, building: string): StationSta
     building,
     type,
     slot,
-    recipe: STATION_TYPES[type].defaultRecipe ?? null,
+    recipe: firstFreeRecipe(state, building, type),
     job: null,
     workers: [],
     level: 0,
   };
   state.stations.push(station);
   return station;
+}
+
+/**
+ * Recipe for a new choosable station: the first unlocked one nobody else in the building makes
+ * (a fresh workshop starts on Legs + Seat, the next bench takes Backrest, then Chair...).
+ */
+function firstFreeRecipe(state: GameState, building: string, type: string): string | null {
+  const def = STATION_TYPES[type];
+  if (!def.choosable) return def.defaultRecipe ?? null;
+  const used = new Set(stationsIn(state, building).map((s) => s.recipe));
+  const free = recipesFor(type).find((r) => !isRecipeLocked(state, r) && !used.has(r.id));
+  return free?.id ?? def.defaultRecipe ?? null;
 }
 
 /** Build every remaining slot up to the end of the next floor. */

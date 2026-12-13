@@ -16,6 +16,5 @@ export interface StationTypeDef {
 
 export const STATION_TYPES: Record<string, StationTypeDef> = {
   saw: { id: 'saw', name: 'Saw', task: 'operate', slots: 0, auto: true, choosable: true, defaultRecipe: 'board' },
-  part: { id: 'part', name: 'Part Bench', task: 'operate', slots: 0, auto: true, choosable: true, defaultRecipe: 'leg' },
-  assembly: { id: 'assembly', name: 'Assembly', task: 'assemble', slots: 0, auto: true, choosable: true, defaultRecipe: 'chair' },
+  bench: { id: 'bench', name: 'Workbench', task: 'operate', slots: 0, auto: true, choosable: true, defaultRecipe: 'leg' },
 };

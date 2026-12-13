@@ -1,5 +1,6 @@
 import { isLockedResource } from '../config/products';
-import { RecipeDef, RECIPES } from '../config/recipes';
+import { RECIPE_BY_ID, RecipeDef, RECIPES } from '../config/recipes';
+import { TREES } from '../config/trees';
 import { UPGRADES } from '../config/upgrades';
 import { GameState } from './types';
 
@@ -14,9 +15,23 @@ export function isRecipeLocked(state: GameState, r: RecipeDef): boolean {
   return !!u && (state.upgrades[u.id] ?? 0) < 1;
 }
 
-/** A resource exists in play when nothing makes it (logs) or an unlocked recipe makes it. */
+/**
+ * A resource exists in play when an unlocked recipe makes it, or (logs) when a plot grows it.
+ * Anything else nothing makes is always available.
+ */
 export function isResourceUnlocked(state: GameState, resource: string): boolean {
   if (isLockedResource(resource)) return false;
   const makers = RECIPES.filter((r) => resource in r.output);
-  return makers.length === 0 || makers.some((r) => !isRecipeLocked(state, r));
+  if (makers.length) return makers.some((r) => !isRecipeLocked(state, r));
+  const isLog = Object.values(TREES).some((t) => t.log === resource);
+  return !isLog || state.plots.some((p) => TREES[p.tree].log === resource) || (state.stock[resource] ?? 0) > 0;
 }
+
+/** Inputs of a recipe nothing unlocked can make yet: unlock those first (e.g. Beam before Table Top). */
+export const recipeInputsMissing = (state: GameState, r: RecipeDef) => Object.keys(r.input).filter((res) => !isResourceUnlocked(state, res));
+
+/** For an unlockRecipe upgrade: may it be bought (every input is already in play)? */
+export const recipeUnlockReady = (state: GameState, recipeId: string) => {
+  const r = RECIPE_BY_ID[recipeId];
+  return !r || recipeInputsMissing(state, r).length === 0;
+};
