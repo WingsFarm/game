@@ -6,8 +6,11 @@
 export const RES = 1.5;
 
 /**
- * Portrait screen layout (9:16), in layout pixels. Scale.FIT letterboxes it on other shapes.
- * Every screen shares the same top bar, bottom nav and bottom-sheet style.
+ * Portrait screen layout, in layout pixels: 360 wide, 640 tall by design (9:16). On taller phones
+ * the height grows at boot (fitScreenHeight) so there are no black bars: the view between the top
+ * bar and the nav gets taller and the nav stays at the bottom. Read SCREEN.height / view.h /
+ * nav.y at runtime (they change before any scene is created); DESIGN_VIEW_H is the fixed 560 the
+ * fixed-layout screens are drawn for. Every screen shares the same top bar, bottom nav and sheets.
  */
 export const SCREEN = {
   width: 360,
@@ -21,6 +24,19 @@ export const SCREEN = {
   sheet: { maxH: 430, rowH: 32, pad: 6, listMaxH: 300 },
   button: { w: 60, h: 24 },
 };
+
+/** View height the fixed-layout screens (Base, Forest, House) are drawn for; extra height goes above. */
+export const DESIGN_VIEW_H = 560;
+/** Tallest layout we stretch to (about 9:20.5); taller windows letterbox. */
+export const MAX_SCREEN_H = 820;
+
+/** Set the layout height (640..MAX_SCREEN_H, even so the canvas stays whole pixels). Call once, at boot. */
+export function fitScreenHeight(h: number) {
+  const height = Math.max(640, Math.min(MAX_SCREEN_H, Math.floor(h / 2) * 2));
+  SCREEN.height = height;
+  SCREEN.nav.y = height - SCREEN.nav.h;
+  SCREEN.view.h = SCREEN.nav.y - SCREEN.view.y;
+}
 
 /**
  * Bottom nav: screen id -> label. 'map' is the Base street (scene key kept), 'city' the orders screen,

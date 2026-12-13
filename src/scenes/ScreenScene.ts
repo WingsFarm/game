@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { INSIDE_SCALE } from '../config/layout';
-import { SCREEN } from '../config/screens';
+import { DESIGN_VIEW_H, SCREEN } from '../config/screens';
 import { WorkerState } from '../core/types';
 import { GameContext, getContext } from '../GameContext';
 import { isBlocked } from '../render/ui/input';
@@ -15,8 +15,12 @@ import { layoutCamera, layoutPoint } from '../render/resolution';
  */
 export abstract class ScreenScene extends Phaser.Scene {
   protected ctx!: GameContext;
-  /** World height of this screen (scrolls if taller than the view). */
-  protected worldH: number = SCREEN.view.h;
+  /**
+   * World height of this screen: scrolls if taller than the view. Shorter (fixed-layout screens drawn
+   * for DESIGN_VIEW_H on a tall phone): bottom-aligned, the camera shows extra space above y 0, which
+   * the scene fills (sky, wall) from viewTop().
+   */
+  protected worldH: number = DESIGN_VIEW_H;
   protected workerScale = INSIDE_SCALE;
   private workerViews = new Map<number, WorkerView>();
   private firstSync = true;
@@ -29,7 +33,7 @@ export abstract class ScreenScene extends Phaser.Scene {
     layoutCamera(cam, SCREEN.view);
     cam.setBackgroundColor(COLORS.sky);
     this.build();
-    cam.setBounds(0, 0, SCREEN.width, Math.max(this.worldH, SCREEN.view.h));
+    cam.setBounds(0, this.viewTop(), SCREEN.width, Math.max(this.worldH, SCREEN.view.h));
     cam.scrollY = this.worldH; // clamped: start at the bottom (ground floor)
     if (this.worldH > SCREEN.view.h) this.setupScroll();
   }
@@ -37,6 +41,11 @@ export abstract class ScreenScene extends Phaser.Scene {
   update(_time: number, deltaMs: number) {
     this.refresh();
     this.syncWorkers(deltaMs / 1000);
+  }
+
+  /** Top of the visible world when the view is taller than the world (negative), else 0. */
+  protected viewTop() {
+    return Math.min(0, this.worldH - SCREEN.view.h);
   }
 
   /** Create the static scene and views. */

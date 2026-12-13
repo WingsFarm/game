@@ -20,16 +20,18 @@ import { ScreenScene } from './ScreenScene';
 import { VillageCrowd } from '../render/views/VillageCrowd';
 
 const W = SCREEN.width;
-const STREET_Y = 172; // ground line of the city street
-const BOARD_Y = 186;
-const CARD_Y = BOARD_Y + 30;
+/** Street ground line the village art was laid out for; the street moves down on taller views. */
+const DESIGN_STREET_Y = 172;
 const CARD_H = 62;
-const CARD_GAP = 5;
-const CARD_X = 14;
+const CARD_GAP = 6; // even: keeps the board on whole render pixels
+const CARD_X = 16;
 const CARD_W = W - 2 * CARD_X;
+/** Notice board: header strip above the cards, frame around them. */
+const BOARD_HEAD = 30;
+const BOARD_PAD = 8;
+/** The street block (sky, hills, houses, road) gets at most this share of the view. */
+const STREET_SHARE = 0.5;
 
-/** Back row of the village street (houses peeking over the front row). */
-const BACK_Y = STREET_Y - 20;
 /**
  * The village grows with the City level: each lot shows the building of the highest stage reached
  * (minLevel, VILLAGE_ART key). Front lots stand on the street, back lots behind them.
@@ -79,6 +81,12 @@ export class CityScene extends ScreenScene {
   /** Village street objects, rebuilt when the City level changes. */
   private street: Phaser.GameObjects.GameObject[] = [];
   private streetLevel = 0;
+  /** Layout, from the view height and the number of order slots (see layout()). */
+  private streetY = DESIGN_STREET_Y;
+  private backY = DESIGN_STREET_Y - 20;
+  private boardY = DESIGN_STREET_Y + 14;
+  private cardY = DESIGN_STREET_Y + 44;
+  private slots = 0;
   /** Villagers walking the street (front: on the cobbles; back: the lane behind the front row). */
   private crowd!: VillageCrowd;
 
@@ -87,6 +95,7 @@ export class CityScene extends ScreenScene {
   }
 
   protected build() {
+    this.layout();
     this.art = useArt(this);
     this.cards = [];
     this.empties = [];
@@ -97,10 +106,36 @@ export class CityScene extends ScreenScene {
     cityOpened(this.ctx.state);
     this.ctx.save();
     this.buildStreet();
-    this.crowd = new VillageCrowd(this, { y: STREET_Y + 10, depth: -5 }, { y: BACK_Y + 4, depth: -7 }, W);
+    // Lanes: the cobbles, the lane behind the front row, and the green (if there is room for one).
+    const greenH = this.boardY - (this.streetY + 18);
+    const green = greenH >= 40 ? { y: this.streetY + 18 + Math.round(greenH * 0.55), depth: -4 } : undefined;
+    this.crowd = new VillageCrowd(this, { y: this.streetY + 10, depth: -5 }, { y: this.backY + 4, depth: -7 }, W, green);
     if (useProps(this)) this.crowd.populate(this.ctx.state.city.level);
     this.buildHeader();
     this.buildBoard();
+  }
+
+  create() {
+    super.create();
+    this.cameras.main.scrollY = -1e6; // a long board scrolls; start at the top (the bounds clamp it)
+  }
+
+  /**
+   * Notice board at the bottom, sized to its order slots; the street block (village, sky) fills the
+   * rest, up to STREET_SHARE of the view, with a village green between the road and the board. If
+   * the board doesn't fit, the screen scrolls.
+   */
+  private layout() {
+    this.slots = orderSlots(this.ctx.state);
+    const viewH = SCREEN.view.h;
+    const boardH = BOARD_HEAD + this.slots * (CARD_H + CARD_GAP) + BOARD_PAD;
+    this.worldH = Math.max(viewH, DESIGN_STREET_Y + 14 + boardH + 8);
+    const boardY = this.worldH - 8 - boardH;
+    // Even, so tiles start on a whole render pixel (RES 1.5) and don't bleed at their seams.
+    this.streetY = Math.max(DESIGN_STREET_Y, Math.min(boardY - 14, Math.floor((viewH * STREET_SHARE) / 2) * 2));
+    this.backY = this.streetY - 20;
+    this.boardY = boardY;
+    this.cardY = boardY + BOARD_HEAD;
   }
 
   protected workerSpot(_w: WorkerState): WorkerSpot | null {
@@ -112,17 +147,35 @@ export class CityScene extends ScreenScene {
   /** Static backdrop: hills with scenery trees, the back lane and the cobbled street (all behind the board). */
   private buildStreet() {
     const D = -10;
-    this.add.ellipse(80, 128, 320, 90, COLORS.hill).setAlpha(0.55).setDepth(D);
-    this.add.ellipse(300, 120, 280, 100, COLORS.hill).setAlpha(0.55).setDepth(D);
-    this.add.rectangle(0, 136, W, STREET_Y - 136, COLORS.hill).setOrigin(0, 0).setDepth(D);
-    this.add.rectangle(0, STREET_Y, W, SCREEN.view.h - STREET_Y, 0x605d62).setOrigin(0, 0).setDepth(D);
+    const dy = this.streetY - DESIGN_STREET_Y;
+    const roadB = this.streetY + 18;
+    this.add.ellipse(80, 128 + dy, 320, 90, COLORS.hill).setAlpha(0.55).setDepth(D);
+    this.add.ellipse(300, 120 + dy, 280, 100, COLORS.hill).setAlpha(0.55).setDepth(D);
+    this.add.rectangle(0, 136 + dy, W, this.streetY - 136 - dy, COLORS.hill).setOrigin(0, 0).setDepth(D);
+    // The village green under the road, down to the bottom (the notice board stands on it).
+    this.add.rectangle(0, this.streetY, W, this.worldH - this.streetY, COLORS.meadow).setOrigin(0, 0).setDepth(D);
     if (useProps(this)) {
+      // Clouds in the sky above the header.
+      const sky = this.streetY - 60;
+      const clouds: [number, number, number][] = [[70, 0.45, 0], [250, 0.3, 1], [320, 0.62, 0]];
+      clouds.forEach(([x, f, k], i) => {
+        if (sky < 70) return;
+        const c = propImage(this, x, Math.round(44 + (sky - 44) * f), FOREST_ART.clouds[k]).setDepth(D);
+        this.tweens.add({ targets: c, x: x + 16, duration: 9000 + i * 1700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      });
       const far: [number, number][] = [[14, 124], [40, 118], [132, 128], [154, 122], [226, 120], [290, 116], [318, 122], [350, 126]];
-      far.forEach(([x, y], i) => propImage(this, x, y, FOREST_ART.scenery[i % 2]).setOrigin(0.5, 1).setDepth(D + 0.1));
-      propTile(this, 0, BACK_Y - 6, W, 12, FOREST_ART.grass, D + 0.2);
-      propTile(this, 0, STREET_Y - 2, W, 20, VILLAGE_ART.road, D + 3);
+      far.forEach(([x, y], i) => propImage(this, x, y + dy, FOREST_ART.scenery[i % 2]).setOrigin(0.5, 1).setDepth(D + 0.1));
+      propTile(this, 0, this.backY - 6, W, 12, FOREST_ART.grass, D + 0.2);
+      propTile(this, 0, roadB, W, this.worldH - roadB, FOREST_ART.meadow, D + 0.5);
+      propTile(this, 0, this.streetY - 2, W, 20, VILLAGE_ART.road, D + 3);
+      // A few flowers and tufts on the green, clear of the board's posts.
+      const greenH = this.boardY - roadB;
+      if (greenH >= 30) {
+        const decor: [number, number, string][] = [[24, 0.4, 'flowers'], [98, 0.75, 'tuft'], [196, 0.3, 'tuft'], [262, 0.7, 'flowers'], [340, 0.45, 'tuft'], [150, 0.85, 'rock']];
+        decor.forEach(([x, f, k]) => propImage(this, x, Math.round(roadB + 6 + (greenH - 14) * f), FOREST_ART.decor[k]).setOrigin(0.5, 1).setDepth(D + 0.6));
+      }
     } else {
-      this.add.rectangle(0, STREET_Y, W, 10, 0x9e9a92).setOrigin(0, 0).setDepth(D + 3);
+      this.add.rectangle(0, this.streetY, W, 10, 0x9e9a92).setOrigin(0, 0).setDepth(D + 3);
     }
     this.buildVillage(this.ctx.state.city.level);
   }
@@ -139,7 +192,7 @@ export class CityScene extends ScreenScene {
     VILLAGE_LOTS.forEach((lot, i) => {
       const key = this.lotFrame(lot, level);
       if (!key) return;
-      const y = lot.back ? BACK_Y : STREET_Y;
+      const y = lot.back ? this.backY : this.streetY;
       const depth = (lot.back ? -8 : -6) + i * 0.01;
       const obj = props
         ? propImage(this, lot.x, y + 1, VILLAGE_ART[key]).setOrigin(0.5, 1).setDepth(depth)
@@ -170,12 +223,35 @@ export class CityScene extends ScreenScene {
     this.bar = new ProgressBar(this, w - 44, 4, 'grow');
   }
 
+  /** Wooden notice board on two posts: a plank face, a dark frame and a header strip. */
   private buildBoard() {
-    this.add.rectangle(8, BOARD_Y, W - 16, SCREEN.view.h - BOARD_Y - 6, 0x8d5738).setOrigin(0, 0).setStrokeStyle(2, 0x4b261d);
-    this.add.rectangle(8, BOARD_Y, W - 16, 24, 0x6b3e27).setOrigin(0, 0);
-    createText(this, 16, BOARD_Y + 12, 'ORDERS', '#f3e2bd').setOrigin(0, 0.5);
-    this.hint = createText(this, 76, BOARD_Y + 12, '', '#efc65a', 8).setOrigin(0, 0.5);
-    this.refreshBtn = makeButton(this, W - 112, BOARD_Y + 3, 98, 18, 'New orders', () => this.adRefresh(), { style: 'secondary', textSize: 8 });
+    const y = this.boardY;
+    const h = this.worldH - 8 - y;
+    const g = this.add.graphics().setDepth(-1);
+    // Posts down into the green (visible below the board when it's short).
+    for (const px of [40, W - 48]) {
+      g.fillStyle(0x4b261d, 1).fillRect(px - 1, y - 6, 10, this.worldH - y + 6);
+      g.fillStyle(0x8d5738, 1).fillRect(px + 1, y - 6, 6, this.worldH - y + 6);
+    }
+    if (useProps(this)) propTile(this, 10, y + 2, W - 20, h - 4, 'prop_wall_planks', -0.9).setTint(0xd8b08c);
+    else this.add.rectangle(10, y, W - 20, h, 0x8d5738).setOrigin(0, 0).setDepth(-0.9);
+    const f = this.add.graphics().setDepth(-0.8);
+    f.lineStyle(4, 0x4b261d, 1).strokeRect(8, y, W - 16, h);
+    f.lineStyle(2, 0xa8703c, 1).strokeRect(11, y + 3, W - 22, h - 6);
+    f.fillStyle(0x4b261d, 1).fillRect(6, y - 3, W - 12, BOARD_HEAD - 4);
+    f.fillStyle(0x6b3e27, 1).fillRect(8, y - 1, W - 16, BOARD_HEAD - 8);
+    createText(this, 18, y + 11, 'ORDERS', '#f3e2bd').setOrigin(0, 0.5);
+    this.hint = createText(this, 78, y + 11, '', '#efc65a', 8).setOrigin(0, 0.5);
+    this.refreshBtn = makeButton(this, W - 114, y + 1, 100, 20, 'New orders', () => this.adRefresh(), { style: 'secondary', textSize: 8 });
+  }
+
+  /** A red pin at the top of a note. */
+  private pin(x: number, y: number): Phaser.GameObjects.GameObject {
+    const g = this.add.graphics().setDepth(2);
+    g.fillStyle(0x21101b, 0.35).fillCircle(x + 1, y + 2, 3);
+    g.fillStyle(0xb3261e, 1).fillCircle(x, y, 3);
+    g.fillStyle(0xf3a08a, 1).fillRect(x - 1.5, y - 1.5, 1.5, 1.5);
+    return g;
   }
 
   // --- Cards ----------------------------------------------------------------------------------
@@ -186,12 +262,15 @@ export class CityScene extends ScreenScene {
     this.cards = [];
     this.empties = [];
     const slots = orderSlots(state);
-    state.city.orders.forEach((o, i) => this.cards.push(this.makeCard(o, CARD_Y + i * (CARD_H + CARD_GAP))));
+    state.city.orders.forEach((o, i) => this.cards.push(this.makeCard(o, this.cardY + i * (CARD_H + CARD_GAP))));
     for (let i = state.city.orders.length; i < slots; i++) {
-      const y = CARD_Y + i * (CARD_H + CARD_GAP);
-      const bg = this.add.rectangle(CARD_X, y, CARD_W, CARD_H, 0x000000, 0.18).setOrigin(0, 0).setStrokeStyle(1, 0xf3e2bd, 0.4);
-      const text = createText(this, W / 2, y + CARD_H / 2, '', '#f3e2bd', 8).setOrigin(0.5, 0.5);
-      this.empties.push({ objects: [bg, text], text });
+      // Empty slot: a faded blank note, still pinned, saying when the next customer comes.
+      const y = this.cardY + i * (CARD_H + CARD_GAP);
+      const bg = this.art
+        ? nine(this, CARD_X, y, CARD_W, CARD_H, 'ui_panel_popup').setAlpha(0.45)
+        : this.add.rectangle(CARD_X, y, CARD_W, CARD_H, 0xf3e2bd, 0.3).setOrigin(0, 0);
+      const text = createText(this, W / 2, y + CARD_H / 2, '', this.art ? PAPER_TEXT.title : '#f3e2bd', 8).setOrigin(0.5, 0.5).setAlpha(0.8);
+      this.empties.push({ objects: [bg, text, this.pin(W / 2, y + 3)], text });
     }
   }
 
@@ -204,7 +283,7 @@ export class CityScene extends ScreenScene {
     const ink = this.art ? PAPER_TEXT : { title: '#ffffff', body: COLORS.muted, highlight: '#f2c94c' };
     const objects: Phaser.GameObjects.GameObject[] = [];
     const bg = this.art ? nine(this, CARD_X, y, CARD_W, CARD_H, 'ui_panel_popup') : this.add.rectangle(CARD_X, y, CARD_W, CARD_H, COLORS.uiChip).setOrigin(0, 0);
-    objects.push(bg);
+    objects.push(bg, this.pin(W / 2, y + 3));
     objects.push(createText(this, CARD_X + 10, y + 11, o.customer, ink.title).setOrigin(0, 0.5));
     const timer = createText(this, CARD_X + CARD_W - 10, y + 11, '', ink.body, 8).setOrigin(1, 0.5);
     objects.push(timer);
@@ -231,8 +310,8 @@ export class CityScene extends ScreenScene {
     objects.push(...deliver.objects);
     if (o.template !== TUTORIAL_TEMPLATE) {
       const decline = this.art
-        ? makeButton(this, CARD_X + CARD_W - 112, y + 30, 20, 20, '', () => this.decline(o.id), { style: 'secondary', icon: 'icon_close' })
-        : makeButton(this, CARD_X + CARD_W - 114, y + 30, 22, 20, 'X', () => this.decline(o.id), { style: 'secondary' });
+        ? makeButton(this, CARD_X + CARD_W - 118, y + 28, 26, 24, '', () => this.decline(o.id), { style: 'secondary', icon: 'icon_close' })
+        : makeButton(this, CARD_X + CARD_W - 118, y + 28, 26, 24, 'X', () => this.decline(o.id), { style: 'secondary' });
       objects.push(...decline.objects);
     }
     return { orderId: o.id, objects, items, timer, deliver };
@@ -246,7 +325,7 @@ export class CityScene extends ScreenScene {
     if (!o || !deliverOrder(state, id)) return;
     this.ctx.save();
     const card = this.cards.find((c) => c.orderId === id);
-    const y = card ? (card.timer.y as number) + 20 : CARD_Y;
+    const y = card ? (card.timer.y as number) + 20 : this.cardY;
     const pop = createText(this, W / 2, y, `+${o.reward} coins  +${o.xp} rep`, '#efc65a').setOrigin(0.5, 0.5).setDepth(20);
     this.tweens.add({ targets: pop, y: y - 30, alpha: 0, duration: 1300, ease: 'Quad.easeOut', onComplete: () => pop.destroy() });
   }
@@ -274,6 +353,10 @@ export class CityScene extends ScreenScene {
   protected refresh() {
     const { state } = this.ctx;
     const city = state.city;
+    if (orderSlots(state) !== this.slots) {
+      this.scene.restart(); // the board grew: lay the screen out again
+      return;
+    }
     if (city.unseen) cityOpened(state); // orders arriving while the screen is open are seen
     const key = city.orders.map((o) => o.id).join(',') + '|' + orderSlots(state);
     if (key !== this.cardsKey) {
@@ -314,6 +397,7 @@ export class CityScene extends ScreenScene {
     const cd = city.refreshIn;
     this.refreshBtn.label.setText(this.refreshing ? 'Watching ad...' : cd > 0 ? `New in ${formatClock(cd)}` : 'New orders (ad)');
     this.refreshBtn.setEnabled(!this.refreshing && cd <= 0 && running);
+    this.refreshBtn.setVisible(running);
   }
 }
 
@@ -324,6 +408,7 @@ export class RegionScene extends ScreenScene {
   }
 
   protected build() {
+    this.worldH = SCREEN.view.h;
     this.add.rectangle(0, 0, W, SCREEN.view.h, 0x7fae6a).setOrigin(0, 0);
     createText(this, W / 2, SCREEN.view.h / 2 - 10, 'The region map is coming soon', '#21101b').setOrigin(0.5, 0.5);
     createText(this, W / 2, SCREEN.view.h / 2 + 8, `(unlocked at village level ${BALANCE.city.mapUnlockLevel})`, '#21101b', 8).setOrigin(0.5, 0.5);

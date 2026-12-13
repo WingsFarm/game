@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
 import { BUILDINGS } from './config/buildings';
-import { RES, SCREEN } from './config/screens';
+import { fitScreenHeight, RES, SCREEN } from './config/screens';
 import { LocalStorageAdapter } from './platform/localStorageAdapter';
 import { SaveManager } from './platform/SaveManager';
-import { pixelPerfectZoom } from './render/pixelScale';
+import { layoutHeightFor, pixelPerfectZoom } from './render/pixelScale';
 import { COLORS } from './render/visuals';
 import { startAnalytics } from './platform/analytics';
 import { BootScene } from './scenes/BootScene';
@@ -17,6 +17,9 @@ import { WarehouseScene } from './scenes/WarehouseScene';
 import { ShopScene } from './scenes/ShopScene';
 import { HouseScene } from './scenes/HouseScene';
 import { FxScene } from './scenes/FxScene';
+
+// Taller phones get a taller layout instead of black bars (before any scene is created).
+fitScreenHeight(layoutHeightFor(SCREEN.width, RES, window.innerWidth, window.innerHeight, window.devicePixelRatio || 1));
 
 // Platform wiring: swap the adapter here for Steam Cloud / Capacitor builds.
 const storage = new LocalStorageAdapter();

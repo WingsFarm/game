@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { BALANCE } from '../config/balance';
 import { GEAR, GEAR_BY_ID, GearSlot, GIFTS, GiftDef, RARITIES, RARITY_BY_ID, SLOTS } from '../config/gear';
-import { SCREEN } from '../config/screens';
+import { DESIGN_VIEW_H, SCREEN } from '../config/screens';
 import { UPGRADE_BY_ID } from '../config/upgrades';
 import { bedsMaxed, buyGift, equip, GiftOutcome, hasFreeBed, itemBonusText, itemLevel, pityLeft, wearer } from '../core/gear';
 import { buyUpgrade, canBuy, getCost } from '../core/systems/upgradeSystem';
@@ -84,25 +84,28 @@ export class HouseScene extends ScreenScene {
   }
 
   private buildRoom() {
-    const H = SCREEN.view.h;
+    const H = DESIGN_VIEW_H;
+    // On a tall phone the room is bottom-aligned and the roof rises into the extra space (top < 0).
+    const top = this.viewTop();
     if (!this.kit) {
-      this.add.rectangle(0, 0, W, H, 0x8d5738).setOrigin(0, 0);
+      this.add.rectangle(0, top, W, H - top, 0x8d5738).setOrigin(0, 0);
       this.add.rectangle(0, LOFT_Y, W, 6, 0x4b261d).setOrigin(0, 0);
       this.add.rectangle(0, FLOOR_Y, W, H - FLOOR_Y, 0xa8703c).setOrigin(0, 0);
       return;
     }
-    this.add.tileSprite(0, 0, W / S, H / S, HOUSE_ATLAS.key, 'house_wall').setOrigin(0, 0).setScale(S);
+    this.add.tileSprite(0, top, W / S, (H - top) / S, HOUSE_ATLAS.key, 'house_wall').setOrigin(0, 0).setScale(S);
     // Pitched roof seen from inside: dark attic above the rafters, a ridge post in the middle.
     const roof = this.add.graphics().setDepth(0.8);
     roof.fillStyle(0x2b1d22, 1);
-    roof.fillTriangle(0, 0, W / 2, 0, 0, 118);
-    roof.fillTriangle(W / 2, 0, W, 0, W, 118);
-    roof.fillTriangle(0, 118, W / 2, 0, W / 2, 52).fillTriangle(W / 2, 52, W / 2, 0, W, 118);
-    roof.lineStyle(8, 0x714736, 1).lineBetween(0, 122, W / 2, 54).lineBetween(W / 2, 54, W, 122);
-    roof.lineStyle(2, 0xa8703c, 1).lineBetween(0, 118, W / 2, 50).lineBetween(W / 2, 50, W, 118);
+    const ridge = 52 + Math.round(top * 0.6);
+    roof.fillTriangle(0, top, W / 2, top, 0, 118);
+    roof.fillTriangle(W / 2, top, W, top, W, 118);
+    roof.fillTriangle(0, 118, W / 2, top, W / 2, ridge).fillTriangle(W / 2, ridge, W / 2, top, W, 118);
+    roof.lineStyle(8, 0x714736, 1).lineBetween(0, 122, W / 2, ridge + 2).lineBetween(W / 2, ridge + 2, W, 122);
+    roof.lineStyle(2, 0xa8703c, 1).lineBetween(0, 118, W / 2, ridge - 2).lineBetween(W / 2, ridge - 2, W, 118);
     // King post down to a cross beam above the loft bunks.
-    roof.fillStyle(0x714736, 1).fillRect(W / 2 - 4, 54, 8, 92).fillRect(96, 140, W - 192, 6);
-    roof.fillStyle(0xa8703c, 1).fillRect(W / 2 - 4, 54, 2, 92).fillRect(96, 140, W - 192, 2);
+    roof.fillStyle(0x714736, 1).fillRect(W / 2 - 4, ridge + 2, 8, 144 - ridge).fillRect(96, 140, W - 192, 6);
+    roof.fillStyle(0xa8703c, 1).fillRect(W / 2 - 4, ridge + 2, 2, 144 - ridge).fillRect(96, 140, W - 192, 2);
     this.add.tileSprite(0, LOFT_Y, W / S, 6, HOUSE_ATLAS.key, 'house_beam').setOrigin(0, 0).setScale(S).setDepth(1);
     this.add.tileSprite(0, FLOOR_Y, W / S, (H - FLOOR_Y) / S, HOUSE_ATLAS.key, 'house_floor').setOrigin(0, 0).setScale(S);
     // Loft: window, picture, shelf. Ground floor: window, wardrobe, stove, rug.
@@ -145,13 +148,14 @@ export class HouseScene extends ScreenScene {
 
   private buildHeader() {
     const art = this.art;
-    if (art) nine(this, 6, 6, W - 12, 34, 'ui_panel_popup').setDepth(10);
-    else this.add.rectangle(6, 6, W - 12, 34, COLORS.uiChip).setOrigin(0, 0).setDepth(10);
+    const top = this.viewTop();
+    if (art) nine(this, 6, top + 6, W - 12, 34, 'ui_panel_popup').setDepth(10);
+    else this.add.rectangle(6, top + 6, W - 12, 34, COLORS.uiChip).setOrigin(0, 0).setDepth(10);
     // Back to the Base street (the HUD's building title bar only covers BUILDING_ORDER screens).
-    const base = makeButton(this, 12, 12, 54, 22, 'Base', () => this.game.events.emit('ui:goto', 'map'), { style: 'secondary', icon: 'icon_nav_map', iconPos: 'left', textSize: 8 });
+    const base = makeButton(this, 12, top + 12, 54, 22, 'Base', () => this.game.events.emit('ui:goto', 'map'), { style: 'secondary', icon: 'icon_nav_map', iconPos: 'left', textSize: 8 });
     base.objects.forEach((o) => (o as unknown as Phaser.GameObjects.Components.Depth).setDepth(11));
-    this.headerText = createText(this, 76, 23, '', art ? PAPER_TEXT.title : '#ffffff').setOrigin(0, 0.5).setDepth(11);
-    const crew = makeButton(this, W - 76, 12, 64, 22, 'Crew', () => this.game.events.emit('ui:goto', 'workers'), { style: 'secondary', textSize: 8 });
+    this.headerText = createText(this, 76, top + 23, '', art ? PAPER_TEXT.title : '#ffffff').setOrigin(0, 0.5).setDepth(11);
+    const crew = makeButton(this, W - 76, top + 12, 64, 22, 'Crew', () => this.game.events.emit('ui:goto', 'workers'), { style: 'secondary', textSize: 8 });
     crew.objects.forEach((o) => (o as unknown as Phaser.GameObjects.Components.Depth).setDepth(11));
   }
 

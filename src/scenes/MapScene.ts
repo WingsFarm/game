@@ -181,7 +181,7 @@ export class MapScene extends ScreenScene {
     this.warmth = this.add.rectangle(0, HORIZON - 40, SCREEN.width, SCREEN.view.h - HORIZON + 40, 0xff8a3a).setOrigin(0, 0).setDepth(7).setAlpha(0);
     this.gloom = this.add.rectangle(0, HORIZON - 40, SCREEN.width, SCREEN.view.h - HORIZON + 40, 0x30384a).setOrigin(0, 0).setDepth(6.9).setAlpha(0);
     this.fx = this.add.graphics().setDepth(6.5);
-    this.flash = this.add.rectangle(0, 0, SCREEN.width, SCREEN.view.h, 0xf4f0ff).setOrigin(0, 0).setDepth(9.5).setAlpha(0);
+    this.flash = this.add.rectangle(0, this.viewTop(), SCREEN.width, SCREEN.view.h, 0xf4f0ff).setOrigin(0, 0).setDepth(9.5).setAlpha(0);
     this.buildCards();
   }
 
@@ -189,13 +189,16 @@ export class MapScene extends ScreenScene {
 
   private buildSky() {
     const W = SCREEN.width;
-    const bandH = Math.ceil(HORIZON / SKY_BANDS);
-    for (let i = 0; i < SKY_BANDS; i++) this.bands.push(this.add.rectangle(0, i * bandH, W, bandH + 1, 0).setOrigin(0, 0).setDepth(-10));
+    // On a tall phone the sky starts above y 0 (viewTop); bands, stars and clouds spread over all of it.
+    const top = this.viewTop();
+    const skyY = (y: number) => Math.round(top + (y * (HORIZON - top)) / HORIZON);
+    const bandH = Math.ceil((HORIZON - top) / SKY_BANDS);
+    for (let i = 0; i < SKY_BANDS; i++) this.bands.push(this.add.rectangle(0, top + i * bandH, W, bandH + 1, 0).setOrigin(0, 0).setDepth(-10));
     // Stars: 1 render px each, fixed pseudo-random spots in the upper sky.
     const px = 1 / 1.5;
     for (let i = 0; i < 46; i++) {
       const x = Math.round(((i * 137.5) % W) * 1.5) / 1.5;
-      const y = Math.round(((i * 71.3) % (HORIZON * 0.7)) * 1.5) / 1.5 + 4;
+      const y = Math.round((top + ((i * 71.3) % ((HORIZON - top) * 0.7))) * 1.5) / 1.5 + 4;
       const size = i % 7 === 0 ? px * 2 : px;
       this.stars.push({ r: this.add.rectangle(x, y, size, size, i % 5 === 0 ? 0xf3e2bd : 0xffffff).setOrigin(0, 0).setDepth(-9), phase: i * 1.7 });
     }
@@ -205,13 +208,13 @@ export class MapScene extends ScreenScene {
     this.moon = this.add.image(0, 0, MAP_ATLAS.key, 'map_moon').setScale(S).setDepth(-8);
     if (useProps(this)) {
       const spots: [number, number, string][] = [[40, 70, 'prop_cloud_a'], [170, 40, 'prop_cloud_b'], [260, 96, 'prop_cloud_a'], [110, 150, 'prop_cloud_b'], [320, 176, 'prop_cloud_b']];
-      spots.forEach(([x, y, f], i) => this.clouds.push({ img: this.add.image(x, y, PROPS_ATLAS.key, f).setScale(S).setDepth(-7), speed: 2 + (i % 3) * 1.3 }));
+      spots.forEach(([x, y, f], i) => this.clouds.push({ img: this.add.image(x, skyY(y), PROPS_ATLAS.key, f).setScale(S).setDepth(-7), speed: 2 + (i % 3) * 1.3 }));
     }
     // Weather clouds: an overcast sheet (two layers) across the top and heavy cumulus below it.
-    this.sheets = [0, 22].map((y, k) => this.add.tileSprite(0, y - 8, Math.ceil(SCREEN.width / S) + 1, 26, MAP_ATLAS.key, 'map_overcast').setOrigin(0, 0).setScale(S).setDepth(-7.5 + k * 0.1).setAlpha(0));
+    this.sheets = [0, 22].map((y, k) => this.add.tileSprite(0, top + y - 8, Math.ceil(SCREEN.width / S) + 1, 26, MAP_ATLAS.key, 'map_overcast').setOrigin(0, 0).setScale(S).setDepth(-7.5 + k * 0.1).setAlpha(0));
     this.sheets[1].setFlipY(false).tilePositionX = 23;
     const big: [number, number][] = [[30, 64], [200, 92], [110, 128], [300, 150]];
-    big.forEach(([x, y], i) => this.bigClouds.push({ img: this.add.image(x, y, MAP_ATLAS.key, 'map_cloud_big').setScale(S).setDepth(-6.9).setAlpha(0), speed: 3 + (i % 2) * 2.5 }));
+    big.forEach(([x, y], i) => this.bigClouds.push({ img: this.add.image(x, skyY(y), MAP_ATLAS.key, 'map_cloud_big').setScale(S).setDepth(-6.9).setAlpha(0), speed: 3 + (i % 2) * 2.5 }));
     this.mountains = this.add.tileSprite(-30, G - 14, Math.ceil((W + 30) / S), 44, MAP_ATLAS.key, 'map_mountains').setOrigin(0, 1).setScale(S).setDepth(-6.5);
     // The village in the distance, left of town (shows above the house and between buildings).
     this.skyline = this.add.image(4, G - 30, MAP_ATLAS.key, 'map_skyline').setOrigin(0, 1).setScale(S).setDepth(-6.3);
@@ -334,14 +337,15 @@ export class MapScene extends ScreenScene {
   private buildCards() {
     const art = useArt(this);
     const W = SCREEN.width;
-    // Day card, top left.
-    if (art) nine(this, 6, 6, 132, 24, 'ui_panel_popup').setDepth(10);
-    else this.add.rectangle(6, 6, 132, 24, COLORS.uiChip).setOrigin(0, 0).setDepth(10);
+    // Day card, top left (of the visible view, above y 0 on a tall phone).
+    const top = this.viewTop();
+    if (art) nine(this, 6, top + 6, 132, 24, 'ui_panel_popup').setDepth(10);
+    else this.add.rectangle(6, top + 6, 132, 24, COLORS.uiChip).setOrigin(0, 0).setDepth(10);
     if (this.art) {
-      this.dayWindow = this.add.rectangle(12, 11, 16, 14, 0x8cc8ee).setOrigin(0, 0).setStrokeStyle(1, 0x21101b).setDepth(11);
-      this.dayIcon = this.add.image(20, 18, MAP_ATLAS.key, 'map_sun').setScale(2 / 3).setDepth(11);
+      this.dayWindow = this.add.rectangle(12, top + 11, 16, 14, 0x8cc8ee).setOrigin(0, 0).setStrokeStyle(1, 0x21101b).setDepth(11);
+      this.dayIcon = this.add.image(20, top + 18, MAP_ATLAS.key, 'map_sun').setScale(2 / 3).setDepth(11);
     }
-    this.dayLabel = createText(this, 32, 17, '', art ? PAPER_TEXT.title : '#ffffff').setOrigin(0, 0.5).setDepth(11);
+    this.dayLabel = createText(this, 32, top + 17, '', art ? PAPER_TEXT.title : '#ffffff').setOrigin(0, 0.5).setDepth(11);
     this.dayBar = new ProgressBar(this, 46, 4, 'chop');
     // Order card on the soil under the town (tap -> City); the warehouse ETA under it.
     const cy = G + 70;
@@ -425,7 +429,7 @@ export class MapScene extends ScreenScene {
       const up = state.day.phase === 'day';
       const ang = Math.PI * p;
       const x = SCREEN.width / 2 - Math.cos(ang) * 150;
-      const y = G - 46 - Math.sin(ang) * (G - 140);
+      const y = G - 46 - Math.sin(ang) * (G - 140 - this.viewTop() * 0.5);
       const low = Math.max(0, 1 - Math.sin(ang) / 0.45); // 1 at the horizon, 0 once well up
       const veil = 1 - cover * look.sun;
       this.sun.setVisible(up && veil > 0.02).setPosition(this.snap(x), this.snap(y)).setTint(mix(0xffffff, 0xff8a3a, low * 0.85)).setAlpha(veil);
@@ -516,7 +520,7 @@ export class MapScene extends ScreenScene {
     this.dayLabel.setText(day.phase === 'day' ? `Day ${day.count}` : `Night ${day.count}`);
     const wxIcon = this.cover > 0.35 ? WX_ICON[wx.kind] : undefined;
     this.dayIcon?.setFrame(wxIcon ?? (day.phase === 'day' ? 'map_sun' : 'map_moon'));
-    this.dayBar.update(106, 16, day.phase === 'day' ? 1 - p : 0, day.phase === 'day', 11);
+    this.dayBar.update(106, this.viewTop() + 16, day.phase === 'day' ? 1 - p : 0, day.phase === 'day', 11);
   }
 
   /**
@@ -535,7 +539,7 @@ export class MapScene extends ScreenScene {
       n.kind = kind;
       n.x = -40 + Math.random() * (W + 50);
       // Respawns start at staggered heights above the screen so drops never fall in waves.
-      n.y = spread ? -20 + Math.random() * G : -10 - Math.random() * (kind === 'snow' ? 40 : G * 0.6);
+      n.y = spread ? this.viewTop() - 20 + Math.random() * (G - this.viewTop()) : this.viewTop() - 10 - Math.random() * (kind === 'snow' ? 40 : G * 0.6);
       n.vx = kind === 'rain' ? 70 : kind === 'hail' ? 35 : 10;
       n.vy = kind === 'rain' ? 360 + Math.random() * 80 : kind === 'hail' ? 300 + Math.random() * 60 : 22 + Math.random() * 14;
       n.ground = G - 6 + Math.random() * 44;
@@ -597,7 +601,7 @@ export class MapScene extends ScreenScene {
     if (stormy && now >= this.nextBolt) {
       this.nextBolt = now + 5000 + Math.random() * 9000;
       let bx = 30 + Math.random() * (W - 60);
-      let by = 30;
+      let by = this.viewTop() + 30;
       const pts = [bx, by];
       while (by < HORIZON - 6) {
         bx += (Math.random() - 0.5) * 22;

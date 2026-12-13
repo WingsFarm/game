@@ -52,6 +52,8 @@ export class VillageCrowd {
     private front: Lane,
     private back: Lane,
     private width: number,
+    /** Optional village green in front of the road: kids and animals play there. */
+    private green?: Lane,
   ) {}
 
   /** Fill the street at once (opening the screen shouldn't show an empty village). */
@@ -93,7 +95,9 @@ export class VillageCrowd {
   private spawn(x?: number) {
     const type = this.pickType();
     if (!type) return;
-    const lane = type.frontOnly || Math.random() < 0.65 ? this.front : this.back;
+    const small = /^(boy|girl|balloonkid|hoopkid|toddler|dog|cat|chicken|goose)$/.test(type.id);
+    const r = Math.random();
+    const lane = this.green && small && r < 0.5 ? this.green : type.frontOnly || r < 0.65 ? this.front : this.back;
     const dir: 1 | -1 = Math.random() < 0.5 ? 1 : -1;
     const startX = x ?? (dir > 0 ? -24 : this.width + 24);
     const p = this.add(type, lane, startX, dir, rand(type.speed[0], type.speed[1]));
