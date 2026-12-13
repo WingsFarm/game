@@ -80,6 +80,7 @@ function migrate(saved: Partial<GameState>): GameState {
     nextId: saved.nextId ?? fresh.nextId,
     stats: { ...fresh.stats, ...saved.stats },
     day: { ...fresh.day, ...saved.day },
+    boost: { ...fresh.boost, ...saved.boost },
   };
   applyRoles(state);
   return state;

@@ -156,8 +156,21 @@ export const BALANCE = {
    * coins worth rewardSeconds of the average sales income over averageWindow seconds, at least minCoins.
    * diamondChance / diamonds: for the planned diamond currency (0 = coins only for now).
    */
-  birds: { minInterval: 10, maxInterval: 10, // TESTING: real values 30 / 120
-    flyTime: 9, rewardSeconds: 60, minCoins: 15, averageWindow: 300, diamondChance: 0, diamonds: 1 },
+  birds: {
+    minInterval: 120,
+    maxInterval: 240,
+    flyTime: 9,
+    rewardSeconds: 60,
+    minCoins: 15,
+    averageWindow: 300,
+    diamondChance: 0,
+    diamonds: 1,
+    /**
+     * Golden bird: `chance` of any bird; flies `speed`x faster. Drops either a big pouch (coinSeconds of
+     * income, at least minCoins) or, with boostChance, a sales boost: income x mult for boost.seconds.
+     */
+    golden: { chance: 0.13, speed: 1.4, coinSeconds: 300, minCoins: 75, boostChance: 0.5, boost: { mult: 5, seconds: 30 } },
+  },
 
   /** cost in coins at level 0. */
   upgrades: {

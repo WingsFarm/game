@@ -1,4 +1,5 @@
 import { BALANCE } from '../../config/balance';
+import { boostMult } from '../birds';
 import { PRODUCTS } from '../../config/products';
 import { truckLoad, truckPriceMult } from '../stats';
 import { addStock, stockOf } from '../storage';
@@ -27,9 +28,9 @@ export function updateTruck(state: GameState, dt: number) {
   t.lastSale = coins;
 }
 
-/** Selling: coins and stats for n units at a base price. */
+/** Selling: coins and stats for n units at a base price (times any golden-bird boost). */
 export function sell(state: GameState, price: number, n: number): number {
-  const coins = Math.round(price * truckPriceMult(state) * n);
+  const coins = Math.round(price * truckPriceMult(state) * boostMult(state) * n);
   state.coins += coins;
   state.stats.sold += n;
   state.stats.earned += coins;

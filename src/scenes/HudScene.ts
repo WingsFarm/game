@@ -66,6 +66,9 @@ export class HudScene extends Phaser.Scene {
   private ctx!: GameContext;
   private screenId = 'map';
   private coinText!: UIText;
+  /** Golden-bird sales boost: "x5 0:24" chip under the top bar's right end while it runs. */
+  private boostChip!: Phaser.GameObjects.Container;
+  private boostText!: UIText;
   private groups: { kind: string; label: string; icon: Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle; text: UIText }[] = [];
   private art = false;
   private navButtons: Record<string, Button> = {};
@@ -168,6 +171,7 @@ export class HudScene extends Phaser.Scene {
     if (this.art) icon(this, 11, cy, 'icon_coins');
     else this.add.circle(10, cy, 5, COLORS.coin);
     this.coinText = createText(this, this.art ? 21 : 18, cy, '').setOrigin(0, 0.5);
+    this.buildBoostChip();
     this.groups = RESOURCE_GROUPS.map((g) => ({
       kind: g.kind,
       label: g.label,
@@ -176,7 +180,26 @@ export class HudScene extends Phaser.Scene {
     }));
   }
 
+  private buildBoostChip() {
+    this.boostText = createText(this, 0, 0, '', '#2b1d22', 10).setOrigin(0.5, 0.5);
+    const bg = this.add.rectangle(0, 0, 56, 16, 0xefc65a).setStrokeStyle(1, 0x8a3510);
+    this.boostChip = this.add.container(W - 34, SCREEN.topBarH + 12, [bg, this.boostText]).setDepth(60).setVisible(false);
+    // Gentle pulse while a boost runs.
+    this.tweens.add({ targets: this.boostChip, scale: { from: 1, to: 1.08 }, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+  }
+
+  private updateBoostChip(state: GameState) {
+    const { mult, left } = state.boost;
+    this.boostChip.setVisible(left > 0);
+    if (left <= 0) return;
+    const s = Math.ceil(left);
+    this.boostText.setText(`x${mult}  ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
+    // Blink through the last 5 seconds.
+    this.boostChip.setAlpha(left < 5 && Math.floor(left * 4) % 2 === 0 ? 0.45 : 1);
+  }
+
   private updateTopBar(state: GameState) {
+    this.updateBoostChip(state);
     this.coinText.setText(String(Math.floor(state.coins)));
     let x = Math.max(62, this.coinText.x + this.coinText.width + 10);
     const kindOf = Object.fromEntries(RESOURCES.map((r) => [r.id, r.kind]));

@@ -1,4 +1,5 @@
 import { BALANCE } from '../config/balance';
+import { updateBoost } from './birds';
 import { updateDay } from './systems/daySystem';
 import { updateStations } from './systems/stationSystem';
 import { updateTrees } from './systems/treeSystem';
@@ -13,6 +14,7 @@ export function stepWorld(state: GameState, dt: number) {
   updateStations(state, dt);
   updateWorkers(state, dt);
   updateTruck(state, dt);
+  updateBoost(state, dt);
 }
 
 /**

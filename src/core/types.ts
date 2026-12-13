@@ -131,4 +131,6 @@ export interface GameState {
   nextId: number;
   stats: { sold: number; earned: number };
   day: DayState;
+  /** Sales income boost (golden birds): sale coins x mult while left > 0 (seconds). */
+  boost: { mult: number; left: number };
 }

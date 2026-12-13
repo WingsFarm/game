@@ -3,30 +3,69 @@ import { GameState } from './types';
 
 /**
  * Birds: a bonus that flies across the screen now and then; tapping one drops a reward.
- * Timing and flight are visual (render/views/BirdFlyby.ts); the reward rules live here.
+ * Timing and flight are visual (render/views/BirdFlyby.ts); kinds, rewards and the boost live here.
  */
 
+export type BirdKind = 'blue' | 'golden';
+
 /** What a caught bird drops. Diamonds are planned: rolled with BALANCE.birds.diamondChance (0 for now). */
-export type BirdReward = { kind: 'coins'; amount: number } | { kind: 'diamonds'; amount: number };
+export type BirdReward =
+  | { kind: 'coins'; amount: number }
+  | { kind: 'boost'; mult: number; seconds: number }
+  | { kind: 'diamonds'; amount: number };
 
 const B = BALANCE.birds;
 
 /** Seconds until the next bird. */
 export const nextBirdDelay = (rand = Math.random) => B.minInterval + rand() * (B.maxInterval - B.minInterval);
 
-/** Coins worth `rewardSeconds` of recent average income, at least `minCoins` (early game). */
-export function rollBirdReward(coinsPerSecond: number, rand = Math.random): BirdReward {
+/** Which bird comes next: mostly bluebirds, now and then a golden one. */
+export const rollBirdKind = (rand = Math.random): BirdKind => (rand() < B.golden.chance ? 'golden' : 'blue');
+
+/**
+ * Bluebird: coins worth rewardSeconds of recent income (at least minCoins).
+ * Golden bird: a big pouch (coinSeconds of income) or a sales boost (boostChance).
+ */
+export function rollBirdReward(bird: BirdKind, coinsPerSecond: number, rand = Math.random): BirdReward {
   if (rand() < B.diamondChance) return { kind: 'diamonds', amount: B.diamonds };
+  if (bird === 'golden') {
+    const G = B.golden;
+    if (rand() < G.boostChance) return { kind: 'boost', mult: G.boost.mult, seconds: G.boost.seconds };
+    return { kind: 'coins', amount: Math.max(G.minCoins, Math.round(coinsPerSecond * G.coinSeconds)) };
+  }
   return { kind: 'coins', amount: Math.max(B.minCoins, Math.round(coinsPerSecond * B.rewardSeconds)) };
 }
 
 /** Apply a caught bird's reward. Returns false for a reward the game can't hold yet (diamonds). */
 export function collectBirdReward(state: GameState, reward: BirdReward): boolean {
-  if (reward.kind === 'coins') {
-    state.coins += reward.amount;
-    return true;
+  switch (reward.kind) {
+    case 'coins':
+      state.coins += reward.amount;
+      return true;
+    case 'boost':
+      startBoost(state, reward.mult, reward.seconds);
+      return true;
+    default:
+      return false;
   }
-  return false;
+}
+
+/** Start or refresh a sales boost: a running stronger boost keeps its multiplier; the timer takes the longer of the two. */
+export function startBoost(state: GameState, mult: number, seconds: number) {
+  const b = state.boost;
+  if (b.left <= 0 || mult >= b.mult) b.mult = mult;
+  b.left = Math.max(b.left, seconds);
+}
+
+/** Current sales multiplier (1 when no boost runs). */
+export const boostMult = (state: GameState) => (state.boost.left > 0 ? state.boost.mult : 1);
+
+/** Count the boost down; part of the simulation step, so it also runs (and ends) offline. */
+export function updateBoost(state: GameState, dt: number) {
+  const b = state.boost;
+  if (b.left <= 0) return;
+  b.left = Math.max(0, b.left - dt);
+  if (b.left === 0) b.mult = 1;
 }
 
 /**

@@ -27,6 +27,7 @@ export function createInitialState(now = Date.now()): GameState {
     nextId: 1,
     stats: { sold: 0, earned: 0 },
     day: { phase: 'day', time: 0, count: 1 },
+    boost: { mult: 1, left: 0 },
   };
   for (const p of BALANCE.start.plots) addPlot(state, p.tree, p.stage);
   for (const b of Object.values(BUILDINGS)) for (let i = 0; i < (b.startStations ?? 0); i++) buildNextStation(state, b.id);
