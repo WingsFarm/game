@@ -8,7 +8,7 @@ import { TREES } from '../config/trees';
 import { MAP_SCALE } from '../config/layout';
 import { emitGameEvent } from '../core/events';
 import { changeRole } from '../core/GameState';
-import { crewCount, crewDps, crewSlots, currentGiant, formatBig, giantPlayable, giantEta, nextGiant, startGiantBoost, tapGiant } from '../core/giant';
+import { crewCount, crewDps, crewSlots, currentGiant, formatBig, giantPlayable, giantEta, startGiantBoost, tapGiant } from '../core/giant';
 import { WorkerState } from '../core/types';
 import { ads } from '../platform/ads';
 import { daylight, skyBand } from '../render/daylight';
@@ -41,7 +41,7 @@ const fmtTime = (s: number) => {
 /**
  * The Giant Tree screen: the standing giant filling the screen, HP / DPS / time to fell, the crew
  * chopping at its base (assign with + / -), tap damage with floating numbers, damage stages, a
- * preview of what it unlocks and the next giant as a silhouette. When it falls: the fall, a
+ * preview of what it unlocks. When it falls: the fall, a
  * celebration listing the unlocks, then the next giant grows in.
  */
 export class GiantScene extends ScreenScene {
@@ -50,8 +50,6 @@ export class GiantScene extends ScreenScene {
   private bands: Phaser.GameObjects.Rectangle[] = [];
   private tree!: Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle;
   private damage: Phaser.GameObjects.Image | null = null;
-  private next: Phaser.GameObjects.Image | null = null;
-  private nextLabel!: UIText;
   private hpFill!: Phaser.GameObjects.Rectangle;
   private nameText!: UIText;
   private hpText!: UIText;
@@ -126,15 +124,12 @@ export class GiantScene extends ScreenScene {
   }
 
   private buildTree() {
-    // The next giant: a dark silhouette behind, to the right.
     if (this.kit) {
-      this.next = this.add.image(318, GROUND, GIANT_ATLAS.key, 'giant_mystery').setOrigin(0.5, 1).setScale(2 / 3).setDepth(-3).setTint(0x1d2030).setAlpha(0.9);
       this.tree = this.add.image(TREE_X, GROUND + 4, GIANT_ATLAS.key, 'giant_oak').setOrigin(0.5, 1).setScale(2).setDepth(1);
       this.damage = this.add.image(TREE_X, GROUND + 4, GIANT_ATLAS.key, 'giant_damage_1').setOrigin(0.5, 1).setScale(2).setDepth(1.1).setVisible(false);
     } else {
       this.tree = this.add.rectangle(TREE_X, GROUND, 60, 400, 0x6b4426).setOrigin(0.5, 1).setDepth(1);
     }
-    this.nextLabel = createText(this, 312, GROUND - 200, '', '#f3e2bd', 8).setOrigin(0.5, 1).setDepth(-2.5);
     // Tap the giant: trunk and crown.
     this.add.zone(TREE_X - 150, GROUND - 540, 300, 540).setOrigin(0, 0).setDepth(2).setInteractive().on('pointerdown', (p: Phaser.Input.Pointer) => this.tap(p));
   }
@@ -267,9 +262,6 @@ export class GiantScene extends ScreenScene {
     const playable = giantPlayable(s);
     if (this.tree instanceof Phaser.GameObjects.Image) this.tree.setFrame(g.art).setAngle(0).setScale(2).setTint(playable ? 0xffffff : 0x2a2e40);
     this.nameText.setText(g.name);
-    const n = nextGiant(s);
-    this.next?.setVisible(!!n).setFrame(n ? n.art : 'giant_mystery');
-    this.nextLabel.setText(n ? `?\nNext: ${n.name}` : '');
     // Unlock preview: the species, its recipes' products, diamonds.
     this.unlockIcons.forEach((o) => o.destroy());
     this.unlockIcons = [];
