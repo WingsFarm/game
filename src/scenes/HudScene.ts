@@ -21,6 +21,7 @@ import { createText, UIText } from '../render/text';
 import { Button, makeButton } from '../render/ui/Button';
 import { icon, PAPER_TEXT, panel, useArt } from '../render/ui/skin';
 import { currentRecipeRow, recipeListRow, recipeRow, roleRow, Row, sectionRow, stationUpgradeRow, textRow, upgradeRow } from '../render/ui/rows';
+import { BirdFlyby } from '../render/views/BirdFlyby';
 import { statusText } from '../render/views/StationView';
 import { COLORS, KIND_ICONS, NAV_ICONS } from '../render/visuals';
 import { layoutCamera, layoutPoint } from '../render/resolution';
@@ -121,6 +122,8 @@ export class HudScene extends Phaser.Scene {
     this.scene.launch(this.screenId);
     const report = this.registry.get('offlineReport') as OfflineReport | null;
     if (report) this.showPopup(report);
+    // Bonus birds over every screen (registry 'birds': dev can call .spawnNow()).
+    this.registry.set('birds', new BirdFlyby(this, this.ctx));
   }
 
   update(_time: number, deltaMs: number) {

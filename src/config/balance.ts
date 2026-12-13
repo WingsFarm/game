@@ -141,6 +141,13 @@ export const BALANCE = {
   /** The delivery truck sells up to `load` products from the warehouse every `interval` seconds. */
   truck: { interval: 8, load: 2 },
 
+  /**
+   * A bird crosses the screen every minInterval..maxInterval seconds (flyTime to cross). Tap it: it drops
+   * coins worth rewardSeconds of the average sales income over averageWindow seconds, at least minCoins.
+   * diamondChance / diamonds: for the planned diamond currency (0 = coins only for now).
+   */
+  birds: { minInterval: 30, maxInterval: 120, flyTime: 9, rewardSeconds: 60, minCoins: 15, averageWindow: 300, diamondChance: 0, diamonds: 1 },
+
   /** cost in coins at level 0. */
   upgrades: {
     hireWorker: { cost: 15, costScale: 1.6, maxLevel: 40 },
