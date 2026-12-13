@@ -24,7 +24,7 @@ export const SCREEN = {
 
 /** Bottom nav: screen id -> label. Screen ids are 'map' or building ids (buildings.ts). */
 export const NAV: { id: string; label: string }[] = [
-  { id: 'map', label: 'Map' },
+  { id: 'map', label: 'Town' },
   { id: 'forest', label: 'Forest' },
   { id: 'sawmill', label: 'Sawmill' },
   { id: 'workshop', label: 'Workshop' },

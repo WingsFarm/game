@@ -185,13 +185,13 @@ export class HudScene extends Phaser.Scene {
       g.text.setX(x + iconW + 2).setText(this.art ? String(totals[g.kind] ?? 0) : `${g.label} ${totals[g.kind] ?? 0}`);
       x += iconW + 2 + g.text.width + (this.art ? 14 : 11);
     }
-    this.navButtons.workers.label.setText(state.workers.length ? `Crew ${state.workers.length}` : 'Workers');
   }
 
   private buildNav() {
     const { y, h } = SCREEN.nav;
     panel(this, 0, y, W, h, 'nav');
-    const items = [...NAV, { id: 'workers', label: 'Workers' }];
+    // The workers' house: hire workers and assign roles (opens a sheet, not a screen).
+    const items = [...NAV, { id: 'workers', label: 'House' }];
     const bw = W / items.length;
     items.forEach((n, i) => {
       const onPress = n.id === 'workers' ? () => this.toggleSheet({ kind: 'workers' }) : () => this.goTo(n.id);
@@ -244,7 +244,7 @@ export class HudScene extends Phaser.Scene {
         add(textRow(this, y, () => (auto ? 'Tap a station to pick what it makes and upgrade it.' : 'Tap a station name to pick its recipe and upgrade it.')));
       }
     } else if (spec.kind === 'workers') {
-      title = 'Workers';
+      title = 'House';
       add(textRow(this, y, (s) => {
         const gen = s.workers.filter((w) => !w.role).length;
         if (!s.workers.length) return 'No workers yet. Hire one below.';
