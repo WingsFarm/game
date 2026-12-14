@@ -27,6 +27,7 @@ import { idleWorkers, roleEffect, unassignedWorkers, upgradeAffects, upgradeChan
 import { createText, UIText } from '../text';
 import { COLORS, KIND_ICONS, RESOURCE_ICONS, TEXT_STYLE, TREE_ART } from '../visuals';
 import { Button, makeButton } from './Button';
+import { AUTO_TOGGLE, makeAutoToggle } from './AutoToggle';
 import { icon, kitImage, nine, PAPER_TEXT, UI_DENSITY, useArt } from './skin';
 import { giantForRecipe, giantForTree } from '../../config/giantTrees';
 
@@ -398,13 +399,11 @@ const fmtPrice = (c: number) => (c >= 10 ? String(Math.round(c)) : String(Math.r
 
 /**
  * One good in the truck's sell list: the item in a recessed slot, name + stock, what the truck pays
- * per unit, and the auto-sell switch (AUTO ON: the truck takes it whenever it comes, offline too).
+ * per unit, and the auto-sell switch (AutoToggle; ON: the truck takes it whenever it comes, offline too).
  */
 export function truckSellRow(scene: Phaser.Scene, y: number, w: number, res: string, onToggle: (on: boolean) => void): Row {
   const art = useArt(scene);
-  const H = art ? 44 : 38;
-  const bw = 78;
-  const bh = SCREEN.button.h;
+  const H = 44;
   const line = scene.add.rectangle(PAD, y + H - 1, w - PAD * 2, 1, 0x000000, 0.18).setOrigin(0, 0);
   const textX = art ? PAD + 40 : PAD + 2;
   const extra: Phaser.GameObjects.GameObject[] = [];
@@ -412,19 +411,16 @@ export function truckSellRow(scene: Phaser.Scene, y: number, w: number, res: str
   const name = createText(scene, textX, y + (art ? 4 : 5), RESOURCE_BY_ID[res]?.name ?? res);
   const have = createText(scene, 0, y + (art ? 4 : 7), '', COLORS.muted, 9);
   const price = createText(scene, textX, y + (art ? 24 : 21), '', '#f2c94c', 9);
-  let on = false;
-  const button = makeButton(scene, w - PAD - bw, y + (H - bh) / 2, bw, bh, '', () => onToggle(!on), { style: 'secondary', tapOnRelease: true });
+  const toggle = makeAutoToggle(scene, w - PAD - AUTO_TOGGLE.w, y + (H - AUTO_TOGGLE.h) / 2, onToggle);
   return {
     height: H,
-    objects: flat(line, ...extra, name, have, price, button),
+    objects: flat(line, ...extra, name, have, price, toggle.root),
     update(state) {
-      on = autoSellOn(state, res);
       have.setX(textX + name.width + 6).setText(`x${Math.floor(stockOf(state, res))}`);
       const held = state.reserve[res];
       const note = held ? 'kept for a Village order' : isFurniture(res) ? '' : 'spare only';
       price.setText(`${fmtPrice(sellPrice(state, res))}c each${note ? ` · ${note}` : ''}`);
-      button.label.setText(on ? 'AUTO ON' : 'AUTO OFF');
-      button.setStyle(on ? 'active' : 'secondary').setEnabled(true);
+      toggle.set(autoSellOn(state, res));
     },
   };
 }

@@ -108,8 +108,8 @@ export class HudScene extends Phaser.Scene {
   private art = false;
   private navButtons: Record<string, Button> = {};
   private upgradesButton!: Button;
-  /** Inside a building: back to Base, ‹ title › to step through buildings. */
-  private titleBar!: { objects: Phaser.GameObjects.GameObject[]; title: UIText; base: Button; prev: Button; next: Button };
+  /** Inside a building: back to Base and the building's name. */
+  private titleBar!: { objects: Phaser.GameObjects.GameObject[]; title: UIText; base: Button };
   /** Red dot on the City tab; pointer above it during the tutorial. */
   private cityBadge!: Phaser.GameObjects.Container;
   private tutorialArrow!: Phaser.GameObjects.Container;
@@ -347,9 +347,20 @@ export class HudScene extends Phaser.Scene {
     this.scene.launch(id);
   }
 
-  /** Show the world on side `dir` next to the open one while dragging (launch it off-screen). */
+  /**
+   * Where a sideways swipe leads. Worlds: the next world along the street (Village <-> Base <-> Forest
+   * <-> Giant Tree), none past the ends. Buildings on the Base street (and the House): back to Base,
+   * either way. dir 1 = swiping left (the next screen comes in from the right).
+   */
+  private swipeTarget(dir: number): string | undefined {
+    const i = WORLDS.indexOf(this.screenId);
+    if (i >= 0) return WORLDS[i + dir];
+    return this.inBuilding() || this.screenId === 'house' ? 'map' : undefined;
+  }
+
+  /** Show the screen on side `dir` next to the open one while dragging (launch it off-screen). */
   private showPeek(dir: number, dx: number) {
-    const id = WORLDS[WORLDS.indexOf(this.screenId) + dir];
+    const id = this.swipeTarget(dir);
     if (this.peek && this.peek.id !== id) this.dropPeek();
     if (!id) return;
     if (!this.peek) {
@@ -377,7 +388,8 @@ export class HudScene extends Phaser.Scene {
   }
 
   /**
-   * Horizontal swipe: Village <-> Base <-> Forest <-> Giant Tree. Starts only inside the middle 80% of the
+   * Horizontal swipe: Village <-> Base <-> Forest <-> Giant Tree; inside a building it goes back to Base
+   * (swipeTarget). Starts only inside the middle 80% of the
    * width (the edges belong to the phone's back gesture), inside the view, not on a sheet / popup / title
    * bar / press-button. Locks to sideways once it moves clearly sideways (vertical drags keep scrolling);
    * the screen follows the finger and either slides on (a quarter of the width or a flick) or springs back.
@@ -388,7 +400,7 @@ export class HudScene extends Phaser.Scene {
     let mode: 'h' | 'v' | null = null;
     let dx = 0;
     let rawDx = 0;
-    const neighbor = (d: number) => WORLDS[WORLDS.indexOf(this.screenId) + d];
+    const neighbor = (d: number) => this.swipeTarget(d);
     const setMode = (m: 'h' | 'v' | null) => {
       mode = m;
       this.registry.set('gesture', m);
@@ -396,7 +408,7 @@ export class HudScene extends Phaser.Scene {
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       start = null;
       setMode(null);
-      if (this.sliding || this.bush.active || !WORLDS.includes(this.screenId)) return;
+      if (this.sliding || this.bush.active || !this.swipeTarget(1) && !this.swipeTarget(-1)) return;
       const { x, y } = layoutPoint(p);
       const blocks = this.registry.get('uiBlocks') as (x: number, y: number) => boolean;
       if (x < W_PX * 0.1 || x > W_PX * 0.9 || blocks(x, y)) return;
@@ -602,21 +614,18 @@ export class HudScene extends Phaser.Scene {
     this.tweens.add({ targets: this.tutorialArrow, y: SCREEN.nav.y - 9, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
   }
 
-  /** Back-to-Base button and ‹ Building › stepper at the top of building screens. */
+  /** Top of building screens: [Base] [Building name] (the Upgrades button sits on the right). */
   private buildTitleBar() {
     const y = SCREEN.view.y + 6;
     const base = makeButton(this, 6, y, 54, 22, 'Base', () => this.goTo('map'), { style: 'secondary', icon: 'icon_nav_map', iconPos: 'left', textSize: 8 });
-    const step = (d: number) => {
-      const i = BUILDING_ORDER.indexOf(this.screenId);
-      this.goTo(BUILDING_ORDER[(i + d + BUILDING_ORDER.length) % BUILDING_ORDER.length]);
-    };
-    const prev = makeButton(this, 66, y, 22, 22, '<', () => step(-1), { style: 'secondary' });
-    const next = makeButton(this, 196, y, 22, 22, '>', () => step(1), { style: 'secondary' });
-    const plate = this.art ? nine(this, 90, y, 104, 22, 'ui_panel_popup') : this.add.rectangle(90, y, 104, 22, COLORS.uiChip).setOrigin(0, 0);
-    const title = createText(this, 142, y + 11, '', this.art ? PAPER_TEXT.title : '#ffffff').setOrigin(0.5, 0.5);
-    const objects = [...base.objects, ...prev.objects, ...next.objects, plate, title];
+    // Name plate between Base and Upgrades (W - 88).
+    const px = 66;
+    const pw = W - 88 - 6 - px;
+    const plate = this.art ? nine(this, px, y, pw, 22, 'ui_panel_popup') : this.add.rectangle(px, y, pw, 22, COLORS.uiChip).setOrigin(0, 0);
+    const title = createText(this, px + pw / 2, y + 11, '', this.art ? PAPER_TEXT.title : '#ffffff').setOrigin(0.5, 0.5);
+    const objects = [...base.objects, plate, title];
     for (const o of objects) (o as unknown as Phaser.GameObjects.Components.Depth).setDepth?.(40);
-    this.titleBar = { objects, title, base, prev, next };
+    this.titleBar = { objects, title, base };
   }
 
   private updateTitleBar() {
