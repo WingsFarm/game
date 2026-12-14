@@ -1,13 +1,16 @@
 import Phaser from 'phaser';
 import { BUILDINGS } from '../config/buildings';
 import { OwnerView } from '../render/views/OwnerView';
-import { GIANT_MAP, HOME_ID, MAP_BUILDINGS, MAP_GROUND_Y, MAP_SCALE } from '../config/layout';
+import { GIANT_MAP, HOME_ID, MAP_GROUND_Y, MAP_SCALE, STREET } from '../config/layout';
+import { ArtPoint, BUILDING_GROWTH } from '../config/buildingStages';
+import { layoutStreet, stageIndex, StreetSpot } from '../core/street';
+import { playSfx } from '../platform/sound';
 import { SCREEN } from '../config/screens';
 import { RESOURCE_BY_ID } from '../config/resources';
 import { buildingAlerts } from '../core/alerts';
 import { canDeliver, cityProgress, urgentOrder, xpToNext } from '../core/city';
 import { goalText } from '../core/goals';
-import { builtFloors, stationsIn } from '../core/GameState';
+import { stationsIn } from '../core/GameState';
 import { formatClock, StockSampler, timeToFull } from '../core/storage';
 import { dayProgress } from '../core/systems/daySystem';
 import { weatherNow } from '../core/systems/weatherSystem';
@@ -41,28 +44,34 @@ const ROAD_Y = G + 10;
 const SKY_BANDS = 12;
 const HORIZON = G - 30;
 
-/** Lit window glass per building, in map art px (top-left x, y, w, h); `floor` = workshop floor (0 = ground). */
-type Pane = { x: number; y: number; w: number; h: number; floor?: number };
-const WINDOWS: Record<string, Pane[]> = {
-  house: [{ x: 8, y: 23, w: 5, h: 5 }, { x: 24, y: 23, w: 5, h: 5 }, { x: 17, y: 11, w: 2, h: 2 }],
-  warehouse: [{ x: 8, y: 27, w: 6, h: 5 }, { x: 46, y: 27, w: 6, h: 5 }],
-  workshop: [
-    { x: 7, y: 77, w: 6, h: 5, floor: 0 }, { x: 33, y: 77, w: 6, h: 5, floor: 0 },
-    ...[1, 2, 3].flatMap((f) => [{ x: 9, y: 88 - f * 17 - 12, w: 6, h: 6, floor: f }, { x: 31, y: 88 - f * 17 - 12, w: 6, h: 6, floor: f }]),
-    { x: 22, y: 10, w: 3, h: 3 },
-  ],
-  sawmill: [{ x: 7, y: 27, w: 5, h: 5 }, { x: 31, y: 27, w: 5, h: 5 }],
-};
-/** Chimney tops (art px) that smoke. */
-const CHIMNEYS: Record<string, { x: number; y: number }> = { house: { x: 27, y: 1 }, workshop: { x: 8, y: 3 } };
-/** Saw-blade sign center on the sawmill gable (art px). */
-const SAW_SIGN = { x: 22, y: 9 };
-const LAMPS = [54, 138, 204, 288];
-
 /** Map icon for the day card while the weather shows. */
 const WX_ICON: Partial<Record<WeatherKind, string>> = { cloudy: 'wx_cloud', rain: 'wx_rain', hail: 'wx_hail', snow: 'wx_snow' };
-/** Buildings with a snow cap sprite (map_<id>_snow). */
-const SNOW_CAPS = ['house', 'warehouse', 'workshop', 'sawmill'];
+/** Registry key: the stage each street building is drawn at (survives screen changes, so a stage
+ * reached inside a building screen is built in front of the player on the way back to the street). */
+const SHOWN_KEY = 'streetStages';
+/** Construction timing (ms): reflow slide, then scaffold up, sprite swap behind it, scaffold down. */
+const BUILD = { slide: 450, swap: 1150, done: 1900 };
+
+/** Something placed on the street that slides with its building. */
+type Movable = { x: number; destroy(): void };
+
+/** One street building as drawn: its stage, x, and every object that moves / goes with it. */
+interface StreetBuilding {
+  id: string;
+  stage: number;
+  x: number;
+  w: number;
+  h: number;
+  objs: { o: Movable; dx: number }[];
+  /** Window glass overlay, shown at night. */
+  lit: Phaser.GameObjects.Image | null;
+  /** Spinning saw blades (sawmill). */
+  blades: Phaser.GameObjects.Sprite[];
+  snowy: Phaser.GameObjects.Components.Alpha[];
+  icons: MapIcons | null;
+  /** The main sprite (bumped when a stage is finished). */
+  body: Phaser.GameObjects.Image | null;
+}
 
 interface Drop {
   x: number;
@@ -82,15 +91,16 @@ interface Drop {
  * the house opens the House sheet. At night workers walk home and sleep (Zzz over the house).
  */
 export class MapScene extends ScreenScene {
-  private icons: Record<string, MapIcons> = {};
+  /** Street buildings as drawn (their stage can lag the state while a construction plays). */
+  private blds: Record<string, StreetBuilding> = {};
+  /** Street lamps, one per gap between buildings (they slide when the street reflows). */
+  private lamps: { post: Movable; glow: Phaser.GameObjects.Arc }[] = [];
+  /** Buildings whose construction animation is running. */
+  private constructing = new Set<string>();
+  /** Tween targets of the reflow slide, per building. */
+  private slides: Record<string, { x: number }> = {};
   /** The golden Bonus Bush when it stands on Base. */
   private bonusBush!: BushView;
-  /** Lit windows: glass + glow, shown at night (workshop panes only on built floors). */
-  private panes: { building: string; floor?: number; glass: Phaser.GameObjects.Rectangle; glow: Phaser.GameObjects.Rectangle }[] = [];
-  /** Boards over the windows of unbuilt workshop floors. */
-  private boards: { floor: number; img: Phaser.GameObjects.Image }[] = [];
-  /** Placeholder mode: per-floor window strips. */
-  private floorWindows = new Map<string, Phaser.GameObjects.Rectangle[]>();
   private eta!: UIText;
   /** Order card on the soil: the most urgent City order, or the next goal. Tap -> City. */
   private orderTitle!: UIText;
@@ -114,7 +124,6 @@ export class MapScene extends ScreenScene {
   private skylineLit: Phaser.GameObjects.Image | null = null;
   /** Little sky window behind the day card's sun / moon. */
   private dayWindow: Phaser.GameObjects.Rectangle | null = null;
-  private saw: Phaser.GameObjects.Sprite | null = null;
 
   // Day card
   private dayIcon: Phaser.GameObjects.Image | null = null;
@@ -155,10 +164,10 @@ export class MapScene extends ScreenScene {
   }
 
   create() {
-    this.icons = {};
-    this.panes = [];
-    this.boards = [];
-    this.floorWindows = new Map();
+    this.blds = {};
+    this.lamps = [];
+    this.constructing = new Set();
+    this.slides = {};
     this.bands = [];
     this.stars = [];
     this.clouds = [];
@@ -173,7 +182,7 @@ export class MapScene extends ScreenScene {
     this.bolt = null;
     this.giantImg = this.giantDmg = null;
     this.giantBar = null;
-    this.sun = this.moon = this.saw = this.dayIcon = this.mountains = this.dayWindow = this.skyline = this.skylineLit = null;
+    this.sun = this.moon = this.dayIcon = this.mountains = this.dayWindow = this.skyline = this.skylineLit = null;
     super.create();
   }
 
@@ -181,7 +190,7 @@ export class MapScene extends ScreenScene {
     this.art = useMapArt(this);
     this.buildSky();
     this.buildGround();
-    for (const id of Object.keys(MAP_BUILDINGS)) this.buildBuilding(id);
+    this.buildStreet();
     this.buildGiant();
     // Night: one dark wash over land and buildings (sky has its own colors), lit windows above it.
     this.dark = this.add.rectangle(0, HORIZON - 40, SCREEN.width, SCREEN.view.h - HORIZON + 40, 0x10163a).setOrigin(0, 0).setDepth(7).setAlpha(0);
@@ -191,7 +200,7 @@ export class MapScene extends ScreenScene {
     this.flash = this.add.rectangle(0, this.viewTop(), SCREEN.width, SCREEN.view.h, 0xf4f0ff).setOrigin(0, 0).setDepth(9.5).setAlpha(0);
     this.buildCards();
     this.bonusBush = new BushView(this, this.ctx, 'map', 212, MAP_GROUND_Y + 6, 1.5);
-    const home = MAP_BUILDINGS[HOME_ID];
+    const home = this.blds[HOME_ID];
     this.owner = new OwnerView(this, 120 + Math.random() * 120, ROAD_Y + 1, this.workerScale, 5.1).stroll(home.x + home.w + 6, SCREEN.width - 34);
   }
 
@@ -199,7 +208,7 @@ export class MapScene extends ScreenScene {
   private updateOwner(dt: number) {
     const o = this.owner;
     if (!o) return;
-    const home = MAP_BUILDINGS[HOME_ID];
+    const home = this.blds[HOME_ID];
     const door = home.x + home.w / 2;
     const day = this.ctx.state.day.phase === 'day';
     // Off pushing the Forest cart (no hauler yet): that trip draws the owner (ScreenScene), not the stroll.
@@ -285,83 +294,253 @@ export class MapScene extends ScreenScene {
     // Snow strips over both grass verges and puddles on the road (faded in by the weather).
     for (const y of [G - 5, G + 13]) this.snowy.push(tile(y, 'map_snow_ground', 10, 0.5).setAlpha(0));
     for (const x of [30, 118, 186, 262, 334]) this.puddles.push(this.add.image(x, G + 8 + (x % 3), MAP_ATLAS.key, 'map_puddle').setScale(S).setDepth(0.5).setAlpha(0));
-    for (const x of LAMPS) {
-      this.add.image(x, G + 4, MAP_ATLAS.key, 'map_lamp').setOrigin(0.5, 1).setScale(S).setDepth(3);
-      this.lampGlows.push(this.add.circle(x, G + 4 - 31, 10, 0xffd27a).setDepth(8).setAlpha(0));
-    }
   }
 
-  // --- Buildings ------------------------------------------------------------------------------
+  // --- Buildings: the street, grown in stages (config/buildingStages.ts) ----------------------------
 
-  private buildBuilding(id: string) {
-    const { x, w, h } = MAP_BUILDINGS[id];
-    const def = BUILDINGS[id];
-    const name = id === HOME_ID ? 'House' : def.name;
-    if (this.art) this.artBuilding(id);
-    else this.shapeBuilding(id);
-    // Name board on the verge below the road.
-    const label = createText(this, x + w / 2, G + 24, name, this.art ? PAPER_TEXT.title : '#f0e6d2').setOrigin(0.5, 0.5).setDepth(4);
-    if (this.art && useProps(this)) {
-      const signW = Math.ceil(label.width / S) + 8;
-      this.add.nineslice(x + w / 2, G + 24, PROPS_ATLAS.key, 'prop_sign', signW, 12, 4, 4, 4, 4).setScale(S).setDepth(3);
+  /** Stage each building is drawn at: kept across screen changes (registry); fresh = the state's. */
+  private shownStages(): Record<string, number> {
+    let shown = this.registry.get(SHOWN_KEY) as Record<string, number> | undefined;
+    if (!shown) {
+      shown = Object.fromEntries(STREET.order.map((id) => [id, stageIndex(this.ctx.state, id)]));
+      this.registry.set(SHOWN_KEY, shown);
     }
-    const target = id === HOME_ID ? 'house' : id;
-    onTap(anchor(`map:${target}`, this.add.zone(x + w / 2, G - h / 2 + 6, w + 6, h + 24).setDepth(4)), () => this.goTo(target));
-    if (id !== HOME_ID) this.icons[id] = this.makeIcons(x + w / 2, G - h - 6);
+    return shown;
   }
 
-  private artBuilding(id: string) {
-    const { x, w } = MAP_BUILDINGS[id];
-    if (BUILDINGS[id]?.kind === 'plots') {
-      const trees: [number, string][] = [[x + 6, 'map_pine_s'], [x + 18, 'map_pine'], [x + 38, 'map_pine_s'], [x + 52, 'map_pine']];
-      trees.forEach(([tx, f]) => {
-        this.add.image(tx, G, MAP_ATLAS.key, f).setOrigin(0.5, 1).setScale(S).setDepth(2);
-        this.snowy.push(this.add.image(tx, G, MAP_ATLAS.key, `${f}_snow`).setOrigin(0.5, 1).setScale(S).setDepth(2.1).setAlpha(0));
-      });
-      this.add.image(x + 30, G + 2, MAP_ATLAS.key, 'map_stump').setOrigin(0.5, 1).setScale(S).setDepth(2);
-      return;
+  /** Street positions for the drawn stages. */
+  private shownLayout(): Record<string, StreetSpot> {
+    const shown = this.shownStages();
+    return layoutStreet(
+      Object.fromEntries(
+        STREET.order.map((id) => {
+          const st = BUILDING_GROWTH[id].stages[shown[id]];
+          return [id, { w: st.w * S, h: st.h * S }];
+        }),
+      ),
+    );
+  }
+
+  private buildStreet() {
+    const shown = this.shownStages();
+    const lay = this.shownLayout();
+    for (const id of STREET.order) this.blds[id] = this.makeBuilding(id, shown[id], lay[id].x);
+    // A lamp in every gap between neighbours (in front of the road verge).
+    for (let i = 0; i < STREET.order.length - 1; i++) {
+      const post: Movable = this.art
+        ? this.add.image(0, G + 4, MAP_ATLAS.key, 'map_lamp').setOrigin(0.5, 1).setScale(S).setDepth(3)
+        : this.add.rectangle(0, G + 4, 2, 30, 0x403b45).setOrigin(0.5, 1).setDepth(3);
+      const glow = this.add.circle(0, G + 4 - 31, 10, 0xffd27a).setDepth(8).setAlpha(0);
+      this.lamps.push({ post, glow });
+      this.lampGlows.push(glow);
     }
-    this.add.image(x, G, MAP_ATLAS.key, `map_${id}`).setOrigin(0, 1).setScale(S).setDepth(2);
-    if (SNOW_CAPS.includes(id)) this.snowy.push(this.add.image(x, G, MAP_ATLAS.key, `map_${id}_snow`).setOrigin(0, 1).setScale(S).setDepth(2.1).setAlpha(0));
-    const top = (artY: number) => G - this.textures.getFrame(MAP_ATLAS.key, `map_${id}`).height * S + artY * S;
-    for (const p of WINDOWS[id] ?? []) {
-      const gx = x + p.x * S;
-      const gy = top(p.y);
-      const glow = this.add.rectangle(gx - 2 * S, gy - 2 * S, (p.w + 4) * S, (p.h + 4) * S, 0xffc35a).setOrigin(0, 0).setDepth(8).setAlpha(0);
-      const glass = this.add.rectangle(gx, gy, p.w * S, p.h * S, 0xffd98a).setOrigin(0, 0).setDepth(8).setAlpha(0);
-      this.panes.push({ building: id, floor: p.floor, glass, glow });
-      if (p.floor !== undefined && p.floor > 0) {
-        this.boards.push({ floor: p.floor, img: this.add.image(gx - S, gy - S, MAP_ATLAS.key, 'map_win_board').setOrigin(0, 0).setScale(S).setDepth(3) });
+    this.placeLamps(lay);
+  }
+
+  /** Lamps at the middle of each gap. */
+  private placeLamps(lay: Record<string, StreetSpot>) {
+    const ids = STREET.order;
+    this.lamps.forEach((l, i) => {
+      const a = lay[ids[i]];
+      const b = lay[ids[i + 1]];
+      const x = this.snap((a.x + a.w + b.x) / 2);
+      l.post.x = x;
+      l.glow.x = x;
+    });
+  }
+
+  /** Draw one street building at a stage, left edge at x. */
+  private makeBuilding(id: string, stage: number, x: number): StreetBuilding {
+    const st = BUILDING_GROWTH[id].stages[stage];
+    const w = st.w * S;
+    const h = st.h * S;
+    const b: StreetBuilding = { id, stage, x, w, h, objs: [], lit: null, blades: [], snowy: [], icons: null, body: null };
+    const put = <T extends Movable>(o: T, dx: number): T => {
+      b.objs.push({ o, dx });
+      o.x = x + dx;
+      return o;
+    };
+    if (this.art && st.trees) {
+      // Forest: one pine per plot. The first four alternate big (front) and small (a step behind);
+      // plots 5-8 fill a back row between them, so the grove thickens without widening.
+      for (let i = 0; i < st.trees; i++) {
+        const back = i >= 4;
+        const f = i % 2 === 0 && !back ? 'map_pine' : 'map_pine_s';
+        const y = G - (back ? 6 : (i % 2) * 3);
+        const d = back ? 1.8 : i % 2 ? 1.9 : 2;
+        const ax = back ? 10.5 + (i - 4) * 5 : 8 + i * 5;
+        put(this.add.image(0, y, MAP_ATLAS.key, f).setOrigin(0.5, 1).setScale(S).setDepth(d), ax * S);
+        b.snowy.push(put(this.add.image(0, y, MAP_ATLAS.key, `${f}_snow`).setOrigin(0.5, 1).setScale(S).setDepth(d + 0.05).setAlpha(0), ax * S));
       }
+    } else if (this.art && st.frame) {
+      b.body = put(this.add.image(0, G, MAP_ATLAS.key, st.frame).setOrigin(0, 1).setScale(S).setDepth(2), 0);
+      b.snowy.push(put(this.add.image(0, G, MAP_ATLAS.key, `${st.frame}_snow`).setOrigin(0, 1).setScale(S).setDepth(2.1).setAlpha(0), 0));
+      b.lit = put(this.add.image(0, G, MAP_ATLAS.key, `${st.frame}_lit`).setOrigin(0, 1).setScale(S).setDepth(8).setAlpha(0), 0);
+      const spin = STATION_ART.saw?.spin;
+      if (spin && useProps(this)) {
+        // Saw blades spin while any saw is cutting (the gable sign + one per annex saw).
+        for (const p of st.blades ?? []) b.blades.push(put(this.add.sprite(0, this.snap(G - h + p.y * S), PROPS_ATLAS.key, spin.frames[0]).setScale(2 / 3).setDepth(3), p.x * S));
+      }
+    } else this.shapeBuilding(b, put);
+    // Name board on the verge below the road.
+    const name = id === HOME_ID ? 'House' : BUILDINGS[id].name;
+    const label = createText(this, 0, G + 24, name, this.art ? PAPER_TEXT.title : '#f0e6d2').setOrigin(0.5, 0.5).setDepth(4);
+    const signW = Math.ceil(label.width / S) + 8; // art px
+    // Centered under the building, but kept on screen (a full street runs the forest past the edge).
+    const labelDx = Math.min(w / 2, SCREEN.width - (signW * S) / 2 - 2 - x);
+    put(label, labelDx);
+    if (this.art && useProps(this)) put(this.add.nineslice(0, G + 24, PROPS_ATLAS.key, 'prop_sign', signW, 12, 4, 4, 4, 4).setScale(S).setDepth(3), labelDx);
+    const target = id === HOME_ID ? 'house' : id;
+    onTap(anchor(`map:${target}`, put(this.add.zone(0, G - h / 2 + 6, Math.max(w, 30) + 6, h + 24).setDepth(4), w / 2)), () => this.goTo(target));
+    if (id !== HOME_ID) {
+      b.icons = this.makeIcons(0, G - h - 6);
+      for (const c of Object.values(b.icons)) put(c, w / 2);
     }
-    if (id === 'sawmill' && STATION_ART.saw?.spin && useProps(this)) {
-      // The sawmill's sign is a saw blade that spins while any saw is cutting.
-      this.saw = this.add.sprite(x + SAW_SIGN.x * S, top(SAW_SIGN.y), PROPS_ATLAS.key, STATION_ART.saw.spin.frames[0]).setScale(2 / 3).setDepth(3);
-    }
-    void w;
+    return b;
   }
 
-  /** Placeholder shapes (no map atlas). */
-  private shapeBuilding(id: string) {
-    const { x, w, h } = MAP_BUILDINGS[id];
-    const def = BUILDINGS[id];
-    if (def?.kind === 'plots') {
-      for (let i = 0; i < 4; i++) createGroup(this, TREE_VISUALS.pine.grown, x + 10 + i * 16, G, i % 2 ? 2 : 2.4).setDepth(2);
+  /** Placeholder shapes (no map atlas): a box per stage size, a window row per workshop floor. */
+  private shapeBuilding(b: StreetBuilding, put: <T extends Movable>(o: T, dx: number) => T) {
+    const { id, w, h } = b;
+    const st = BUILDING_GROWTH[id].stages[b.stage];
+    if (st.trees) {
+      for (let i = 0; i < st.trees; i++) put(createGroup(this, TREE_VISUALS.pine.grown, 0, G, i % 2 ? 2 : 2.4).setDepth(2), 8 + i * 7);
       return;
     }
     const look = BUILDING_LOOK[id] ?? { wall: 0xd9c9a3, roof: 0xa8552f };
-    this.add.rectangle(x, G - h, w, h, look.wall).setOrigin(0, 0).setStrokeStyle(1, COLORS.outline).setDepth(2);
-    this.add.rectangle(x - 3, G - h - 8, w + 6, 10, look.roof).setOrigin(0, 0).setDepth(2);
-    this.add.rectangle(x + w / 2 - 6, G - 16, 12, 16, 0x2a1d14).setOrigin(0, 0).setDepth(2);
-    if (def?.kind === 'processor') {
-      const floors = def.floors!.length;
-      const fh = (h - 18) / floors;
-      const rows: Phaser.GameObjects.Rectangle[] = [];
-      for (let f = 0; f < floors; f++) {
-        const wy = G - 18 - (f + 1) * fh + fh / 2 - 4;
-        rows.push(this.add.rectangle(x + 6, wy, w - 12, Math.max(4, fh - 8), 0x222222).setOrigin(0, 0).setDepth(2));
-      }
-      this.floorWindows.set(id, rows);
+    put(this.add.rectangle(0, G - h, w, h, look.wall).setOrigin(0, 0).setStrokeStyle(1, COLORS.outline).setDepth(2), 0);
+    put(this.add.rectangle(0, G - h - 8, w + 6, 10, look.roof).setOrigin(0, 0).setDepth(2), -3);
+    put(this.add.rectangle(0, G - 16, 12, 16, 0x2a1d14).setOrigin(0, 0).setDepth(2), w / 2 - 6);
+  }
+
+  /** Move a building's objects so its left edge is at x. */
+  private moveBuilding(b: StreetBuilding, x: number) {
+    b.x = x;
+    for (const { o, dx } of b.objs) o.x = x + dx;
+  }
+
+  private destroyBuilding(b: StreetBuilding) {
+    for (const { o } of b.objs) o.destroy();
+    b.objs = [];
+  }
+
+  /** Slide every building (and lamp) to the street positions of the drawn stages. */
+  private reflow(ms: number) {
+    const lay = this.shownLayout();
+    for (const id of STREET.order) {
+      const b = this.blds[id];
+      const to = lay[id].x;
+      const t = (this.slides[id] ??= { x: b.x });
+      this.tweens.killTweensOf(t);
+      t.x = b.x;
+      if (Math.abs(to - b.x) < 0.01) continue;
+      this.tweens.add({ targets: t, x: to, duration: ms, ease: 'Sine.easeInOut', onUpdate: () => this.moveBuilding(this.blds[id], this.snap(t.x)), onComplete: () => this.moveBuilding(this.blds[id], to) });
+    }
+    const from = this.lamps.map((l) => l.post.x);
+    const lampT = { k: 0 };
+    const targetLay = lay;
+    this.placeLamps(targetLay);
+    const to = this.lamps.map((l) => l.post.x);
+    this.lamps.forEach((l, i) => (l.post.x = l.glow.x = from[i]));
+    this.tweens.add({
+      targets: lampT,
+      k: 1,
+      duration: ms,
+      ease: 'Sine.easeInOut',
+      onUpdate: () => this.lamps.forEach((l, i) => (l.post.x = l.glow.x = this.snap(from[i] + (to[i] - from[i]) * lampT.k))),
+    });
+  }
+
+  /** Builds whose stage changed since they were drawn (bought here, or inside a building screen). */
+  private checkStages() {
+    const shown = this.shownStages();
+    for (const id of STREET.order) {
+      if (this.constructing.has(id)) continue;
+      const cur = stageIndex(this.ctx.state, id);
+      if (cur !== shown[id]) this.construct(id, cur);
+    }
+  }
+
+  /**
+   * A new stage: the street makes room (slide), scaffolding goes up over the new footprint with
+   * hammering and dust, the building swaps behind it, then the scaffold comes down in a dust burst.
+   */
+  private construct(id: string, stage: number) {
+    const shown = this.shownStages();
+    const old = this.blds[id];
+    shown[id] = stage;
+    this.constructing.add(id);
+    this.reflow(BUILD.slide);
+    const spot = this.shownLayout()[id];
+    const w = Math.max(old.w, spot.w);
+    const h = Math.max(old.h, spot.h);
+    const at = (ms: number, fn: () => void) => this.time.delayedCall(ms, () => this.scene.isActive() && fn());
+    let scaffold: Phaser.GameObjects.Graphics | null = null;
+    at(BUILD.slide, () => {
+      scaffold = this.scaffold(spot.x, w, h);
+      this.dust(spot.x, w, 6);
+      for (let k = 0; k < 4; k++) at(k * 220, () => playSfx('chop'));
+    });
+    at(BUILD.swap, () => {
+      this.destroyBuilding(this.blds[id]);
+      const b = this.makeBuilding(id, stage, spot.x);
+      this.blds[id] = b;
+      this.slides[id] = { x: spot.x };
+      if (b.body) this.tweens.add({ targets: b.body, scaleY: { from: S * 0.92, to: S }, duration: 260, ease: 'Back.easeOut' });
+      this.dust(spot.x, w, 5);
+    });
+    at(BUILD.done, () => {
+      if (scaffold) this.tweens.add({ targets: scaffold, alpha: 0, y: 6, duration: 300, onComplete: () => scaffold?.destroy() });
+      this.dust(spot.x, w, 10);
+      playSfx('grow');
+      this.constructing.delete(id);
+    });
+  }
+
+  /** Wooden scaffolding over a footprint: poles, planks, cross braces (drawn on the render px grid). */
+  private scaffold(x: number, w: number, h: number): Phaser.GameObjects.Graphics {
+    const g = this.add.graphics().setDepth(3.5);
+    const px = 2 / 3;
+    const x0 = this.snap(x - 3);
+    const x1 = this.snap(x + w + 3);
+    const top = this.snap(G - h - 4);
+    const poles: number[] = [];
+    const n = Math.max(2, Math.round((x1 - x0) / 22));
+    for (let i = 0; i <= n; i++) poles.push(this.snap(x0 + ((x1 - x0) * i) / n));
+    // Cross braces behind the planks.
+    g.lineStyle(px * 2, 0x714736, 1);
+    for (let i = 0; i < n; i++) for (let y = G; y - 18 >= top; y -= 18) g.lineBetween(poles[i], y, poles[i + 1], y - 18);
+    for (const p of poles) {
+      g.fillStyle(0x21101b, 1).fillRect(p - px * 2, top, px * 4, G - top);
+      g.fillStyle(0xa8703c, 1).fillRect(p - px, top, px * 2, G - top);
+    }
+    for (let y = G - 18; y >= top; y -= 18) {
+      g.fillStyle(0x21101b, 1).fillRect(x0 - px * 2, this.snap(y) - px, x1 - x0 + px * 4, px * 5);
+      g.fillStyle(0xd49a5c, 1).fillRect(x0 - px, this.snap(y), x1 - x0 + px * 2, px * 3);
+    }
+    // A little warning flag on top.
+    g.fillStyle(0xc4413a, 1).fillRect(poles[0], top - px * 8, px * 6, px * 4);
+    return g;
+  }
+
+  /** Dust puffs rolling out from a building's base. */
+  private dust(x: number, w: number, count: number) {
+    const color = mix(0xd8c8a8, 0x6a6e86, this.light.night * 0.7);
+    for (let i = 0; i < count; i++) {
+      const sx = x + Math.random() * w;
+      const r = this.add.rectangle(this.snap(sx), this.snap(G - 2 - Math.random() * 6), 4 * S, 3 * S, color, 0.85).setDepth(6);
+      this.tweens.add({
+        targets: r,
+        x: sx + (sx < x + w / 2 ? -1 : 1) * (8 + Math.random() * 14),
+        y: r.y - 6 - Math.random() * 14,
+        scaleX: 2,
+        scaleY: 1.7,
+        alpha: 0,
+        duration: 700 + Math.random() * 500,
+        ease: 'Sine.easeOut',
+        onUpdate: () => r.setPosition(this.snap(r.x), this.snap(r.y)),
+        onComplete: () => r.destroy(),
+      });
     }
   }
 
@@ -498,7 +677,9 @@ export class MapScene extends ScreenScene {
     this.gloom.setAlpha(cover * look.gloom * (1 - night * 0.5));
     this.dark.setAlpha(night * 0.55);
     this.warmth.setFillStyle(landGlow(this.light)).setAlpha(warm * 0.2 * (1 - night * 0.6) * (1 - cover * look.sky));
-    for (const o of this.snowy) o.setAlpha(Math.min(1, wx.snow * 1.15));
+    const snow = Math.min(1, wx.snow * 1.15);
+    for (const o of this.snowy) o.setAlpha(snow);
+    for (const b of Object.values(this.blds)) for (const o of b.snowy) o.setAlpha(snow);
     for (const pd of this.puddles) pd.setAlpha(wx.wet * 0.9);
     this.weatherFx(look.falls ?? 'rain', look.falls ? look.drops / WEATHER_LOOK[look.falls].drops : 0, look.drops, dt, now);
     const lit = Math.max(0, (night - 0.25) / 0.5);
@@ -510,28 +691,24 @@ export class MapScene extends ScreenScene {
     this.skylineLit?.setAlpha(Math.min(1, lit) * 0.9);
     this.dayWindow?.setFillStyle(skyBand(SKY_BANDS - 3, SKY_BANDS, this.light));
 
-    // Windows: lit at night (workshop: built floors only), boards on unbuilt floors.
-    const built = builtFloors(state, 'workshop');
-    for (const pane of this.panes) {
-      const on = pane.floor === undefined || pane.floor < Math.max(1, built);
-      pane.glass.setAlpha(on ? Math.min(1, lit) * 0.95 : 0);
-      pane.glow.setAlpha(on ? Math.min(1, lit) * 0.25 : 0);
-    }
-    for (const b of this.boards) b.img.setVisible(b.floor >= Math.max(1, built));
-    for (const [id, rows] of this.floorWindows) {
-      const n = builtFloors(state, id);
-      rows.forEach((r, f) => r.setFillStyle(f < n ? 0xf2d27a : 0x222222));
-    }
-
-    // Sawmill sign spins while a saw cuts; chimneys smoke; Zzz over the house while workers sleep.
-    if (this.saw && STATION_ART.saw?.spin) {
-      const cutting = stationsIn(state, 'sawmill').some((st) => st.job !== null);
-      if (cutting && !this.saw.anims.isPlaying) this.saw.play(STATION_ART.saw.spin.anim);
-      else if (!cutting && this.saw.anims.isPlaying) this.saw.stop();
+    // New stages get built in front of the player; windows glow at night; saw blades spin while a saw cuts.
+    this.checkStages();
+    const cutting = stationsIn(state, 'sawmill').some((st) => st.job !== null);
+    const spin = STATION_ART.saw?.spin;
+    for (const b of Object.values(this.blds)) {
+      b.lit?.setAlpha(Math.min(1, lit) * 0.95);
+      if (!spin) continue;
+      for (const s of b.blades) {
+        if (cutting && !s.anims.isPlaying) s.play(spin.anim);
+        else if (!cutting && s.anims.isPlaying) s.stop();
+      }
     }
     if (this.art && now >= this.nextPuff) {
       this.nextPuff = now + 900;
-      for (const [id, c] of Object.entries(CHIMNEYS)) this.puff(id, c);
+      for (const b of Object.values(this.blds)) {
+        const c = BUILDING_GROWTH[b.id].stages[b.stage].chimney;
+        if (c && !this.constructing.has(b.id)) this.puff(b, c);
+      }
     }
     const sleepers = state.workers.filter((w) => w.phase === Phase.SLEEPING).length;
     if (sleepers > 0 && now >= this.nextZ) {
@@ -542,7 +719,8 @@ export class MapScene extends ScreenScene {
     this.refreshGiant(night);
 
     // Status bubbles, warehouse ETA, day card.
-    for (const [id, icons] of Object.entries(this.icons)) {
+    for (const { id, icons } of Object.values(this.blds)) {
+      if (!icons) continue;
       const a = buildingAlerts(state, id);
       // One bubble per building, by priority: full > idle > upgrade.
       const top = (['full', 'idle', 'upgrade'] as const).find((k) => a[k]);
@@ -699,11 +877,9 @@ export class MapScene extends ScreenScene {
   }
 
   /** One smoke puff from a chimney: rises, drifts with the wind, fades. */
-  private puff(id: string, c: { x: number; y: number }) {
-    const frame = this.textures.getFrame(MAP_ATLAS.key, `map_${id}`);
-    const { x } = MAP_BUILDINGS[id];
-    const x0 = x + (c.x + 1) * S;
-    const y0 = G - frame.height * S + c.y * S;
+  private puff(b: StreetBuilding, c: ArtPoint) {
+    const x0 = b.x + (c.x + 1) * S;
+    const y0 = G - b.h + c.y * S;
     const color = mix(0xd8d4cc, 0x6a6e86, this.light.night);
     const r = this.add.rectangle(this.snap(x0), this.snap(y0), 4 * S, 3 * S, color, 0.8).setDepth(6);
     this.tweens.add({
@@ -722,7 +898,7 @@ export class MapScene extends ScreenScene {
 
   /** A "z" floating up from the house roof while workers sleep. */
   private zzz() {
-    const { x, w, h } = MAP_BUILDINGS[HOME_ID];
+    const { x, w, h } = this.blds[HOME_ID];
     const z = createText(this, x + w / 2 + 6, G - h + 4, 'z', '#f3e2bd', 8).setDepth(9);
     this.tweens.add({ targets: z, x: z.x + 10, y: z.y - 22, alpha: 0, duration: 1800, ease: 'Sine.easeOut', onComplete: () => z.destroy() });
   }

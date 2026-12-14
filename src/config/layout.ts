@@ -7,23 +7,23 @@
 // --- Map strip (core movement uses mapDoorX) --------------------------------------
 export const MAP_GROUND_Y = 430;
 /**
- * Buildings on the map, left -> right (flow reads right -> left: Forest -> Sawmill -> Workshop -> Warehouse).
- * w/h = sprite size on screen (map art at MAP_SCALE). The house is map-only: workers sleep there.
+ * The Base street, left -> right (flow reads right -> left: Forest -> Sawmill -> Workshop -> Warehouse).
+ * Buildings grow in stages (config/buildingStages.ts); core/street.ts lays them out between
+ * left and right with gaps from minGap to maxGap, and gives the door x workers walk to
+ * (mapDoorX(state, id)). The house is street-only: workers sleep there.
  */
-export const MAP_BUILDINGS: Record<string, { x: number; w: number; h: number }> = {
-  house: { x: 4, w: 48, h: 51 },
-  warehouse: { x: 56, w: 80, h: 61 },
-  workshop: { x: 140, w: 61, h: 117 },
-  sawmill: { x: 206, w: 80, h: 67 },
-  forest: { x: 290, w: 66, h: 64 },
+export const STREET = {
+  order: ['house', 'warehouse', 'workshop', 'sawmill', 'forest'],
+  left: 3,
+  right: 362,
+  minGap: 1.5,
+  maxGap: 26,
 };
-/** Where workers sleep (a MAP_BUILDINGS entry, not a screen). */
+/** Where workers sleep (a street building, not a screen). */
 export const HOME_ID = 'house';
 /** Map art px -> screen px (4/3: each art px is 2 render px at RES 1.5). */
 export const MAP_SCALE = 4 / 3;
-/** Workers walk between building doors along the map ground. */
-export const mapDoorX = (id: string) => (id === GIANT_ID ? GIANT_MAP.door : MAP_BUILDINGS[id].x + MAP_BUILDINGS[id].w / 2);
-/** The Giant Tree towers at the right edge, behind the forest (not a MAP_BUILDINGS entry: drawn by MapScene). */
+/** The Giant Tree towers at the right edge, behind the forest (not a street building: drawn by MapScene). */
 export const GIANT_ID = 'giant';
 export const GIANT_MAP = { x: 340, door: 350 };
 

@@ -45,7 +45,7 @@ export function updateWorkers(state: GameState, dt: number) {
         break;
       }
       case Phase.HOMEWARD:
-        if (walk(w, HOME_ID, undefined, speed, dt)) w.phase = Phase.SLEEPING;
+        if (walk(state, w, HOME_ID, undefined, speed, dt)) w.phase = Phase.SLEEPING;
         break;
       case Phase.SLEEPING:
         break;
@@ -55,7 +55,7 @@ export function updateWorkers(state: GameState, dt: number) {
           break;
         }
         const to = taskBuilding(state, w)!;
-        if (!walk(w, to, insideSpot(state, w, to), speed, dt)) break;
+        if (!walk(state, w, to, insideSpot(state, w, to), speed, dt)) break;
         if (w.task!.kind === 'cart') {
           departCart(state, w.id);
           w.task!.leg = 'out';
@@ -85,7 +85,7 @@ export function updateWorkers(state: GameState, dt: number) {
         if (w.task!.kind === 'cart') {
           const out = w.task!.leg === 'out';
           const to = out ? CART_DEST : CART_BUILDING;
-          if (!walk(w, to, out ? cartDropSpot() : cartHomeSpot(), pushSpeed(state) * (speed / baseSpeed), dt)) break;
+          if (!walk(state, w, to, out ? cartDropSpot() : cartHomeSpot(), pushSpeed(state) * (speed / baseSpeed), dt)) break;
           if (out) {
             w.phase = Phase.DELIVERING;
             w.timer = 0;
@@ -101,7 +101,7 @@ export function updateWorkers(state: GameState, dt: number) {
           break;
         }
         const to = w.task!.to!;
-        if (walk(w, to, insideSpot(state, w, to), speed, dt)) {
+        if (walk(state, w, to, insideSpot(state, w, to), speed, dt)) {
           w.phase = Phase.DELIVERING;
           w.timer = 0;
         }

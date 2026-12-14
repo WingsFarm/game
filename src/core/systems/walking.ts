@@ -1,6 +1,7 @@
 import { BALANCE } from '../../config/balance';
-import { INSIDE_DOOR_X, mapDoorX } from '../../config/layout';
-import { Walker } from '../types';
+import { INSIDE_DOOR_X } from '../../config/layout';
+import { mapDoorX } from '../street';
+import { GameState, Walker } from '../types';
 
 /** Local x of a building's way in / out (undefined: entered at once, no walk inside). */
 export const insideDoor = (building: string): number | undefined => INSIDE_DOOR_X[building];
@@ -12,7 +13,7 @@ export const insideDoor = (building: string): number | undefined => INSIDE_DOOR_
  * inside. Returns true once standing at the spot. Nobody ever jumps: every leg takes its time, also
  * when no screen shows it (offline catch-up runs the same steps).
  */
-export function walkTo(w: Walker, building: string, spot: number | undefined, speed: number, dt: number): boolean {
+export function walkTo(state: GameState, w: Walker, building: string, spot: number | undefined, speed: number, dt: number): boolean {
   const inside = BALANCE.worker.insideSpeed;
   let budget = speed * dt; // map px left this step
   for (let leg = 0; leg < 4; leg++) {
@@ -47,20 +48,20 @@ export function walkTo(w: Walker, building: string, spot: number | undefined, sp
         }
         budget -= Math.abs(d) / inside;
       }
-      w.x = mapDoorX(w.at);
+      w.x = mapDoorX(state, w.at);
       w.at = null;
       w.ix = undefined;
       continue;
     }
     // On the map strip, door to door.
-    const dx = mapDoorX(building) - w.x;
+    const dx = mapDoorX(state, building) - w.x;
     if (Math.abs(dx) > budget) {
       w.x += Math.sign(dx) * budget;
       w.walking = true;
       return false;
     }
     budget -= Math.abs(dx);
-    w.x = mapDoorX(building);
+    w.x = mapDoorX(state, building);
     w.at = building;
     w.ix = insideDoor(building);
   }

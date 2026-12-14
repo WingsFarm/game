@@ -53,8 +53,21 @@ export class ProcessorScene extends ScreenScene {
     super.create();
   }
 
-  private get floors() {
+  /** Floors drawn: the open ones plus one "under construction" teaser above them (locked floors beyond stay hidden). */
+  private floors = 1;
+  private get allFloors() {
     return BUILDINGS[this.building].floors!.length;
+  }
+  /** Floors with stations, plus the floor holding the next slot the player can buy. */
+  private openFloors(): number {
+    const state = this.ctx.state;
+    const slots = stationSlots(this.building);
+    const buy = this.slotUpgrade();
+    const next = buy && !isMaxed(state, buy) ? slots[stationsIn(state, this.building).length]?.floor : undefined;
+    return Math.max(1, builtFloors(state, this.building), next === undefined ? 0 : next + 1);
+  }
+  private visibleFloors() {
+    return Math.min(this.allFloors, this.openFloors() + 1);
   }
   private floorBottom = (f: number) => this.groundY - f * this.floorH;
   private slotX = (col: number) => INTERIOR.margin + INTERIOR.dockW + this.colW * (col + 0.5);
@@ -65,6 +78,7 @@ export class ProcessorScene extends ScreenScene {
     const { margin, roofH, groundH, dockW, cols } = INTERIOR;
     const look = BUILDING_LOOK[this.building];
     this.art = useProps(this) ? BUILDING_ART[this.building] : undefined;
+    this.floors = this.visibleFloors();
     this.floorH = FLOOR_HEIGHT[this.building];
     this.colW = Math.floor((W - 2 * margin - dockW) / cols);
     this.worldH = Math.max(SCREEN.view.h, 34 + roofH + this.floors * this.floorH + groundH);
@@ -90,7 +104,7 @@ export class ProcessorScene extends ScreenScene {
         this.add.rectangle(margin, bottom - this.floorH, W - 2 * margin, this.floorH - SLAB, look.inside).setOrigin(0, 0);
         this.add.rectangle(margin - 4, bottom - SLAB, W - 2 * margin + 8, SLAB, INTERIOR_COLORS.slab).setOrigin(0, 0);
       }
-      if (this.floors > 1) createText(this, margin + 4, bottom - this.floorH + (this.art ? 14 : 4), `F${f + 1}`, COLORS.muted, 8).setDepth(2);
+      if (this.allFloors > 1) createText(this, margin + 4, bottom - this.floorH + (this.art ? 14 : 4), `F${f + 1}`, COLORS.muted, 8).setDepth(2);
       if (f > 0) this.ladder(bottom);
 
       
@@ -233,6 +247,11 @@ export class ProcessorScene extends ScreenScene {
 
   protected refresh() {
     const { state } = this.ctx;
+    // A floor opened: redraw with the next teaser floor above it.
+    if (this.visibleFloors() !== this.floors) {
+      this.scene.restart();
+      return;
+    }
     const slots = stationSlots(this.building);
     const built = builtFloors(state, this.building);
     for (const st of stationsIn(state, this.building)) {

@@ -107,10 +107,10 @@ export function updateCart(s: GameState, dt: number) {
     return;
   }
   if (c.where === 'out') {
-    if (!walkTo(o, CART_DEST, cartDropSpot(), pushSpeed(s), dt)) return;
+    if (!walkTo(s, o, CART_DEST, cartDropSpot(), pushSpeed(s), dt)) return;
     c.timer += dt;
     if (c.timer >= BALANCE.cart.unloadTime) unloadCart(s);
   } else if (c.where === 'back') {
-    if (walkTo(o, CART_BUILDING, cartHomeSpot(), pushSpeed(s), dt)) parkCart(s);
+    if (walkTo(s, o, CART_BUILDING, cartHomeSpot(), pushSpeed(s), dt)) parkCart(s);
   }
 }

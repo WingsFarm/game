@@ -1,6 +1,7 @@
 import { BALANCE } from '../config/balance';
 import { BUILDINGS, stationSlots, STORAGE_ID } from '../config/buildings';
-import { mapDoorX, PLOT_SLOTS } from '../config/layout';
+import { PLOT_SLOTS } from '../config/layout';
+import { mapDoorX } from './street';
 import { ALWAYS_ROLES, ROLES } from '../config/roles';
 import { recipesFor } from '../config/recipes';
 import { STATION_TYPES } from '../config/stations';
@@ -60,7 +61,7 @@ export function addWorker(state: GameState): WorkerState {
     role: null,
     phase: Phase.IDLE,
     task: null,
-    x: mapDoorX(STORAGE_ID),
+    x: mapDoorX(state, STORAGE_ID),
     at: STORAGE_ID,
     timer: 0,
     carrying: null,

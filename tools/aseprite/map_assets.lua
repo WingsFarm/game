@@ -223,6 +223,284 @@ return function(W)
     c:outline('ink')
   end)
 
+  -- Growth stages (config/buildingStages.ts) ----------------------------------------------------------
+  -- Every Base-street building in each of its stages, with a `_lit` overlay (window glass only, faded
+  -- in at night) and a `_snow` cap (generated below). Parts are drawn through an offset view so a
+  -- wing or annex can sit beside the main body.
+  local function at(c, ox, oy, w, h)
+    local v = setmetatable({ w = w, h = h }, getmetatable(c))
+    v.px = function(_, x, y, col) if x >= 0 and y >= 0 and x < w and y < h then c:px(x + ox, y + oy, col) end end
+    v.get = function(_, x, y) if x < 0 or y < 0 or x >= w or y >= h then return 0 end return c:get(x + ox, y + oy) end
+    return v
+  end
+  -- Window glass rects recorded while drawing (for the _lit overlay), in canvas px.
+  local panes = nil
+  local function pane(v, x, y, w, h)
+    if panes then
+      local ox, oy = 0, 0
+      -- offset views: find the canvas offset by probing (views store it in their closures)
+      if v.ox then ox, oy = v.ox, v.oy end
+      panes[#panes + 1] = { x + ox, y + oy, w, h }
+    end
+  end
+  local function view(c, ox, oy, w, h)
+    local v = at(c, ox, oy, w, h)
+    v.ox, v.oy = ox + (c.ox or 0), oy + (c.oy or 0)
+    return v
+  end
+  local function win(c, x, y, w, h, cross)
+    window(c, x, y, w, h, cross)
+    pane(c, x + 1, y + 1, w - 2, h - 2)
+  end
+  local function chimney(c, x, y, h)
+    c:rect(x, y + 1, 5, h, 'gray'); c:vline(x, y + 1, h, 'gray_lt'); c:vline(x + 4, y + 1, h, 'gray_dk')
+    for yy = y + 3, y + h - 1, 3 do c:hline(x + 1, yy, 3, 'gray_dk') end
+    c:rect(x - 1, y, 7, 2, 'gray_dk'); c:hline(x - 1, y, 7, 'gray_lt')
+  end
+  local function shingle(d, x, y)                       -- wood shingles (cabin, lean-tos)
+    if d < 2 then return 'honey' end
+    return ((x + (y % 2) * 2) % 4 == 0) and 'wood_dk' or 'wood_md'
+  end
+  -- Mono-pitch lean-to roof: high (yWall) at xWall where it leans on the building, low (yOut) at xOut.
+  local function leanRoof(c, xOut, xWall, yWall, yOut, thick, fill)
+    local a, b = math.min(xOut, xWall), math.max(xOut, xWall)
+    for x = a, b do
+      local t = math.abs(x - xOut) / math.max(1, b - a)
+      local y = math.floor(yOut + (yWall - yOut) * t + 0.5)
+      for k = 0, thick - 1 do c:px(x, y + k, k == 0 and 'ink' or fill(k, x, y + k)) end
+    end
+  end
+
+  -- House --------------------------------------------------------------------------------------------
+  local function cottage(c)                         -- 36x38: the classic cottage (map_house)
+    chimney(c, 25, 1, 12)
+    c:rect(3, 18, 30, 19, 'paper')
+    c:rect(3, 18, 30, 2, 'wood_md'); c:rect(3, 35, 30, 2, 'wood_md')
+    for _, x in ipairs({ 3, 17, 31 }) do c:rect(x, 18, 2, 19, 'wood_md') end
+    for i = 0, 5 do c:px(5 + i, 20 + i, 'wood_md'); c:px(29 - i, 20 + i, 'wood_md') end
+    c:rect(4, 34, 28, 1, 'paper_dk')
+    for _, x in ipairs({ 7, 23 }) do
+      win(c, x, 22, 7, 7, true)
+      c:rect(x - 1, 30, 9, 2, 'wood'); c:hline(x - 1, 30, 9, 'oak')
+      for k = 0, 3 do c:px(x + k * 2, 29, k % 2 == 0 and 'red' or 'gold'); c:px(x + k * 2 + 1, 29, 'green') end
+    end
+    door(c, 15, 25, 7, 12)
+    c:rect(14, 36, 9, 2, 'gray_lt'); c:hline(14, 37, 9, 'gray')
+    gable(c, 0, 35, 4, 19, 6, tiles, function(x, y) return y % 3 == 0 and 'wood' or 'oak' end)
+    c:disc(18, 12, 2.2, 'ink'); c:disc(18, 12, 1.4, 'gold')
+    pane(c, 17, 11, 2, 2)
+  end
+  local function cabin(c)                           -- 26x30: one-room log cabin
+    chimney(c, 17, 3, 10)
+    for y = 14, 29 do
+      local r = (y - 14) % 3
+      for x = 2, 23 do c:px(x, y, r == 0 and 'wood_dk' or (r == 1 and 'wood' or 'wood_md')) end
+      if r == 1 then c:px(1, y, 'oak'); c:px(24, y, 'oak') end
+    end
+    door(c, 5, 18, 7, 12)
+    win(c, 15, 18, 6, 6, true)
+    c:rect(14, 25, 8, 1, 'wood_md')
+    c:rect(4, 29, 9, 1, 'gray_lt')
+    gable(c, 0, 25, 3, 15, 5, shingle, function(x, y) return y % 3 == 0 and 'wood_md' or 'wood' end)
+    c:px(12, 9, 'ink'); c:px(13, 9, 'ink'); c:px(12, 10, 'ink'); c:px(13, 10, 'ink')
+  end
+  local function sleepWing(c, tall)                 -- 10 wide, left of the cottage: beds' extension
+    if tall then
+      c:rect(1, 14, 9, 23, 'paper')
+      c:rect(1, 14, 9, 1, 'wood_md'); c:rect(1, 25, 9, 1, 'wood_md')
+      c:vline(1, 14, 23, 'wood_md')
+      win(c, 2, 17, 6, 6, true); win(c, 2, 28, 6, 6, true)
+      gable(c, 0, 9, 7, 15, 3, tiles, function() return 'oak' end)
+    else
+      c:rect(1, 22, 9, 15, 'paper')
+      c:vline(1, 22, 15, 'wood_md'); c:rect(1, 35, 9, 2, 'wood_md')
+      win(c, 2, 26, 6, 6, true)
+      leanRoof(c, 0, 9, 18, 22, 4, function(k, x, y) return tiles(k, x, y) end)
+    end
+  end
+  local HOUSE = {
+    { 26, 30, function(c) cabin(c) end },
+    { 36, 38, function(c) cottage(c) end },
+    { 44, 38, function(c) sleepWing(view(c, 0, 0, 10, 38), false); cottage(view(c, 8, 0, 36, 38)) end },
+    { 44, 38, function(c) sleepWing(view(c, 0, 0, 10, 38), true); cottage(view(c, 8, 0, 36, 38)) end },
+  }
+
+  -- Warehouse ----------------------------------------------------------------------------------------
+  local function bigBarn(c)                         -- 60x46 (map_warehouse)
+    c:rect(2, 16, 56, 30, 'red')
+    for x = 2, 57 do if x % 4 == 0 then c:vline(x, 16, 30, 'rust') end end
+    c:rect(2, 16, 56, 2, 'paper'); c:rect(2, 16, 2, 30, 'paper'); c:rect(56, 16, 2, 30, 'paper')
+    c:hline(2, 44, 56, 'gray_dk'); c:hline(2, 45, 56, 'ink')
+    c:rect(20, 24, 20, 22, 'paper')
+    for _, x in ipairs({ 22, 31 }) do
+      c:rect(x, 26, 7, 19, 'rust')
+      for i = 0, 18 do local t = math.floor(i * 6 / 18); c:px(x + t, 26 + i, 'paper'); c:px(x + 6 - t, 26 + i, 'paper') end
+      c:frame(x, 26, 7, 19, 'paper')
+    end
+    c:vline(30, 26, 19, 'ink')
+    win(c, 7, 26, 8, 7, true); win(c, 45, 26, 8, 7, true)
+    c:rect(4, 37, 7, 7, 'oak'); c:frame(4, 37, 7, 7, 'wood_md'); c:px(5, 38, 'honey'); c:px(9, 42, 'wood')
+    c:rect(49, 39, 6, 5, 'oak'); c:frame(49, 39, 6, 5, 'wood_md'); c:px(50, 40, 'honey')
+    for y = 0, 17 do
+      local half = y < 7 and (12 + y * 2.4) or (28.8 + (y - 7) * 0.2)
+      half = math.min(30, half)
+      for x = 0, 59 do
+        local d = half - math.abs(x + 0.5 - 30)
+        if d >= 0 then c:px(x, y, d < 1 and 'ink' or (d < 4 and slate(d, x, y) or (y % 2 == 0 and 'red' or 'rust'))) end
+      end
+    end
+    for x = 0, 59 do if c:get(x, 0) ~= 0 then c:px(x, 0, 'ink') end end
+    c:rect(26, 5, 8, 9, 'ink'); c:rect(27, 6, 6, 8, 'wood_md'); c:vline(30, 6, 8, 'wood_dk'); c:hline(27, 6, 6, 'oak')
+    c:rect(29, 2, 2, 3, 'gray_dk')
+  end
+  local function smallBarn(c)                       -- 40x34: a shed with one door
+    c:rect(2, 12, 36, 22, 'red')
+    for x = 2, 37 do if x % 4 == 0 then c:vline(x, 12, 22, 'rust') end end
+    c:rect(2, 12, 36, 1, 'paper'); c:rect(2, 12, 2, 22, 'paper'); c:rect(36, 12, 2, 22, 'paper')
+    c:hline(2, 32, 36, 'gray_dk'); c:hline(2, 33, 36, 'ink')
+    c:rect(13, 17, 14, 17, 'paper')
+    c:rect(15, 19, 10, 14, 'rust')
+    for i = 0, 13 do local t = math.floor(i * 9 / 13); c:px(15 + t, 19 + i, 'paper'); c:px(24 - t, 19 + i, 'paper') end
+    c:frame(15, 19, 10, 14, 'paper')
+    win(c, 5, 18, 6, 6, true)
+    c:rect(30, 27, 5, 5, 'oak'); c:frame(30, 27, 5, 5, 'wood_md'); c:px(31, 28, 'honey')
+    for y = 0, 13 do
+      local half = y < 5 and (8 + y * 2.4) or (19.2 + (y - 5) * 0.2)
+      half = math.min(20, half)
+      for x = 0, 39 do
+        local d = half - math.abs(x + 0.5 - 20)
+        if d >= 0 then c:px(x, y, d < 1 and 'ink' or (d < 3 and slate(d, x, y) or (y % 2 == 0 and 'red' or 'rust'))) end
+      end
+    end
+    for x = 0, 39 do if c:get(x, 0) ~= 0 then c:px(x, 0, 'ink') end end
+    c:rect(18, 4, 4, 5, 'ink'); c:rect(19, 5, 2, 4, 'wood_md')
+  end
+  -- Open shelf lean-to (10 wide, 46 tall canvas): posts, two shelves of stock, slate roof sloping out.
+  local function shelfBay(c, right, goods)
+    local x0, x1 = right and 0 or 1, right and 8 or 9
+    c:rect(x0, 24, 9, 21, 'wood_dk')
+    for _, y in ipairs({ 32, 39 }) do c:hline(x0, y, 9, 'oak'); c:hline(x0, y + 1, 9, 'wood_md') end
+    local outer = right and x1 or x0
+    c:rect(outer - (right and 1 or 0), 22, 2, 23, 'oak'); c:vline(outer, 22, 23, 'honey')
+    for k = 0, 1 do
+      local gx = x0 + (right and 1 or 3) + k * 3
+      if goods == 'crates' then c:rect(gx, 29, 3, 3, 'oak'); c:px(gx, 29, 'honey'); c:rect(gx, 36, 3, 3, k == 1 and 'wood' or 'oak')
+      else c:disc(gx + 1.5, 30.5, 1.6, 'honey'); c:px(gx + 1, 30, 'oak'); c:rect(gx, 36, 3, 3, 'paper_dk'); c:px(gx + 1, 36, 'paper') end
+    end
+    c:hline(x0, 44, 9, 'gray_dk'); c:hline(x0, 45, 9, 'ink')
+    if right then leanRoof(c, 9, 0, 18, 22, 4, slate) else leanRoof(c, 0, 9, 18, 22, 4, slate) end
+  end
+  local WAREHOUSE = {
+    { 40, 34, function(c) smallBarn(c) end },
+    { 60, 46, function(c) bigBarn(c) end },
+    { 68, 46, function(c) shelfBay(view(c, 0, 0, 10, 46), false, 'crates'); bigBarn(view(c, 8, 0, 60, 46)) end },
+    { 76, 46, function(c) shelfBay(view(c, 0, 0, 10, 46), false, 'crates'); bigBarn(view(c, 8, 0, 60, 46)); shelfBay(view(c, 66, 0, 10, 46), true, 'logs') end },
+  }
+
+  -- Workshop: n clapboard floors (n = 4 is map_workshop) ------------------------------------------------
+  local function workshop(c, n)
+    local H = 20 + 17 * n
+    c:rect(6, 4, 5, 14, 'gray'); c:vline(6, 4, 14, 'gray_lt'); c:vline(10, 4, 14, 'gray_dk')
+    c:rect(5, 3, 7, 2, 'gray_dk'); c:hline(5, 3, 7, 'gray_lt')
+    for y = 18, H - 1 do for x = 2, 43 do c:px(x, y, clap(x, y)) end end
+    c:rect(2, 18, 2, H - 18, 'wood_md'); c:rect(42, 18, 2, H - 18, 'wood_md')
+    for f = 0, n - 1 do
+      local base = H - 1 - f * 17
+      c:hline(2, base - 16, 42, 'wood_md'); c:hline(2, base - 15, 42, 'honey')
+      if f > 0 then win(c, 8, base - 12, 8, 8, true); win(c, 30, base - 12, 8, 8, true) end
+    end
+    door(c, 19, H - 13, 8, 13)
+    win(c, 6, H - 12, 8, 7, true); win(c, 32, H - 12, 8, 7, true)
+    c:rect(15, H - 18, 16, 4, 'oak'); c:hline(15, H - 18, 16, 'honey'); c:hline(15, H - 15, 16, 'wood')
+    c:rect(20, H - 17, 6, 1, 'gray_lt'); c:rect(22, H - 16, 2, 1, 'wood_md')
+    c:hline(2, H - 2, 42, 'gray_dk'); c:hline(2, H - 1, 42, 'ink')
+    gable(c, 0, 45, 0, 19, 6, tiles, clap)
+    c:disc(23, 11, 3.2, 'ink'); c:disc(23, 11, 2.3, 'blue'); c:px(22, 10, 'cream')
+    pane(c, 21, 9, 5, 5)
+  end
+
+  -- Sawmill --------------------------------------------------------------------------------------------
+  local function sawHall(c, blade)                   -- 44x50: the hall (map_sawmill without its shed)
+    for y = 16, 49 do for x = 2, 41 do c:px(x, y, vplank(x)) end end
+    c:rect(2, 16, 40, 1, 'wood_dk')
+    win(c, 6, 26, 7, 7, true); win(c, 30, 26, 7, 7, true)
+    c:rect(15, 30, 12, 20, 'ink'); c:rect(16, 31, 10, 19, 'wood')
+    for y = 33, 48, 4 do c:hline(16, y, 10, 'wood_md') end
+    c:hline(13, 29, 16, 'gray_dk')
+    c:hline(2, 48, 40, 'gray_dk'); c:hline(0, 49, 44, 'ink')
+    gable(c, 0, 43, 0, 17, 5, slate, function(x) return vplank(x + 1) end)
+    c:disc(22, 9, 5.2, 'ink'); c:disc(22, 9, 4.3, 'oak'); c:disc(22, 9, 3.3, 'wood_md')
+  end
+  local function logShed(c)                          -- 18 wide, right of the hall: log pile + second saw
+    c:rect(0, 26, 18, 24, 'wood_dk')
+    for _, x in ipairs({ 1, 16 }) do c:rect(x, 24, 2, 26, 'oak'); c:vline(x, 24, 26, 'honey') end
+    for row = 0, 1 do
+      for k = 0, 2 - row do
+        local lx, ly = 5 + k * 4 + row * 2, 46 - row * 4
+        c:disc(lx, ly, 2.1, 'honey'); c:px(lx, ly, 'oak'); c:px(lx - 1, ly - 1, 'cream')
+      end
+    end
+    c:rect(4, 36, 11, 2, 'gray'); c:hline(4, 36, 11, 'gray_lt')     -- saw table under the blade
+    for y = 18, 25 do for x = -2, 19 do
+      local s = math.floor((x + 2) * 6 / 21)
+      if y >= 18 + s and y <= 20 + s then c:px(x, y, (x % 3 == 0) and 'gray_dk' or 'gray') end
+    end end
+  end
+  local function sawShed(c)                          -- 12 wide, left of the hall: open shed with a saw
+    c:rect(1, 28, 11, 22, 'wood_dk')
+    c:rect(1, 26, 2, 24, 'oak'); c:vline(1, 26, 24, 'honey')
+    c:rect(2, 39, 9, 2, 'gray'); c:hline(2, 39, 9, 'gray_lt')
+    c:rect(3, 41, 2, 8, 'gray_dk'); c:rect(8, 41, 2, 8, 'gray_dk')
+    c:hline(0, 49, 12, 'ink')
+    leanRoof(c, 0, 11, 20, 25, 3, slate)
+  end
+  local function smallHall(c)                        -- 36x40: an empty shed waiting for its first saw
+    for y = 14, 39 do for x = 2, 33 do c:px(x, y, vplank(x)) end end
+    c:rect(2, 14, 32, 1, 'wood_dk')
+    win(c, 5, 22, 6, 6, true)
+    c:rect(16, 22, 12, 18, 'ink'); c:rect(17, 23, 10, 17, 'wood')
+    for y = 25, 38, 4 do c:hline(17, y, 10, 'wood_md') end
+    c:hline(2, 38, 32, 'gray_dk'); c:hline(0, 39, 36, 'ink')
+    gable(c, 0, 35, 0, 15, 5, slate, function(x) return vplank(x + 1) end)
+    c:disc(18, 8, 4.2, 'ink'); c:disc(18, 8, 3.3, 'oak'); c:disc(18, 8, 2.3, 'wood_md')
+  end
+  local SAWMILL = {
+    { 36, 40, function(c) smallHall(c) end },
+    { 44, 50, function(c) sawHall(c) end },
+    { 60, 50, function(c) logShed(view(c, 40, 0, 20, 50)); sawHall(view(c, 0, 0, 44, 50)) end },
+    { 70, 50, function(c) sawShed(view(c, 0, 0, 12, 50)); logShed(view(c, 50, 0, 20, 50)); sawHall(view(c, 10, 0, 44, 50)) end },
+  }
+
+  local STAGED = {}
+  for i, s in ipairs(HOUSE) do STAGED[#STAGED + 1] = { 'map_house_' .. (i - 1), s[1], s[2], s[3], 'House stage ' .. (i - 1) } end
+  for i, s in ipairs(WAREHOUSE) do STAGED[#STAGED + 1] = { 'map_warehouse_' .. (i - 1), s[1], s[2], s[3], 'Warehouse stage ' .. (i - 1) } end
+  for n = 1, 4 do STAGED[#STAGED + 1] = { 'map_workshop_' .. n, 46, 20 + 17 * n, function(c) workshop(c, n) end, 'Workshop with ' .. n .. ' floor(s)' } end
+  for i, s in ipairs(SAWMILL) do STAGED[#STAGED + 1] = { 'map_sawmill_' .. (i - 1), s[1], s[2], s[3], 'Sawmill stage ' .. (i - 1) .. ' (saws)' } end
+  local STAGE_DESC = {
+    map_house_0 = 'House stage 0: log cabin', map_house_1 = 'House stage 1: cottage', map_house_2 = 'House stage 2: cottage + sleeping wing', map_house_3 = 'House stage 3: two-storey sleeping wing',
+    map_warehouse_0 = 'Warehouse stage 0: small shed-barn', map_warehouse_1 = 'Warehouse stage 1: big barn', map_warehouse_2 = 'Warehouse stage 2: + left shelf lean-to', map_warehouse_3 = 'Warehouse stage 3: + right shelf lean-to',
+    map_sawmill_0 = 'Sawmill stage 0: empty shed (no saw yet)', map_sawmill_1 = 'Sawmill stage 1: hall with the first saw', map_sawmill_2 = 'Sawmill stage 2: + log shed with a second saw', map_sawmill_3 = 'Sawmill stage 3: + open saw shed (third saw)',
+  }
+  local function stageDraw(draw)
+    return function(c) draw(c); c:outline('ink') end
+  end
+  for _, s in ipairs(STAGED) do
+    local name, w, h, draw = s[1], s[2], s[3], s[4]
+    add('map_stage', name, w, h, nil, STAGE_DESC[name] or s[5], stageDraw(draw))
+    add('map_stage', name .. '_lit', w, h, nil, 'Night window glass over ' .. name, function(c)
+      panes = {}
+      draw(c)
+      local list = panes
+      panes = nil
+      c:rect(0, 0, w, h, '.')
+      for _, p in ipairs(list) do
+        c:rect(p[1], p[2], p[3], p[4], 'gold')
+        c:hline(p[1], p[2] + p[4] - 1, p[3], 'honey')
+        c:px(p[1], p[2], 'cream')
+      end
+    end)
+  end
+
   -- Land (tile horizontally) ---------------------------------------------------------------------
   add('map_land', 'map_grass', 16, 10, nil, 'Grass edge: tufts on top, lit blades, dark drips (tiles horizontally)', function(c)
     local tuft = { 2, 0, 1, 0, 0, 2, 0, 1, 0, 0, 1, 2, 0, 0, 1, 0 }
@@ -456,7 +734,9 @@ return function(W)
   -- pixel of each column), drawn over the sprite. Derived from the sprite itself, so it always fits.
   local byName = {}
   for _, e in ipairs(A) do byName[e.name] = e end
-  for _, name in ipairs({ 'map_house', 'map_warehouse', 'map_workshop', 'map_sawmill', 'map_pine', 'map_pine_s' }) do
+  local snowNames = { 'map_house', 'map_warehouse', 'map_workshop', 'map_sawmill', 'map_pine', 'map_pine_s' }
+  for _, s in ipairs(STAGED) do snowNames[#snowNames + 1] = s[1] end
+  for _, name in ipairs(snowNames) do
     local e = byName[name]
     add('map_snow', name .. '_snow', e.w, e.h, nil, 'Snow cap over ' .. name .. ' (fades in with snow cover)', function(c)
       e.draw(c)

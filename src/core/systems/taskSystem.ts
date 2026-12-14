@@ -1,5 +1,6 @@
 import { BALANCE } from '../../config/balance';
-import { GIANT_ID, mapDoorX } from '../../config/layout';
+import { GIANT_ID } from '../../config/layout';
+import { mapDoorX } from '../street';
 import { ALL_TASKS, ROLE_BY_ID } from '../../config/roles';
 import { STATION_TYPES } from '../../config/stations';
 import { STUMP, TREES } from '../../config/trees';
@@ -27,7 +28,7 @@ export function chooseTask(state: GameState, w: WorkerState): Task | null {
   let best: { score: number; dist: number; task: Task } | null = null;
   const consider = (score: number, building: string, task: Task) => {
     if (score <= 0) return;
-    const dist = Math.abs(mapDoorX(building) - w.x);
+    const dist = Math.abs(mapDoorX(state, building) - w.x);
     if (!best || score > best.score || (score === best.score && dist < best.dist)) best = { score, dist, task };
   };
   const freePlots = (pred: (p: PlotState) => boolean) =>

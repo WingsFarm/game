@@ -1,6 +1,6 @@
 import { BALANCE } from '../../config/balance';
 import { BUILDINGS, STORAGE_ID } from '../../config/buildings';
-import { mapDoorX } from '../../config/layout';
+import { mapDoorX } from '../street';
 import { TREES } from '../../config/trees';
 import { addItems } from '../GameState';
 import { addStock, kindOf, kindStock, stockOf, storageCap } from '../storage';
@@ -61,8 +61,8 @@ export function takeFrom(state: GameState, source: Source, resource: string, amo
   return n;
 }
 
-export const sourceX = (state: GameState, source: Source) => mapDoorX(sourceBuilding(state, source));
-export const destinationX = (buildingId: string) => mapDoorX(buildingId);
+export const sourceX = (state: GameState, source: Source) => mapDoorX(state, sourceBuilding(state, source));
+export const destinationX = (state: GameState, buildingId: string) => mapDoorX(state, buildingId);
 
 /** Items reserved at a source by workers walking there to pick them up. */
 function reservedAt(state: GameState, source: Source, resource: string): number {

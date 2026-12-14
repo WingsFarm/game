@@ -31,8 +31,9 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     name: 'Workshop',
     kind: 'processor',
     // Every slot is a general Workbench: the player picks a part or a piece of furniture per bench.
+    // The three starting benches fill the ground floor, so it starts as a 1-floor building (Base street).
     floors: [
-      ['bench', 'bench'],
+      ['bench', 'bench', 'bench'],
       ['bench', 'bench', 'bench'],
       ['bench', 'bench', 'bench'],
       ['bench', 'bench', 'bench'],
