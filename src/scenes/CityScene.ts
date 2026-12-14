@@ -284,7 +284,16 @@ export class CityScene extends ScreenScene {
     const objects: Phaser.GameObjects.GameObject[] = [];
     const bg = this.art ? nine(this, CARD_X, y, CARD_W, CARD_H, 'ui_panel_popup') : this.add.rectangle(CARD_X, y, CARD_W, CARD_H, COLORS.uiChip).setOrigin(0, 0);
     objects.push(bg, this.pin(W / 2, y + 3));
-    objects.push(createText(this, CARD_X + 10, y + 11, o.customer, ink.title).setOrigin(0, 0.5));
+    const customer = createText(this, CARD_X + 10, y + 11, o.customer, ink.title).setOrigin(0, 0.5);
+    objects.push(customer);
+    if (o.stretch) {
+      // Stretch order: a bit more than the crew makes in time, for a bigger reward. Clearly marked.
+      // Background first so the text draws on top; sized once the text is measured.
+      const bg = this.add.rectangle(customer.x + customer.width + 6, y + 5, 10, 12, 0xd9653a).setOrigin(0, 0).setStrokeStyle(1, 0x21101b);
+      const tag = createText(this, bg.x + 3, y + 11, `STRETCH: tough, pays x${BALANCE.city.stretch.reward}`, '#2b1d22', 8).setOrigin(0, 0.5);
+      bg.setSize(tag.width + 6, 12);
+      objects.push(bg, tag);
+    }
     const timer = createText(this, CARD_X + CARD_W - 10, y + 11, '', ink.body, 8).setOrigin(1, 0.5);
     objects.push(timer);
     const items = o.items.map((it, i) => {

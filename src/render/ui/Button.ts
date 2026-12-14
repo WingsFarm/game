@@ -84,6 +84,8 @@ export function makeButton(
     bg.on('pointerout', () => enabled && paint());
   }
   let downHere = false;
+  // Fires on press: a swipe must not start here (HudScene), or one touch would do both.
+  if (!opts.tapOnRelease) bg.setData('pressButton', true);
   bg.on('pointerdown', () => {
     if (!enabled) return;
     downHere = true;

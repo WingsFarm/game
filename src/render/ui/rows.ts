@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { RecipeDef, recipesFor } from '../../config/recipes';
 import { RESOURCE_BY_ID } from '../../config/resources';
-import { ROLES } from '../../config/roles';
+import { GENERALIST_COLOR, ROLES } from '../../config/roles';
 import { SCREEN } from '../../config/screens';
 import { UpgradeDef } from '../../config/upgrades';
 import { findStation } from '../../core/GameState';
@@ -23,6 +23,7 @@ import {
   stationUpgradeCost,
 } from '../../core/systems/upgradeSystem';
 import { GameState } from '../../core/types';
+import { idleWorkers, roleEffect, unassignedWorkers, upgradeAffects, upgradeChange } from '../../core/advice';
 import { createText, UIText } from '../text';
 import { COLORS, KIND_ICONS, RESOURCE_ICONS, TEXT_STYLE, TREE_ART } from '../visuals';
 import { Button, makeButton } from './Button';
@@ -41,23 +42,39 @@ const ROW_H = SCREEN.sheet.rowH;
 const flat = (...items: (Phaser.GameObjects.GameObject | Button)[]) =>
   items.flatMap((i) => ('objects' in i ? i.objects : [i]));
 
-export function upgradeRow(scene: Phaser.Scene, y: number, w: number, def: UpgradeDef, onBuy: () => void): Row {
+/**
+ * An upgrade card: name + level (and a "SUGGESTED" tag when it's the one to buy next), what it
+ * changes as "current -> next" in plain numbers, and its cost + what it affects.
+ */
+export function upgradeRow(scene: Phaser.Scene, y: number, w: number, def: UpgradeDef, onBuy: () => void, isSuggested: (state: GameState) => boolean = () => false): Row {
   const { w: bw, h: bh } = SCREEN.button;
+  const H = 44;
+  const line = scene.add.rectangle(PAD, y + H - 1, w - PAD * 2, 1, 0x000000, 0.18).setOrigin(0, 0);
   const title = createText(scene, PAD + 2, y + 3, '');
-  const cost = createText(scene, PAD + 2, y + 16, '', undefined, 9);
-  const button = makeButton(scene, w - PAD - bw, y + (ROW_H - bh) / 2, bw, bh, 'BUY', onBuy);
+  const tagText = createText(scene, 0, y + 4, 'SUGGESTED', '#2b1d22', 8).setOrigin(0, 0);
+  const tagBg = scene.add.rectangle(0, y + 3, tagText.width + 6, 11, 0xefc65a).setOrigin(0, 0).setStrokeStyle(1, 0x8a3510);
+  const change = createText(scene, PAD + 2, y + 16, '', '#f2c94c', 9);
+  const cost = createText(scene, PAD + 2, y + 29, '', undefined, 9);
+  const button = makeButton(scene, w - PAD - bw, y + (H - bh) / 2, bw, bh, 'BUY', onBuy, { tapOnRelease: true });
   return {
-    height: ROW_H,
-    objects: flat(title, cost, button),
+    height: H,
+    objects: flat(line, title, tagBg, tagText, change, cost, button),
     update(state) {
       const level = getLevel(state, def.id);
       const maxed = isMaxed(state, def);
       title.setText(`${def.name}${def.maxLevel > 1 ? ` Lv${level}` : ''}`);
-      if (maxed) cost.setText(def.desc).setColor(COLORS.muted);
-      else if (!hasRoom(state, def)) cost.setText('No free slot').setColor(COLORS.muted);
+      const tag = !maxed && isSuggested(state);
+      tagBg.setVisible(tag).setX(title.x + title.width + 6);
+      tagText.setVisible(tag).setX(tagBg.x + 3);
+      const ch = upgradeChange(state, def);
+      if (maxed) change.setText(ch ? `${ch.what}: ${ch.cur} (max)` : def.desc).setColor(COLORS.muted);
+      else change.setText(ch ? `${ch.what}: ${ch.cur} -> ${ch.next}` : def.desc).setColor('#f2c94c');
+      const affects = upgradeAffects(def);
+      if (maxed) cost.setText(`Max level · ${affects}`).setColor(COLORS.muted);
+      else if (!hasRoom(state, def)) cost.setText(`${roomNote(def)} · ${affects}`).setColor(COLORS.muted);
       else {
         const c = getCost(state, def);
-        cost.setText(`${c}c · ${def.desc}`).setColor(state.coins >= c ? COLORS.good : COLORS.bad);
+        cost.setText(`${c}c · ${affects}`).setColor(state.coins >= c ? COLORS.good : COLORS.bad);
       }
       button.setEnabled(canBuy(state, def));
       button.label.setText(maxed ? 'MAX' : 'BUY');
@@ -65,28 +82,86 @@ export function upgradeRow(scene: Phaser.Scene, y: number, w: number, def: Upgra
   };
 }
 
+/** Why an upgrade can't apply right now. */
+const roomNote = (def: UpgradeDef) => (def.effect.type === 'addWorker' ? 'Needs a free bed' : def.effect.type === 'addBed' ? 'All beds built' : 'No free slot');
+
 export function textRow(scene: Phaser.Scene, y: number, text: (state: GameState) => string, height = 18): Row {
   const t = createText(scene, PAD + 2, y + 2, '', COLORS.muted, 9).setWordWrapWidth(SCREEN.width - PAD * 2 - 4);
   return { height, objects: [t], update: (state) => t.setText(text(state)) };
 }
 
-export function roleRow(scene: Phaser.Scene, y: number, w: number, roleId: string, onChange: (delta: number) => void): Row {
-  const def = ROLES.find((r) => r.id === roleId)!;
+/** Icons for the role rows (UI kit frames). */
+const ROLE_ICONS: Record<string, string> = { lumberjack: 'icon_log', hauler: 'icon_nav_warehouse', planter: 'icon_tree_pine', giant: 'icon_giant', '': 'icon_worker' };
+
+/**
+ * One role in the Workers sheet: icon, name and count, what one more worker there adds in plain numbers,
+ * and - / + buttons. roleId null = Unassigned (generalists: no buttons, the idle count shows there).
+ * `hint` returns true when this role would fix the current bottleneck (the row glows).
+ * Locked roles (before Specialization) show how to unlock them.
+ */
+export function roleRow(
+  scene: Phaser.Scene,
+  y: number,
+  w: number,
+  roleId: string | null,
+  onChange: (delta: number) => void,
+  opts: { locked?: (state: GameState) => boolean; hint?: (state: GameState) => boolean } = {},
+): Row {
+  const def = roleId ? ROLES.find((r) => r.id === roleId)! : null;
+  const art = useArt(scene);
+  const H = 36;
   const bh = SCREEN.button.h;
   const bw = 32;
-  const swatch = scene.add.rectangle(PAD + 2, y + ROW_H / 2, 8, 8, def.color).setOrigin(0, 0.5);
-  const label = createText(scene, PAD + 14, y + ROW_H / 2, '').setOrigin(0, 0.5);
-  const minus = makeButton(scene, w - PAD - bw * 2 - PAD, y + (ROW_H - bh) / 2, bw, bh, '-', () => onChange(-1));
-  const plus = makeButton(scene, w - PAD - bw, y + (ROW_H - bh) / 2, bw, bh, '+', () => onChange(1));
+  const glow = scene.add.rectangle(PAD, y + 1, w - PAD * 2, H - 2, 0xefc65a, 0.22).setOrigin(0, 0).setStrokeStyle(1, 0xefc65a, 0.8);
+  const line = scene.add.rectangle(PAD, y + H - 1, w - PAD * 2, 1, 0x000000, 0.18).setOrigin(0, 0);
+  const mark = art
+    ? icon(scene, PAD + 12, y + H / 2, ROLE_ICONS[roleId ?? ''] ?? 'icon_worker')
+    : scene.add.rectangle(PAD + 12, y + H / 2, 10, 10, def?.color ?? GENERALIST_COLOR);
+  const swatch = scene.add.rectangle(PAD + 20, y + H / 2 + 6, 5, 5, def?.color ?? GENERALIST_COLOR).setStrokeStyle(1, 0x21101b);
+  const label = createText(scene, PAD + 28, y + 4, '');
+  const effect = createText(scene, PAD + 28, y + 19, '', COLORS.muted, 9);
+  const minus = makeButton(scene, w - PAD - bw * 2 - PAD, y + (H - bh) / 2, bw, bh, '-', () => onChange(-1));
+  const plus = makeButton(scene, w - PAD - bw, y + (H - bh) / 2, bw, bh, '+', () => onChange(1));
+  if (!roleId) (minus.setVisible(false), plus.setVisible(false));
   return {
-    height: ROW_H,
-    objects: flat(swatch, label, minus, plus),
+    height: H,
+    objects: flat(glow, line, mark, swatch, label, effect, ...(roleId ? [minus, plus] : [])),
     update(state) {
-      const n = state.roles[roleId] ?? 0;
+      const locked = !!opts.locked?.(state);
+      const n = roleId ? (state.roles[roleId] ?? 0) : unassignedWorkers(state);
+      const idle = idleWorkers(state, roleId);
+      label.setText(`${def?.name ?? 'Unassigned'}  ${n}${idle ? `  (${idle} idle)` : ''}`).setColor(locked ? COLORS.muted : idle ? '#f2c94c' : TEXT_STYLE.color);
+      effect.setText(locked ? 'Unlock with Specialization (upgrades below)' : roleEffect(state, roleId));
+      glow.setVisible(!locked && (!!opts.hint?.(state) || idle > 0));
+      (mark as unknown as { setAlpha(a: number): unknown }).setAlpha(locked ? 0.45 : 1);
+      if (!roleId) return;
       const assigned = Object.values(state.roles).reduce((a, b) => a + b, 0);
-      label.setText(`${def.name}  ${n}`);
-      minus.setEnabled(n > 0);
-      plus.setEnabled(assigned < state.workers.length);
+      minus.setEnabled(!locked && n > 0);
+      plus.setEnabled(!locked && assigned < state.workers.length);
+    },
+  };
+}
+
+/**
+ * Top of the Workers sheet: total workers / beds / idle (idle in warning color), then up to two
+ * bottleneck hints and the suggested upgrade, from `advice` (smoothed in HudScene).
+ */
+export function workersSummaryRow(scene: Phaser.Scene, y: number, w: number, advice: (state: GameState) => { hints: string[]; suggested: string | null }): Row {
+  const H = 52;
+  const counts = createText(scene, PAD + 2, y + 2, '');
+  const idleText = createText(scene, 0, y + 2, '', COLORS.bad);
+  const hints = createText(scene, PAD + 2, y + 15, '', '#f2c94c', 9).setWordWrapWidth(w - PAD * 2 - 4);
+  const suggest = createText(scene, PAD + 2, y + 39, '', COLORS.good, 9);
+  return {
+    height: H,
+    objects: [counts, idleText, hints, suggest],
+    update(state) {
+      counts.setText(`Workers ${state.workers.length}  ·  Beds ${state.house.beds}  ·  `);
+      const idle = idleWorkers(state);
+      idleText.setX(counts.x + counts.width).setText(`Idle ${idle}`).setColor(idle > 0 ? COLORS.bad : COLORS.good);
+      const a = advice(state);
+      hints.setText(a.hints.length ? a.hints.slice(0, 2).join('\n') : 'Everything is flowing. Nothing is waiting.').setColor(a.hints.length ? '#f2c94c' : COLORS.muted);
+      suggest.setText(a.suggested ? `Suggested: ${a.suggested}` : '');
     },
   };
 }

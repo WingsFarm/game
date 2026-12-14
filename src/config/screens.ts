@@ -49,5 +49,12 @@ export const NAV: { id: string; label: string }[] = [
   { id: 'region', label: 'Map' },
 ];
 
+/**
+ * The "worlds" a horizontal swipe moves between, in street order (left to right): Village, Base,
+ * Forest, Giant Tree. Page dots above the nav show where you are (HudScene).
+ */
+export const WORLDS = ['city', 'map', 'forest', 'giant'];
+export const WORLD_LABELS: Record<string, string> = { city: 'Village', map: 'Base', forest: 'Forest', giant: 'Giant Tree' };
+
 /** Building screens in street order: the ‹ › arrows in a building step through these. */
 export const BUILDING_ORDER = ['forest', 'sawmill', 'workshop', 'warehouse', 'giant'];

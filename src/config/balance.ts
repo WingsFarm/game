@@ -313,14 +313,22 @@ export const BALANCE = {
     rewardMult: [1.5, 3] as [number, number],
     /** Seconds to deliver (templates may override). */
     deadline: [180, 480] as [number, number],
-    /** Share of the estimated production an order may ask for within its deadline, so it stays doable. */
-    feasibility: 0.6,
+    /**
+     * Orders are sized so making them takes this share of the deadline at the player's estimated
+     * production rate (core/city.ts productionRate): doable with time to spare.
+     */
+    load: [0.5, 0.8] as [number, number],
+    /**
+     * Stretch orders: now and then (chance per new order, after `after` seconds of play) one asks for a
+     * bit more than the player makes in time (load), for a bigger reward and reputation (x reward).
+     */
+    stretch: { chance: 0.1, after: 3600, load: [1.15, 1.35] as [number, number], reward: 1.6 },
     /** Share of a station type's time one order may count on (stations make other things too). */
     stationShare: 0.5,
+    /** Share of a part's or material's rate an order may count on while another station uses it up. */
+    contestedShare: 0.5,
     /** Seconds per log in the production estimate (growing, chopping, hauling). */
     logSeconds: 4,
-    /** Template quantities grow by this much per City level above 1. */
-    qtyPerLevel: 0.25,
     /** Reputation XP per coin of truck value in an order, at least minXp. */
     xpPerCoin: 0.5,
     minXp: 5,

@@ -102,6 +102,8 @@ export abstract class ScreenScene extends Phaser.Scene {
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       if (!p.isDown || lastY === null) return;
+      // A sideways swipe between worlds (HudScene) owns this drag.
+      if (this.registry.get('gesture') === 'h') return;
       const { y } = layoutPoint(p);
       cam.scrollY -= y - lastY;
       lastY = y;

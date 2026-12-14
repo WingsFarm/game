@@ -4,7 +4,8 @@ import { BUILDINGS, stationSlots } from '../config/buildings';
 import { RecipeDef, recipesFor } from '../config/recipes';
 import { RESOURCE_BY_ID, RESOURCE_GROUPS } from '../config/resources';
 import { ROLES } from '../config/roles';
-import { BUILDING_ORDER, NAV, RES, SCREEN } from '../config/screens';
+import { BUILDING_ORDER, NAV, RES, SCREEN, WORLDS } from '../config/screens';
+import { BottleneckMeter, suggestedUpgrade, upgradePlace } from '../core/advice';
 import { STATION_TYPES } from '../config/stations';
 import { UPGRADES } from '../config/upgrades';
 import { buildingAlerts } from '../core/alerts';
@@ -25,7 +26,7 @@ import { GameContext, getContext } from '../GameContext';
 import { createText, UIText } from '../render/text';
 import { Button, makeButton } from '../render/ui/Button';
 import { icon, nine, PAPER_TEXT, panel, useArt } from '../render/ui/skin';
-import { currentRecipeRow, recipeListRow, recipeRow, roleRow, Row, sectionRow, stationOffRow, truckSellRow, stationUpgradeRow, textRow, treeListRow, upgradeRow } from '../render/ui/rows';
+import { currentRecipeRow, recipeListRow, recipeRow, roleRow, Row, sectionRow, stationOffRow, truckSellRow, stationUpgradeRow, textRow, treeListRow, upgradeRow, workersSummaryRow } from '../render/ui/rows';
 import { GROWN, STUMP, TREES, treesFor } from '../config/trees';
 import { growthProgress, plannedTree, plantTree } from '../core/systems/treeSystem';
 import { BirdFlyby } from '../render/views/BirdFlyby';
@@ -107,6 +108,16 @@ export class HudScene extends Phaser.Scene {
   private sheet: { spec: SheetSpec; key: string; container: Phaser.GameObjects.Container; rows: Row[]; top: number; scroll: SheetScroll | null } | null = null;
   private popup: Phaser.GameObjects.Container | null = null;
   private sampler = new StockSampler();
+  /** Smoothed bottlenecks (Workers sheet hints) and the suggested upgrade, refreshed a few times a second. */
+  private meter = new BottleneckMeter();
+  private adviceDt = 0;
+  private suggestedId: string | null = null;
+  /** Page dots above the nav: which world (Village / Base / Forest / Giant Tree) is open. */
+  private dots!: Phaser.GameObjects.Container;
+  /** A screen slide (swipe or not) is running: no new swipe until it ends. */
+  private sliding = false;
+  /** The neighbor world shown beside the open one while a swipe drags (launched early so it slides in with the finger). */
+  private peek: { id: string; dir: number; cam: Phaser.Cameras.Scene2D.Camera | null } | null = null;
   private nextSample = 0;
   private lastCoins = 0;
 
@@ -141,6 +152,8 @@ export class HudScene extends Phaser.Scene {
     });
 
     this.setupSheetScroll();
+    this.buildDots();
+    this.setupSwipe();
     this.time.addEvent({ delay: BALANCE.autosaveInterval * 1000, loop: true, callback: () => this.ctx.save() });
     // Back from the background (tab hidden / app paused): catch up like an offline session.
     // Phaser's RESUME passes only the paused time (ms); 0 when resumed by code (game.resume()).
@@ -153,6 +166,8 @@ export class HudScene extends Phaser.Scene {
     const onStation = (id: string) => this.openSheet({ kind: 'station', id });
     const onPlot = (id: number) => this.openSheet({ kind: 'plot', id });
     const onTruck = () => this.openSheet({ kind: 'truck' });
+    // A screen asks for its upgrades sheet (the House).
+    const onUpgrades = (building: string) => this.toggleSheet({ kind: 'upgrades', building });
     // Level-up toast.
     const offEvents = onGameEvent((name, data) => {
       if (name === 'giant_felled') this.toast(`TIMBER! The ${GIANTS[Number(data.index)]?.name ?? 'giant'} fell: new trees and recipes unlocked`);
@@ -164,12 +179,14 @@ export class HudScene extends Phaser.Scene {
     this.game.events.on('ui:station', onStation);
     this.game.events.on('ui:plot', onPlot);
     this.game.events.on('ui:truck', onTruck);
+    this.game.events.on('ui:upgrades', onUpgrades);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.game.events.off(Phaser.Core.Events.RESUME, onResume);
       this.game.events.off('ui:goto', onGoto);
       this.game.events.off('ui:station', onStation);
       this.game.events.off('ui:plot', onPlot);
       this.game.events.off('ui:truck', onTruck);
+      this.game.events.off('ui:upgrades', onUpgrades);
     });
 
     this.scene.launch(this.screenId);
@@ -188,6 +205,13 @@ export class HudScene extends Phaser.Scene {
     }
     this.updateTopBar(state);
     this.updateSellSwitch();
+    this.adviceDt += deltaMs / 1000;
+    if (this.adviceDt >= 0.25) {
+      this.meter.update(state, this.adviceDt);
+      this.suggestedId = suggestedUpgrade(state, this.meter.active())?.id ?? null;
+      this.adviceDt = 0;
+    }
+    this.dots.setVisible(WORLDS.includes(this.screenId) && !this.sheet && !this.popup);
     // Building screens belong to Base.
     // Buildings and the House sit on the Base street: Base stays lit.
     const tab = this.inBuilding() || this.screenId === 'house' ? 'map' : this.screenId;
@@ -222,9 +246,188 @@ export class HudScene extends Phaser.Scene {
     if (id === 'shop' && !this.scene.get('shop')) return this.toast('Shop coming soon');
     if (id === 'city') cityOpened(this.ctx.state);
     if (id === this.screenId) return;
+    const from = WORLDS.indexOf(this.screenId);
+    const to = WORLDS.indexOf(id);
+    // Between worlds (nav tap or swipe): slide in from the side it lies on along the street.
+    if (from >= 0 && to >= 0 && !this.sliding) return this.slideTo(id, to > from ? 1 : -1);
     this.scene.stop(this.screenId);
     this.screenId = id;
     this.scene.launch(id);
+  }
+
+  // --- Swipe between worlds ---------------------------------------------------------------
+
+  private worldCam(id: string): Phaser.Cameras.Scene2D.Camera | null {
+    const sc = this.scene.get(id);
+    return sc && this.scene.isActive(id) ? sc.cameras.main : null;
+  }
+
+  /**
+   * Slide the open world out and `id` in (300 ms). dir 1: the new world is to the right (it comes in from
+   * the right). Starts from wherever a drag left the open screen.
+   */
+  private slideTo(id: string, dir: number) {
+    const old = this.screenId;
+    const oldCam = this.worldCam(old);
+    const startX = oldCam?.x ?? 0;
+    const w = SCREEN.width * RES;
+    this.screenId = id;
+    const next = this.scene.get(id);
+    const peek = this.peek;
+    this.peek = null;
+    const run = (cam: Phaser.Cameras.Scene2D.Camera) => {
+      const offset = { t: 0 };
+      const place = () => {
+        const x = Math.round(startX + (-dir * w - startX) * offset.t);
+        oldCam?.setPosition(x, oldCam.y);
+        cam.setPosition(x + dir * w, cam.y);
+      };
+      place();
+      this.tweens.add({
+        targets: offset,
+        t: 1,
+        duration: 300,
+        ease: 'Cubic.easeOut',
+        onUpdate: place,
+        onComplete: () => {
+          cam.setPosition(0, cam.y);
+          if (old !== this.screenId) this.scene.stop(old);
+          else oldCam?.setPosition(0, oldCam.y);
+          this.sliding = false;
+        },
+      });
+    };
+    // Already beside the open screen (swipe peek): slide on from where the finger left it.
+    if (peek?.id === id && peek.cam) {
+      this.sliding = true;
+      run(peek.cam);
+      return;
+    }
+    if (this.scene.isActive(id) || !next) {
+      // Still running from an earlier slide: just switch.
+      if (old !== id) this.scene.stop(old);
+      return;
+    }
+    this.sliding = true;
+    next.events.once(Phaser.Scenes.Events.CREATE, () => run(next.cameras.main));
+    this.scene.launch(id);
+  }
+
+  /** Show the world on side `dir` next to the open one while dragging (launch it off-screen). */
+  private showPeek(dir: number, dx: number) {
+    const id = WORLDS[WORLDS.indexOf(this.screenId) + dir];
+    if (this.peek && this.peek.id !== id) this.dropPeek();
+    if (!id) return;
+    if (!this.peek) {
+      if (this.scene.isActive(id)) return;
+      const peek: { id: string; dir: number; cam: Phaser.Cameras.Scene2D.Camera | null } = { id, dir, cam: null };
+      this.peek = peek;
+      const sc = this.scene.get(id);
+      sc.events.once(Phaser.Scenes.Events.CREATE, () => {
+        peek.cam = sc.cameras.main;
+        peek.cam.setPosition(SCREEN.width * RES * 2, peek.cam.y); // off-screen until the next move places it
+      });
+      this.scene.launch(id);
+    }
+    this.peek.cam?.setPosition(Math.round((dx + dir * SCREEN.width) * RES), this.peek.cam.y);
+  }
+
+  /** A swipe was dropped or turned around: slide the peeked world back out and stop it. */
+  private dropPeek() {
+    const peek = this.peek;
+    this.peek = null;
+    if (!peek) return;
+    const stop = () => peek.id !== this.screenId && this.scene.stop(peek.id);
+    if (!peek.cam) return stop();
+    this.tweens.add({ targets: peek.cam, x: peek.dir * SCREEN.width * RES, duration: 160, ease: 'Quad.easeOut', onComplete: stop });
+  }
+
+  /**
+   * Horizontal swipe: Village <-> Base <-> Forest <-> Giant Tree. Starts only inside the middle 80% of the
+   * width (the edges belong to the phone's back gesture), inside the view, not on a sheet / popup / title
+   * bar / press-button. Locks to sideways once it moves clearly sideways (vertical drags keep scrolling);
+   * the screen follows the finger and either slides on (a quarter of the width or a flick) or springs back.
+   */
+  private setupSwipe() {
+    const W_PX = SCREEN.width;
+    let start: { x: number; y: number; t: number } | null = null;
+    let mode: 'h' | 'v' | null = null;
+    let dx = 0;
+    let rawDx = 0;
+    const neighbor = (d: number) => WORLDS[WORLDS.indexOf(this.screenId) + d];
+    const setMode = (m: 'h' | 'v' | null) => {
+      mode = m;
+      this.registry.set('gesture', m);
+    };
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      start = null;
+      setMode(null);
+      if (this.sliding || !WORLDS.includes(this.screenId)) return;
+      const { x, y } = layoutPoint(p);
+      const blocks = this.registry.get('uiBlocks') as (x: number, y: number) => boolean;
+      if (x < W_PX * 0.1 || x > W_PX * 0.9 || blocks(x, y)) return;
+      // Not from a button that acts on press.
+      const sc = this.scene.get(this.screenId);
+      const hits = sc.input.hitTestPointer(p) as Phaser.GameObjects.GameObject[];
+      if (hits.some((o) => o.getData?.('pressButton'))) return;
+      start = { x, y, t: this.time.now };
+      dx = 0;
+      rawDx = 0;
+    });
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      if (!start || !p.isDown) return;
+      const pt = layoutPoint(p);
+      const mx = pt.x - start.x;
+      const my = pt.y - start.y;
+      if (!mode) {
+        if (Math.abs(mx) > 12 && Math.abs(mx) > Math.abs(my) * 1.5) setMode('h');
+        else if (Math.abs(my) > 12) setMode('v');
+      }
+      rawDx = mx;
+      if (mode !== 'h') return;
+      // Follow the finger; past the first / last world it only gives a little.
+      dx = neighbor(mx < 0 ? 1 : -1) ? mx : mx * 0.25;
+      this.worldCam(this.screenId)?.setPosition(Math.round(dx * RES), this.worldCam(this.screenId)!.y);
+      this.showPeek(mx < 0 ? 1 : -1, dx);
+    });
+    const end = () => {
+      if (!start) return;
+      const wasH = mode === 'h';
+      const dt = Math.max(1, this.time.now - start.t);
+      start = null;
+      // Clear after this frame's other pointerup handlers (taps) have seen it.
+      this.time.delayedCall(0, () => setMode(null));
+      if (!wasH) return;
+      const mx = rawDx;
+      const flick = Math.abs(mx) / dt > 0.5 && Math.abs(mx) > 30;
+      const target = neighbor(mx < 0 ? 1 : -1);
+      if (target && (Math.abs(mx) > W_PX * 0.25 || flick)) {
+        this.closeSheet();
+        if (target === 'city') cityOpened(this.ctx.state);
+        this.slideTo(target, mx < 0 ? 1 : -1);
+        return;
+      }
+      // Spring back.
+      this.dropPeek();
+      const cam = this.worldCam(this.screenId);
+      if (cam) this.tweens.add({ targets: cam, x: 0, duration: 160, ease: 'Quad.easeOut' });
+    };
+    this.input.on('pointerup', end);
+    this.input.on('pointerupoutside', end);
+  }
+
+  /** Page dots: one per world, the open one lit, above the nav's middle. */
+  private buildDots() {
+    const gap = 10;
+    const y = SCREEN.nav.y - 7;
+    const bg = this.add.rectangle(0, 0, WORLDS.length * gap + 8, 10, 0x21101b, 0.55);
+    const dots = WORLDS.map((_, i) => this.add.circle((i - (WORLDS.length - 1) / 2) * gap, 0, 2.5, 0xffffff, 0.45));
+    this.dots = this.add.container(W / 2, y, [bg, ...dots]).setDepth(45);
+    const refresh = () => {
+      const at = WORLDS.indexOf(this.screenId);
+      dots.forEach((d, i) => d.setRadius(i === at ? 3.5 : 2.5).setFillStyle(i === at ? 0xefc65a : 0xffffff, i === at ? 1 : 0.45));
+    };
+    this.events.on(Phaser.Scenes.Events.UPDATE, refresh);
   }
 
   // --- Top bar & nav ---------------------------------------------------------------------
@@ -462,23 +665,32 @@ export class HudScene extends Phaser.Scene {
     };
     let title = '';
     if (spec.kind === 'upgrades') {
-      title = `${BUILDINGS[spec.building]?.name ?? 'Village'} upgrades`;
-      for (const def of sheetUpgrades(state, spec.building)) add(upgradeRow(this, y, W, def, () => this.buy(def.id)));
+      const names: Record<string, string> = { city: 'Village', giant: 'Giant Tree', house: 'House' };
+      title = `${BUILDINGS[spec.building]?.name ?? names[spec.building] ?? 'Village'} upgrades`;
+      for (const def of sheetUpgrades(state, spec.building)) add(upgradeRow(this, y, W, def, () => this.buy(def.id), () => this.suggestedId === def.id));
       if (BUILDINGS[spec.building]?.kind === 'plots') add(textRow(this, y, () => 'Tap the sign on a plot to pick what grows there.'));
       if (BUILDINGS[spec.building]?.kind === 'processor') {
         const auto = stationSlots(spec.building).some((sl) => STATION_TYPES[sl.type].auto);
         add(textRow(this, y, () => (auto ? 'Tap a station to pick what it makes and upgrade it.' : 'Tap a station name to pick its recipe and upgrade it.')));
       }
     } else if (spec.kind === 'workers') {
+      // One place for the crew: counts, where production is stuck, every role with what one more worker
+      // there adds, then the crew upgrades (building upgrades stay in their building).
       title = 'Workers';
-      add(textRow(this, y, (s) => {
-        const gen = s.workers.filter((w) => !w.role).length;
-        if (!s.workers.length) return 'No workers yet. Hire one below.';
-        return rolesUnlocked(s) ? `Workers ${s.workers.length} · generalists ${gen}` : `Workers ${s.workers.length} (generalists do the most needed job)`;
+      add(workersSummaryRow(this, y, W, () => {
+        const def = this.suggestedId ? UPGRADES.find((u) => u.id === this.suggestedId) : undefined;
+        return { hints: this.meter.active().map((b) => b.text), suggested: def ? `${def.name} (${upgradePlace(def)})` : null };
       }));
-      for (const def of sheetUpgrades(state, 'workers')) add(upgradeRow(this, y, W, def, () => this.buy(def.id)));
-      // Giant crew: always (no Specialization needed); the other roles once unlocked.
-      for (const role of ROLES) if (role.id === 'giant' || rolesUnlocked(state)) add(roleRow(this, y, W, role.id, (d) => this.changeRole(role.id, d)));
+      scrollFrom = y;
+      add(sectionRow(this, y, 'Crew'));
+      const helps = (roleId: string) => () => this.meter.active().some((b) => b.role === roleId);
+      for (const role of ROLES) {
+        const always = role.id === 'giant';
+        add(roleRow(this, y, W, role.id, (d) => this.changeRole(role.id, d), { locked: (s) => !always && !rolesUnlocked(s), hint: helps(role.id) }));
+      }
+      add(roleRow(this, y, W, null, () => {}));
+      add(sectionRow(this, y, 'Crew upgrades'));
+      for (const def of sheetUpgrades(state, 'workers')) add(upgradeRow(this, y, W, def, () => this.buy(def.id), () => this.suggestedId === def.id));
     } else if (spec.kind === 'truck') {
       // The truck's sell list (Warehouse "Sell" view): every good in play, its price and an auto-sell
       // switch. A full page under the Storage/Sell switch.

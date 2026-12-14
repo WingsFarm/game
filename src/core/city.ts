@@ -1,11 +1,11 @@
 import { BALANCE } from '../config/balance';
 import { ORDER_TEMPLATES, OrderTemplate, TUTORIAL_TEMPLATE } from '../config/orders';
 import { PRODUCT_BY_ID } from '../config/products';
-import { RECIPES } from '../config/recipes';
+import { RECIPE_BY_ID, RECIPES } from '../config/recipes';
 import { TREES } from '../config/trees';
 import { emitGameEvent } from './events';
-import { buildingSpeedMult, orderSlots } from './stats';
-import { pendingOf, stockOf } from './storage';
+import { buildingSpeedMult, chopMult, growthMult, orderSlots, stationSpeed } from './stats';
+import { kindCap, kindOf, pendingOf, stockOf, storedResources } from './storage';
 import { CityState, GameState, OrderState } from './types';
 import { isRecipeLocked, isResourceUnlocked } from './unlocks';
 import { grantDiamonds, modMult } from './modifiers';
@@ -43,11 +43,27 @@ function addXp(state: GameState, xp: number) {
 
 const isLog = (res: string) => Object.values(TREES).some((t) => t.log === res);
 
+/** Unlocked recipes for `res` whose station type is built. */
+const builtMakers = (state: GameState, res: string) => {
+  const built = new Set(state.stations.map((s) => s.type));
+  return RECIPES.filter((r) => res in r.output && !isRecipeLocked(state, r) && built.has(r.station));
+};
+
+/**
+ * The player can make `res` right now: a plot grows it (logs), or a built station has an unlocked
+ * recipe for it whose inputs can all be made too. Unlocked-but-unbuilt chains don't count.
+ */
+export function canProduce(state: GameState, res: string, depth = 0): boolean {
+  if (isLog(res)) return state.plots.some((p) => TREES[p.tree].log === res || (p.plan && TREES[p.plan]?.log === res));
+  if (depth > 6) return false;
+  return builtMakers(state, res).some((r) => Object.keys(r.input).every((i) => canProduce(state, i, depth + 1)));
+}
+
 /** Seconds of one station's work to make one unit, counting every input made from scratch. */
 export function unitSeconds(state: GameState, res: string, depth = 0): number {
   if (isLog(res)) return C.logSeconds;
   const makers = RECIPES.filter((r) => res in r.output);
-  const r = makers.find((m) => !isRecipeLocked(state, m)) ?? makers[0];
+  const r = builtMakers(state, res)[0] ?? makers.find((m) => !isRecipeLocked(state, m)) ?? makers[0];
   if (!r || depth > 6) return C.logSeconds;
   const out = r.output[res];
   const speed = Math.max(0.1, buildingSpeedMult(state, r.station === 'saw' ? 'sawmill' : 'workshop'));
@@ -56,51 +72,124 @@ export function unitSeconds(state: GameState, res: string, depth = 0): number {
   return t;
 }
 
-/** Units per second the player can count on for an order (a share of the stations that make it). */
-export function productionRate(state: GameState, res: string): number {
-  const r = RECIPES.find((m) => res in m.output && !isRecipeLocked(state, m));
-  if (!r) return 0;
-  const stations = state.stations.filter((s) => s.type === r.station).length;
-  return (Math.max(1, stations) * C.stationShare) / unitSeconds(state, res);
+/**
+ * What one unit of `res` takes through its whole recipe chain: logs of each kind, and seconds of work
+ * (at speed 1) on each station type. Uses the first built, unlocked recipe at every step.
+ */
+export function chainNeeds(state: GameState, res: string, mult = 1, into = { logs: {} as Record<string, number>, work: {} as Record<string, number> }, depth = 0) {
+  if (isLog(res)) {
+    into.logs[res] = (into.logs[res] ?? 0) + mult;
+    return into;
+  }
+  const r = builtMakers(state, res)[0];
+  if (!r || depth > 6) return into;
+  const out = r.output[res];
+  into.work[r.station] = (into.work[r.station] ?? 0) + (mult * r.time) / out;
+  for (const [input, n] of Object.entries(r.input)) chainNeeds(state, input, (mult * n) / out, into, depth + 1);
+  return into;
 }
 
-/** Most of `res` an order with this deadline may ask for: stock on hand and on the way, plus production. */
-export const maxDoable = (state: GameState, res: string, deadline: number) =>
-  Math.floor(stockOf(state, res) + pendingOf(state, res) + productionRate(state, res) * deadline * C.feasibility);
+/** Logs per second the plots growing this log give: growing, felling and replanting, one after another. */
+export function logSupply(state: GameState, log: string): number {
+  let rate = 0;
+  for (const p of state.plots) {
+    const tree = TREES[p.plan ?? p.tree];
+    if (!tree || tree.log !== log) continue;
+    const grow = tree.growTimes.reduce((a, b) => a + b, 0) / growthMult(state);
+    const fell = tree.chopEffort / (BALANCE.worker.chopRate * chopMult(state));
+    rate += tree.logs / (grow + fell + BALANCE.worker.replantTime);
+  }
+  return rate;
+}
+
+/**
+ * Units per second the player can count on for an order: every station type in the chain gives a share
+ * of its time (all its stations, at their speed), and the forest a share of its logs; the slowest
+ * wins. Also capped so the order fits the warehouse. 0 when it can't be made now.
+ */
+export function productionRate(state: GameState, res: string): number {
+  if (!canProduce(state, res)) return 0;
+  const need = chainNeeds(state, res);
+  let rate = Infinity;
+  for (const [type, sec] of Object.entries(need.work)) {
+    const speed = state.stations.filter((st) => st.type === type).reduce((sum, st) => sum + stationSpeed(state, st), 0);
+    rate = Math.min(rate, (speed * C.stationShare) / sec);
+  }
+  for (const [log, n] of Object.entries(need.logs)) rate = Math.min(rate, (logSupply(state, log) * C.stationShare) / n);
+  // Parts and materials another station is using up right now only pile up for an order part of the time.
+  if (state.stations.some((st) => !st.off && st.recipe && (RECIPE_BY_ID[st.recipe]?.input[res] ?? 0) > 0)) rate *= C.contestedShare;
+  return Number.isFinite(rate) ? rate : 0;
+}
+
+/**
+ * Most of one item the warehouse lets the player stock: a shelf category is shared, and once it is half
+ * full an item stops being made at its equal share (stationSystem overShare).
+ */
+export const stockLimit = (state: GameState, res: string) => {
+  const kind = kindOf(res);
+  const items = storedResources(state).filter((r) => r.kind === kind).length;
+  return Math.ceil(kindCap(state, kind) / Math.max(1, items));
+};
+
+/** Seconds the player needs for these items at the estimated rates (items share production time). */
+export const orderSeconds = (state: GameState, items: { res: string; qty: number }[]) =>
+  items.reduce((t, i) => t + i.qty / Math.max(1e-9, productionRate(state, i.res)), 0);
+
+/**
+ * Share of production already promised to orders on the board: for each, the time its missing items
+ * take at the estimated rates over the time it has left. New orders are sized from what's left.
+ */
+export function committedShare(state: GameState): number {
+  let share = 0;
+  for (const o of state.city.orders) {
+    if (!o.deadline || o.left <= 0) continue;
+    const missing = o.items.map((i) => ({ res: i.res, qty: Math.max(0, i.qty - stockOf(state, i.res)) }));
+    share += orderSeconds(state, missing) / o.left;
+  }
+  return Math.min(1, share);
+}
 
 // --- Orders ---------------------------------------------------------------------------------
 
 /** Value of one unit for rewards: the truck price for products; parts by the work in them (1 coin per 2 s). */
 const itemValue = (state: GameState, res: string): number => PRODUCT_BY_ID[res]?.price ?? Math.max(1, Math.round(unitSeconds(state, res) / 2));
 
-/** Templates the player can be offered now: level reached and every item unlocked. */
+/** Templates the player can be offered now: level reached and every item unlocked and makeable right now. */
 export const availableTemplates = (state: GameState): OrderTemplate[] =>
-  ORDER_TEMPLATES.filter((t) => t.minLevel <= state.city.level && t.items.every((i) => isResourceUnlocked(state, i.res)));
+  ORDER_TEMPLATES.filter((t) => t.minLevel <= state.city.level && t.items.every((i) => isResourceUnlocked(state, i.res) && canProduce(state, i.res)));
 
-/** Roll an order from a template, sized to what the player can make in time. Null if it can't be made doable. */
-export function rollOrder(state: GameState, t: OrderTemplate, rand = Math.random): OrderState | null {
+/** Stretch orders (above capacity, bigger reward) may come: after the first hour of play. */
+export const stretchAllowed = (state: GameState) => (state.city.played ?? 0) >= C.stretch.after;
+
+/**
+ * Roll an order from a template, sized to the player's production rate: making it takes `load` of
+ * the deadline (50-80%), or a bit more than the deadline for a stretch order. Null if it can't be made.
+ */
+export function rollOrder(state: GameState, t: OrderTemplate, rand = Math.random, stretch = false): OrderState | null {
   const deadline = Math.round(rollRange(t.deadline ?? C.deadline, rand) / 10) * 10;
-  const levelScale = 1 + C.qtyPerLevel * (state.city.level - 1);
+  const load = rollRange(stretch ? C.stretch.load : C.load, rand);
+  // Several items share the production time, and orders already on the board keep theirs.
+  const share = ((deadline * load) / t.items.length) * (1 - committedShare(state));
   const items: { res: string; qty: number }[] = [];
   for (const i of t.items) {
-    const want = Math.round(rollRange(i.qty, rand) * levelScale);
-    // Several items share the production time.
-    const cap = Math.floor(maxDoable(state, i.res, deadline / t.items.length));
-    const qty = Math.min(want, cap);
-    if (qty < 1) return null;
+    const want = Math.floor(productionRate(state, i.res) * share);
+    const qty = Math.min(stockLimit(state, i.res), want);
+    // Too little to make, or a stretch order the warehouse can't hold (it would be an ordinary one).
+    if (qty < 1 || (stretch && qty < want)) return null;
     items.push({ res: i.res, qty });
   }
   const value = items.reduce((sum, i) => sum + i.qty * itemValue(state, i.res), 0);
   const [lo, hi] = C.rewardMult;
   const [a, b] = t.rewardMult ?? C.rewardMult;
-  const mult = Math.min(hi, Math.max(lo, rollRange([a, b], rand)));
+  const mult = Math.min(hi, Math.max(lo, rollRange([a, b], rand))) * (stretch ? C.stretch.reward : 1);
   return {
     id: state.city.nextId++,
     template: t.id,
     customer: t.customer,
     items,
     reward: Math.round(value * mult),
-    xp: Math.max(C.minXp, Math.round(value * C.xpPerCoin)),
+    xp: Math.max(C.minXp, Math.round(value * C.xpPerCoin * (stretch ? C.stretch.reward : 1))),
+    ...(stretch ? { stretch: true } : {}),
     // Now and then a special order that also pays diamonds.
     ...(rand() < BALANCE.diamonds.order.chance
       ? { diamonds: Math.floor(rollRange([BALANCE.diamonds.order.amount[0], BALANCE.diamonds.order.amount[1] + 1], rand)) }
@@ -117,19 +206,22 @@ export function offerOrder(state: GameState, rand = Math.random): OrderState | n
   const active = new Set(state.city.orders.map((o) => o.template));
   const all = availableTemplates(state);
   const fresh = all.filter((t) => !active.has(t.id));
-  return pickOrder(state, fresh, rand) ?? pickOrder(state, all.filter((t) => active.has(t.id)), rand);
+  // Rarely, once past the first hour: a stretch order (no more than one on the board).
+  const stretch = stretchAllowed(state) && !state.city.orders.some((o) => o.stretch) && rand() < C.stretch.chance;
+  const pick = (s: boolean) => pickOrder(state, fresh, rand, s) ?? pickOrder(state, all.filter((t) => active.has(t.id)), rand, s);
+  return (stretch && pick(true)) || pick(false);
 }
 
-function pickOrder(state: GameState, pool: OrderTemplate[], rand: () => number): OrderState | null {
+function pickOrder(state: GameState, pool: OrderTemplate[], rand: () => number, stretch = false): OrderState | null {
   pool = [...pool];
   // Shuffle-pick: try templates until one fits what the player can make.
   while (pool.length) {
     const t = pool.splice(Math.floor(rand() * pool.length), 1)[0];
-    const order = rollOrder(state, t, rand);
+    const order = rollOrder(state, t, rand, stretch);
     if (!order) continue;
     state.city.orders.push(order);
     state.city.unseen = true;
-    emitGameEvent('order_offered', { template: t.id, reward: order.reward, deadline: order.deadline });
+    emitGameEvent('order_offered', { template: t.id, reward: order.reward, deadline: order.deadline, stretch: stretch ? 1 : 0 });
     return order;
   }
   return null;
@@ -244,6 +336,7 @@ const ordersRunning = (state: GameState) => state.tutorial.step === 'explain' ||
 
 export function updateCity(state: GameState, dt: number) {
   const city = state.city;
+  city.played = (city.played ?? 0) + dt;
   if (state.tutorial.step === 'waitChair') startTutorial(state);
   city.refreshIn = Math.max(0, city.refreshIn - dt);
 

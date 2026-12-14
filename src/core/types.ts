@@ -217,6 +217,8 @@ export interface OrderState {
   xp: number;
   /** Optional diamond reward (special orders; paid once the diamond system exists). */
   diamonds?: number;
+  /** Stretch order: asks a bit more than the player makes in time, pays more (core/city.ts). */
+  stretch?: boolean;
   /** Total seconds to deliver; 0 = none. */
   deadline: number;
   left: number;
@@ -237,6 +239,8 @@ export interface CityState {
   /** Seconds until an ad refresh is available again. */
   refreshIn: number;
   delivered: number;
+  /** Seconds played this run (stretch orders wait for the first hour). Absent in older saves. */
+  played?: number;
 }
 
 /** Tutorial: waitChair -> openCity -> deliver -> explain -> done (core/city.ts). */
