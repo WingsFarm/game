@@ -15,6 +15,8 @@ import { freshCart } from './systems/cartSystem';
 
 /** Bump when the save format changes incompatibly (and handle it in SaveManager). */
 export const SAVE_VERSION = 5;
+/** Early-economy revision (GameState.econ): 1 = one starting plot, steep plot prices, auto-sell off by default. */
+export const ECON_VERSION = 1;
 
 export function createInitialState(now = Date.now()): GameState {
   const state: GameState = {
@@ -44,6 +46,7 @@ export function createInitialState(now = Date.now()): GameState {
     city: { xp: 0, level: 1, orders: [], nextOrderIn: BALANCE.city.firstArrival, nextId: 1, unseen: false, refreshIn: 0, delivered: 0 },
     reserve: {},
     autoSell: {},
+    econ: ECON_VERSION,
     tutorial: { step: 'waitChair' },
   };
   for (const p of BALANCE.start.plots) addPlot(state, p.tree, p.stage);

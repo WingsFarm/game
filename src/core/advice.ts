@@ -9,7 +9,7 @@ import { rolesUnlocked, stationsIn } from './GameState';
 import { crewSlots, carryCapacity, chopMult, growthMult, truckLoad, truckPriceMult, workerSpeed, buildingSpeedMult, orderSlots, giantDamageMult, giantSpeedMult, giantCritChance } from './stats';
 import { kindCap, productionBlocked } from './storage';
 import { stationStatus } from './systems/stationSystem';
-import { getLevel, hasRoom, isMaxed, isVisible } from './systems/upgradeSystem';
+import { getCost, getLevel, hasRoom, isMaxed, isVisible } from './systems/upgradeSystem';
 import { critMult } from './modifiers';
 import { waitingAt } from './systems/logistics';
 import { isNight } from './systems/daySystem';
@@ -338,7 +338,7 @@ export function suggestedUpgrade(state: GameState, active: Bottleneck[] = bottle
   // No bottleneck: the cheapest stat upgrade that speeds up production.
   const prod = ['workshopSpeed', 'sawmillSpeed', 'chopSpeed', 'treeGrowth', 'truckPrice', 'truckLoad'];
   const options = UPGRADES.filter((u) => prod.includes(u.id) && usable(state, u));
-  options.sort((a, b) => a.cost * a.costScale ** getLevel(state, a.id) - b.cost * b.costScale ** getLevel(state, b.id));
+  options.sort((a, b) => getCost(state, a) - getCost(state, b));
   return options[0] ?? null;
 }
 

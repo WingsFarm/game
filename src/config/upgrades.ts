@@ -41,6 +41,8 @@ export interface UpgradeDef {
   /** Coins at level 0. */
   cost: number;
   costScale: number;
+  /** Explicit price per level (overrides cost x costScale^level), for hand-tuned curves. */
+  costs?: readonly number[];
   maxLevel: number;
   /** Hidden until another upgrade reaches a level. */
   requires?: { upgrade: string; level: number };

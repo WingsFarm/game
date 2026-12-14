@@ -61,7 +61,7 @@ export function goalText(state: GameState): string | null {
     case 'chop':
       return state.plots.some((p) => p.stage === GROWN) ? 'Chop a tree: tap a grown pine in the Forest' : 'Chop a tree in the Forest';
     case 'sell':
-      return 'Sell logs: the truck buys them from the Warehouse';
+      return 'Sell logs: Warehouse > Sell, tap SELL';
     case 'hire':
       return `Hire a worker: Workers tab (${getCost(state, UPGRADE_BY_ID.hireWorker)}c)`;
     case 'saw':

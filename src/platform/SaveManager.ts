@@ -4,7 +4,9 @@ import { STATION_TYPES } from '../config/stations';
 import { BALANCE } from '../config/balance';
 import { PLOT_SLOTS } from '../config/layout';
 import { TREES } from '../config/trees';
-import { applyRoles, createInitialState, newLook, SAVE_VERSION } from '../core/GameState';
+import { RESOURCES } from '../config/resources';
+import { costAt } from '../core/systems/upgradeSystem';
+import { applyRoles, createInitialState, ECON_VERSION, newLook, SAVE_VERSION } from '../core/GameState';
 import { GameState, Phase } from '../core/types';
 import { StorageAdapter } from './StorageAdapter';
 
@@ -123,7 +125,15 @@ function migrate(saved: Partial<GameState>): GameState {
     .map((p, i) => ({ ...p, slot: i }))
     .filter((p) => p.slot < PLOT_SLOTS.length);
   const plotDef = BALANCE.upgrades.addPlot;
-  for (let lvl = state.upgrades.addPlot ?? 0; lvl > plotDef.maxLevel; lvl--) state.coins += Math.ceil(plotDef.cost * plotDef.costScale ** (lvl - 1));
+  // Early-economy revision 1: the game now starts with one plot (the Add Tree Plot level = plots
+  // bought), and auto-sell starts off. Older saves keep their plots at the right next price, and keep
+  // the old defaults (furniture, Pine Logs, Cut Boards on) for items they never switched.
+  if ((saved.econ ?? 0) < 1) {
+    state.upgrades.addPlot = Math.min(plotDef.maxLevel, Math.max(state.upgrades.addPlot ?? 0, state.plots.length - 1));
+    for (const r of RESOURCES) if (state.autoSell[r.id] === undefined && (r.kind === 'product' || r.id === 'pineLog' || r.id === 'board')) state.autoSell[r.id] = true;
+  }
+  state.econ = ECON_VERSION;
+  for (let lvl = state.upgrades.addPlot ?? 0; lvl > plotDef.maxLevel; lvl--) state.coins += costAt(plotDef, lvl - 1);
   if ((state.upgrades.addPlot ?? 0) > plotDef.maxLevel) state.upgrades.addPlot = plotDef.maxLevel;
   const plotIds = new Set(state.plots.map((p) => p.id));
   // Workers from before looks existed get one now (saved from then on).

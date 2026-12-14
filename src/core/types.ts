@@ -361,7 +361,12 @@ export interface GameState {
   cart: CartState;
   /** Bonus Bush (core/bush.ts). Absent in older saves (created on first use). */
   bush?: BushState;
-  /** Auto-sell switches set by the player (truck list); unset = the default (core/prices.ts autoSellOn). */
+  /** Auto-sell switches set by the player (Warehouse Sell page); unset = off (core/prices.ts autoSellOn). */
   autoSell: Record<string, boolean>;
+  /**
+   * Early-economy revision the save is on (absent = before 1: four starting plots, auto-sell on by
+   * default for furniture, logs and boards). SaveManager migrates older saves up.
+   */
+  econ?: number;
   tutorial: { step: TutorialStep; goal?: EarlyGoal };
 }

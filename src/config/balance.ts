@@ -18,6 +18,8 @@ export const BALANCE = {
   maxStepsPerFrame: 10,
   /** Seconds between autosaves. */
   autosaveInterval: 5,
+  /** Seconds of sales the "~time to afford" estimates average (locked plots). */
+  incomeWindow: 300,
 
   offline: {
     /** Longest absence that still earns progress (8 hours). */
@@ -31,12 +33,7 @@ export const BALANCE = {
   start: {
     coins: 0,
     /** Initial plots in slot order (the front row). stage: 0 sapling, 1 young, 2 grown. */
-    plots: [
-      { tree: 'pine', stage: 2 },
-      { tree: 'pine', stage: 2 },
-      { tree: 'pine', stage: 1 },
-      { tree: 'pine', stage: 0 },
-    ],
+    plots: [{ tree: 'pine', stage: 2 }],
   },
 
   /** What one player tap does. */
@@ -242,8 +239,6 @@ export const BALANCE = {
      * always a bit worse than making furniture from them (a chair's parts ~10c vs 16c for the chair).
      */
     bulkRate: 0.75,
-    /** Non-furniture goods on auto-sell in a new game (furniture always starts on). */
-    autoByDefault: ['pineLog', 'board'],
   },
 
   /**
@@ -444,8 +439,12 @@ export const BALANCE = {
     carryCapacity: { cost: 50, costScale: 1.75, maxLevel: 10, perLevel: 1 },
     chopSpeed: { cost: 20, costScale: 1.65, maxLevel: 20, perLevel: 0.3 },
     treeGrowth: { cost: 25, costScale: 1.55, maxLevel: 20, perLevel: 0.25 },
-    /** One plot per level, bought from the next empty plot bed (8 beds, 4 planted at the start). */
-    addPlot: { cost: 40, costScale: 1.5, maxLevel: 5 },
+    /**
+     * One plot per level, bought from the next empty bed (8 beds, 1 planted at the start). Hand-tuned
+     * steep curve, by time to afford at the income expected then: plot 2 in ~1-2 min (tutorial), plot 3
+     * ~5-10 min, plot 4 ~30-60 min, the back row several hours and then a day or more each.
+     */
+    addPlot: { cost: 8, costScale: 1, maxLevel: 7, costs: [8, 25, 200, 3000, 40000, 400000, 1200000] },
     sawmillSpeed: { cost: 40, costScale: 1.6, maxLevel: 20, perLevel: 0.25 },
     /** The Sawmill starts empty: the first saw is cheap (an early goal), then 120, 1440. */
     addSaw: { cost: 10, costScale: 12, maxLevel: 3 },

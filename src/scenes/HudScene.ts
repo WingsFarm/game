@@ -21,6 +21,9 @@ import { applyOfflineProgress, OfflineReport } from '../core/offline';
 import { StockSampler, storedResources } from '../core/storage';
 import { truckLoad } from '../core/stats';
 import { setAutoSell } from '../core/prices';
+import { sellCategory, sellNow } from '../core/systems/truckSystem';
+import { playSfx } from '../platform/sound';
+import { EarningsSampler } from '../core/birds';
 import { setRecipe, setStationOff, stationStatus } from '../core/systems/stationSystem';
 import { isRecipeLocked, isTreeLocked, treeUnlock } from '../core/unlocks';
 import { buyStationUpgrade, buyUpgrade, isMaxed, isVisible } from '../core/systems/upgradeSystem';
@@ -30,7 +33,7 @@ import { GameContext, getContext } from '../GameContext';
 import { createText, UIText } from '../render/text';
 import { Button, makeButton } from '../render/ui/Button';
 import { icon, nine, PAPER_TEXT, panel, useArt } from '../render/ui/skin';
-import { currentRecipeRow, recipeListRow, recipeRow, roleRow, Row, sectionRow, stationOffRow, truckSellRow, stationUpgradeRow, textRow, treeListRow, upgradeRow, workersSummaryRow } from '../render/ui/rows';
+import { currentRecipeRow, recipeListRow, recipeRow, roleRow, Row, sectionRow, stationOffRow, sellSectionRow, truckSellRow, stationUpgradeRow, textRow, treeListRow, upgradeRow, workersSummaryRow } from '../render/ui/rows';
 import { GROWN, STUMP, TREES, treesFor } from '../config/trees';
 import { growthProgress, plannedTree, plantTree } from '../core/systems/treeSystem';
 import { BirdFlyby } from '../render/views/BirdFlyby';
@@ -117,6 +120,8 @@ export class HudScene extends Phaser.Scene {
   private sheet: { spec: SheetSpec; key: string; container: Phaser.GameObjects.Container; rows: Row[]; top: number; scroll: SheetScroll | null } | null = null;
   private popup: Phaser.GameObjects.Container | null = null;
   private sampler = new StockSampler();
+  /** Sales income over the last few minutes (locked plots show the time to afford them). */
+  private income = new EarningsSampler(BALANCE.incomeWindow);
   /** Smoothed bottlenecks (Workers sheet hints) and the suggested upgrade, refreshed a few times a second. */
   private meter = new BottleneckMeter();
   private adviceDt = 0;
@@ -142,6 +147,7 @@ export class HudScene extends Phaser.Scene {
     this.art = useArt(this);
     this.lastCoins = this.ctx.state.coins;
     this.registry.set('sampler', this.sampler);
+    this.registry.set('income', this.income);
     this.buildTopBar();
     this.buildNav();
     this.buildSellSwitch();
@@ -227,6 +233,7 @@ export class HudScene extends Phaser.Scene {
     sim.update(deltaMs / 1000);
     if (sim.time >= this.nextSample) {
       this.sampler.push(sim.time, state.stock);
+      this.income.push(sim.time, state.stats.earned);
       this.nextSample = sim.time + 1;
     }
     this.updateTopBar(state);
@@ -532,6 +539,7 @@ export class HudScene extends Phaser.Scene {
       storage: makeButton(this, x, y, w, h, 'Storage', () => this.sheet?.spec.kind === 'truck' && this.closeSheet(), opt),
       sell: makeButton(this, x + w, y, w, h, 'Sell', () => this.sheet?.spec.kind !== 'truck' && this.openSheet({ kind: 'truck' }), opt),
     };
+    anchor('warehouse:sell', this.sellSwitch.sell.bg);
     // Above the sheets (depth 100): the switch stays visible over the sell page.
     for (const b of Object.values(this.sellSwitch)) for (const o of b.objects) (o as unknown as Phaser.GameObjects.Components.Depth).setDepth(110);
   }
@@ -709,6 +717,15 @@ export class HudScene extends Phaser.Scene {
     return `s:${spec.id}:` + (st ? recipesFor(st.type).filter((r) => !isRecipeLocked(state, r)).map((r) => r.id).join(',') : '');
   }
 
+  /** After a SELL / SELL ALL: save, and coins float up from the coin counter. */
+  private sellByHand(coins: number) {
+    if (coins <= 0) return;
+    this.ctx.save();
+    playSfx('coin');
+    const t = createText(this, this.coinText.x + this.coinText.width + 4, this.coinText.y, `+${coins}`, '#f2c94c').setOrigin(0, 0.5).setDepth(120);
+    this.tweens.add({ targets: t, y: t.y + 14, alpha: 0, duration: 900, onComplete: () => t.destroy() });
+  }
+
   private openSheet(spec: SheetSpec, animate = true, keepScroll = 0) {
     const { state } = this.ctx;
     this.destroySheet();
@@ -754,22 +771,25 @@ export class HudScene extends Phaser.Scene {
       add(sectionRow(this, y, 'Crew upgrades'));
       for (const def of sheetUpgrades(state, 'workers')) add(upgradeRow(this, y, W, def, () => this.buy(def.id), () => this.suggestedId === def.id));
     } else if (spec.kind === 'truck') {
-      // The truck's sell list (Warehouse "Sell" view): every good in play, its price and an auto-sell
-      // switch. A full page under the Storage/Sell switch.
-      title = 'Sell: what the truck takes';
+      // The Warehouse "Sell" view: every good in play, its price, SELL (now) and an auto-sell switch;
+      // SELL ALL per category. A full page under the Storage/Sell switch.
+      title = 'Sell';
       fullH = SCREEN.nav.y - (SELL_SWITCH_Y + 24);
       add(textRow(this, y, (s) => {
         const left = Math.ceil(BALANCE.truck.interval - s.truck.timer);
-        return `Next pickup ${left}s · takes ${truckLoad(s)} furniture + ${BALANCE.truck.rawLoad} other goods a trip. "Spare only": what no station needs right now.`;
-      }, 30));
+        return `SELL: the truck takes it all now. AUTO: it takes it every trip (${left}s), offline too: up to ${truckLoad(s)} furniture + ${BALANCE.truck.rawLoad} other goods, "spare only" = what no station needs.`;
+      }, 40));
       scrollFrom = y;
       maxH = fullH;
       const goods = storedResources(state);
       for (const g of [...RESOURCE_GROUPS].reverse()) {
         const list = goods.filter((r) => r.kind === g.kind);
         if (!list.length) continue;
-        add(sectionRow(this, y, g.label));
-        for (const r of list) add(truckSellRow(this, y, W, r.id, (on) => (setAutoSell(this.ctx.state, r.id, on), this.ctx.save())));
+        add(sellSectionRow(this, y, W, g.label, g.kind, () => this.sellByHand(sellCategory(this.ctx.state, g.kind))));
+        for (const r of list) {
+          const toggle = (on: boolean) => (setAutoSell(this.ctx.state, r.id, on), this.ctx.save());
+          add(truckSellRow(this, y, W, r.id, toggle, () => this.sellByHand(sellNow(this.ctx.state, [r.id]))));
+        }
       }
     } else if (spec.kind === 'plot') {
       // Plot pop-up: every tree the plot can grow, locked ones with their unlock price.
@@ -952,6 +972,8 @@ export class HudScene extends Phaser.Scene {
     this.destroySheet();
     this.sampler = new StockSampler(); // the jump in stock isn't a real rate
     this.registry.set('sampler', this.sampler);
+    this.income = new EarningsSampler(BALANCE.incomeWindow); // nor the offline earnings
+    this.registry.set('income', this.income);
     const w = 260;
     const giantLine = report.giantDamage > 0 ? `Your crew dealt ${formatBig(report.giantDamage)} damage to the Giant Tree` : '';
     const h = giantLine ? 124 : 108;

@@ -351,7 +351,7 @@ export class WarehouseScene extends ScreenScene {
     this.shownTrips = state.truck.trips;
     const p = truckProgress(state);
     const left = Math.ceil(BALANCE.truck.interval * (1 - p));
-    this.truckStatus.setText(p >= 1 ? 'Waiting for furniture' : `Next pickup ${left}s`);
+    this.truckStatus.setText(p >= 1 ? 'Waiting for goods' : `Next pickup ${left}s`);
     this.truckBar.update(this.truckStatus.x, this.truckBarY, p, true, 4, p >= 1 ? 'grow' : 'work');
   }
 

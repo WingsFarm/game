@@ -1,12 +1,14 @@
 import Phaser from 'phaser';
 import { RecipeDef, recipesFor } from '../../config/recipes';
-import { RESOURCE_BY_ID } from '../../config/resources';
+import { RESOURCE_BY_ID, RESOURCES, ResourceKind } from '../../config/resources';
 import { GENERALIST_COLOR, ROLES } from '../../config/roles';
 import { SCREEN } from '../../config/screens';
 import { UpgradeDef } from '../../config/upgrades';
 import { findStation } from '../../core/GameState';
 import { stationSpeed } from '../../core/stats';
 import { currentRecipe } from '../../core/systems/stationSystem';
+import { sellableNow } from '../../core/systems/truckSystem';
+import { anchor } from '../anchors';
 import { autoSellOn, isFurniture, sellPrice } from '../../core/prices';
 import { stockOf } from '../../core/storage';
 import { isRecipeLocked, isTreeLocked, recipeCityLevel, recipeInputsMissing, recipeNeedsCity, recipeUnlock, treeUnlock } from '../../core/unlocks';
@@ -398,10 +400,11 @@ export function stationOffRow(scene: Phaser.Scene, y: number, w: number, station
 const fmtPrice = (c: number) => (c >= 10 ? String(Math.round(c)) : String(Math.round(c * 10) / 10));
 
 /**
- * One good in the truck's sell list: the item in a recessed slot, name + stock, what the truck pays
- * per unit, and the auto-sell switch (AutoToggle; ON: the truck takes it whenever it comes, offline too).
+ * One good in the Warehouse sell list: the item in a recessed slot, name + stock, what the truck pays
+ * per unit, SELL (the truck takes all of it now) and the auto-sell switch (AutoToggle; ON: the truck
+ * takes it whenever it comes, offline too).
  */
-export function truckSellRow(scene: Phaser.Scene, y: number, w: number, res: string, onToggle: (on: boolean) => void): Row {
+export function truckSellRow(scene: Phaser.Scene, y: number, w: number, res: string, onToggle: (on: boolean) => void, onSell: () => void): Row {
   const art = useArt(scene);
   const H = 44;
   const line = scene.add.rectangle(PAD, y + H - 1, w - PAD * 2, 1, 0x000000, 0.18).setOrigin(0, 0);
@@ -412,15 +415,33 @@ export function truckSellRow(scene: Phaser.Scene, y: number, w: number, res: str
   const have = createText(scene, 0, y + (art ? 4 : 7), '', COLORS.muted, 9);
   const price = createText(scene, textX, y + (art ? 24 : 21), '', '#f2c94c', 9);
   const toggle = makeAutoToggle(scene, w - PAD - AUTO_TOGGLE.w, y + (H - AUTO_TOGGLE.h) / 2, onToggle);
+  const sw = 48;
+  const sellBtn = makeButton(scene, w - PAD - AUTO_TOGGLE.w - sw - 6, y + (H - SCREEN.button.h) / 2, sw, SCREEN.button.h, 'SELL', onSell, { tapOnRelease: true, textSize: 9 });
+  anchor(`sell:${res}`, sellBtn.bg);
   return {
     height: H,
-    objects: flat(line, ...extra, name, have, price, toggle.root),
+    objects: flat(line, ...extra, name, have, price, sellBtn, toggle.root),
     update(state) {
+      sellBtn.setEnabled(sellableNow(state, res) > 0);
       have.setX(textX + name.width + 6).setText(`x${Math.floor(stockOf(state, res))}`);
       const held = state.reserve[res];
       const note = held ? 'kept for a Village order' : isFurniture(res) ? '' : 'spare only';
       price.setText(`${fmtPrice(sellPrice(state, res))}c each${note ? ` · ${note}` : ''}`);
       toggle.set(autoSellOn(state, res));
+    },
+  };
+}
+
+/** A category's title in the Warehouse sell list, with SELL ALL (every sellable item in it, now). */
+export function sellSectionRow(scene: Phaser.Scene, y: number, w: number, label: string, kind: ResourceKind, onSellAll: () => void): Row {
+  const t = createText(scene, PAD + 2, y + 8, label, '#f2c94c');
+  const bw = 72;
+  const button = makeButton(scene, w - PAD - bw, y + 3, bw, 20, 'SELL ALL', onSellAll, { style: 'secondary', tapOnRelease: true, textSize: 8 });
+  return {
+    height: 26,
+    objects: flat(t, button),
+    update(state) {
+      button.setEnabled(RESOURCES.some((r) => r.kind === kind && sellableNow(state, r.id) > 0));
     },
   };
 }

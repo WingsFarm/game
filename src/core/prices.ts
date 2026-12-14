@@ -44,15 +44,11 @@ export const sellPrice = (state: GameState, res: string) => basePrice(res) * tru
 export const isFurniture = (res: string) => RESOURCE_BY_ID[res]?.kind === 'product';
 
 /**
- * Auto-sell: the truck sells this whenever it comes (also offline). Default on for furniture, and for
- * Pine Logs and Cut Boards (early income); other goods are kept unless the player switches them on.
+ * Auto-sell: the truck sells this whenever it comes (also offline). Off for every item until the
+ * player switches it on (Warehouse Sell page); until then selling is by hand (truckSystem sellNow).
  * Non-furniture only goes when no station needs it (truckSystem rawSurplus).
  */
-export function autoSellOn(state: GameState, res: string): boolean {
-  const set = state.autoSell[res];
-  if (set !== undefined) return set;
-  return isFurniture(res) || BALANCE.truck.autoByDefault.includes(res);
-}
+export const autoSellOn = (state: GameState, res: string): boolean => state.autoSell[res] ?? false;
 
 export function setAutoSell(state: GameState, res: string, on: boolean) {
   state.autoSell[res] = on;

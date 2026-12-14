@@ -4,7 +4,7 @@ import { DESIGN_VIEW_H, SCREEN } from '../config/screens';
 import { TREES, treesFor } from '../config/trees';
 import { UPGRADES } from '../config/upgrades';
 import { growPerTap, tapPlot } from '../core/actions';
-import { buyUpgrade, canBuy, isMaxed } from '../core/systems/upgradeSystem';
+import { buyUpgrade, canBuy, costAt, isMaxed } from '../core/systems/upgradeSystem';
 import { isTreeLocked } from '../core/unlocks';
 import { Phase, WorkerState } from '../core/types';
 import { Button, makeButton } from '../render/ui/Button';
@@ -24,11 +24,24 @@ import { canFell } from '../core/systems/treeSystem';
 import { cartRoom } from '../core/systems/cartSystem';
 import { productionBlocked } from '../core/storage';
 import { PlotTap } from '../core/actions';
+import { EarningsSampler } from '../core/birds';
+import { formatBig } from '../core/giant';
+import { createText, UIText } from '../render/text';
 
 const S = INSIDE_SCALE;
 /** Locked-bed price button. */
 const BUY_W = 64;
 const BUY_H = 20;
+
+/** "~12m": about how long `short` more coins take at `rate` coins/s ('' when affordable or no income yet). */
+function affordLabel(short: number, rate: number): string {
+  if (short <= 0 || rate <= 0) return '';
+  const s = short / rate;
+  if (s < 60) return `~${Math.max(1, Math.ceil(s))}s`;
+  if (s < 90 * 60) return `~${Math.ceil(s / 60)}m`;
+  if (s < 48 * 3600) return `~${Math.round(s / 3600)}h`;
+  return `~${Math.round(s / 86400)}d`;
+}
 
 /** Design px of sky cropped off the top of the Forest (see viewTop). */
 const FOREST_SKY_CUT = 50;
@@ -49,6 +62,8 @@ export class PlotsScene extends ScreenScene {
   private bedBuy: Button[] = [];
   /** Big tap target per bed; enabled only on the next buyable bed (it would swallow taps on trees). */
   private bedZones: Phaser.GameObjects.Zone[] = [];
+  /** Under each locked bed's price: about how long until it's affordable at the current income. */
+  private bedEta: UIText[] = [];
   private pile!: LogPileView;
   /** The cart on the path: fallen logs roll into it. */
   private cart!: HomeCartView;
@@ -66,6 +81,7 @@ export class PlotsScene extends ScreenScene {
     this.beds = [];
     this.bedBuy = [];
     this.bedZones = [];
+    this.bedEta = [];
     this.owner = null;
     this.ownerIdle = 0;
     super.create();
@@ -103,6 +119,7 @@ export class PlotsScene extends ScreenScene {
       });
       b.objects.forEach((o) => (o as unknown as Phaser.GameObjects.Components.Depth).setDepth(d + 0.5));
       this.bedBuy[i] = b;
+      this.bedEta[i] = createText(this, s.x, s.y + BUY_H / 2 + 8, '', '#ffffff', 8).setOrigin(0.5, 0.5).setDepth(d + 0.5);
       // Big tap target over the whole bed (min 44 px): buys when this bed is the next one.
       this.bedZones[i] = onTap(this.add.zone(s.x, s.y - 10, 80, 48).setDepth(d + 0.4), () => this.nextBed() === i && this.buyPlot(buy.id));
     });
@@ -324,11 +341,13 @@ export class PlotsScene extends ScreenScene {
       // Beds past the last level stay bare without a price.
       const show = !planted && level + ahead < buy.maxLevel;
       b.setVisible(show);
+      this.bedEta[i]?.setVisible(show);
       if (!show) return;
-      const cost = Math.ceil(buy.cost * buy.costScale ** (level + ahead));
+      const cost = costAt(buy, level + ahead);
+      this.bedEta[i]?.setText(affordLabel(cost - state.coins, (this.registry.get('income') as EarningsSampler | undefined)?.rate() ?? 0));
       ahead++;
       const isNext = i === next;
-      b.label.setText(`${cost}c`);
+      b.label.setText(`${formatBig(cost)}c`);
       b.icon?.setFrame(isNext ? 'icon_coins' : 'icon_lock');
       b.setEnabled(isNext && canBuy(state, buy));
       // Back-row beds are a teaser until the front row is full.

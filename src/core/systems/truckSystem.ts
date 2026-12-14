@@ -1,7 +1,7 @@
 import { BALANCE } from '../../config/balance';
 import { boostMult } from '../birds';
 import { PRODUCTS } from '../../config/products';
-import { RESOURCES } from '../../config/resources';
+import { RESOURCES, ResourceKind } from '../../config/resources';
 import { autoSellOn, basePrice } from '../prices';
 import { truckLoad, truckPriceMult } from '../stats';
 import { addStock, stockOf, storageCap, kindOf, kindStock } from '../storage';
@@ -9,6 +9,7 @@ import { GameState } from '../types';
 import { modMult } from '../modifiers';
 import { count } from '../counters';
 import { currentRecipe, stationStatus } from './stationSystem';
+import { emitGameEvent } from '../events';
 
 /**
  * Delivery truck at the warehouse entrance: every interval it sells what the player has on auto-sell
@@ -47,6 +48,43 @@ export function updateTruck(state: GameState, dt: number) {
   t.trips++;
   t.lastSale = coins;
 }
+
+/**
+ * Units of an item the player can sell by hand right now: whole units in stock, minus anything held
+ * for a Village order (and the first chair while it waits for the first order).
+ */
+export function sellableNow(state: GameState, res: string): number {
+  if (state.reserve[res]) return 0;
+  if (res === BALANCE.city.tutorialOrder.res && state.tutorial.step === 'waitChair') return 0;
+  return Math.max(0, Math.floor(stockOf(state, res)));
+}
+
+/**
+ * "Sell now" (Warehouse Sell page): the truck loads every sellable unit of these items and leaves at
+ * once, whatever its auto-sell switches say. Returns the coins.
+ */
+export function sellNow(state: GameState, items: string[]): number {
+  let coins = 0;
+  let n = 0;
+  for (const res of items) {
+    const k = sellableNow(state, res);
+    if (k <= 0) continue;
+    addStock(state, res, -k);
+    coins += sell(state, basePrice(res), k, res);
+    n += k;
+  }
+  if (n <= 0) return 0;
+  const t = state.truck;
+  t.timer = 0;
+  t.trips++;
+  t.lastSale = coins;
+  emitGameEvent('sell_manual', { items: items.length, units: n, coins });
+  return coins;
+}
+
+/** Every sellable item of a category (Sell all). */
+export const sellCategory = (state: GameState, kind: ResourceKind) =>
+  sellNow(state, RESOURCES.filter((r) => r.kind === kind).map((r) => r.id));
 
 /** Selling: coins and stats for n units at a base price (times any golden-bird boost). */
 export function sell(state: GameState, price: number, n: number, res?: string): number {
