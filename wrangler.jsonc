@@ -1,8 +1,10 @@
 {
-  // Cloudflare Pages project for the static Vite build: `npm run deploy` builds and uploads dist/.
-  // One-time setup: `npx wrangler login`, then `npx wrangler pages project create idle-gatherer --production-branch main`.
+  // Cloudflare (Workers static assets, the successor of Pages) serving the Vite build in dist/.
+  // `npm run deploy` builds and uploads it: https://idle-gatherer.ezra-nadav.workers.dev
+  // One-time: `npx wrangler login`. The account is pinned below (the login can reach several).
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "idle-gatherer",
-  "pages_build_output_dir": "./dist",
-  "compatibility_date": "2026-12-01"
+  "account_id": "6230c252327f8ff1b129268c3efcb873",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist" }
 }

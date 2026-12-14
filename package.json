@@ -14,7 +14,7 @@
     "art:ui": "node scripts/build-ui.mjs",
     "art:ui:export": "node scripts/build-ui.mjs --export-only",
     "icons": "node scripts/build-icons.mjs",
-    "deploy": "npm run build && wrangler pages deploy --branch main"
+    "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {
     "phaser": "^4.3.0"
