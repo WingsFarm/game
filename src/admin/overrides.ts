@@ -28,6 +28,9 @@ const RELOAD: [string, 'reload' | 'newGame'][] = [
   ['tickRate', 'reload'],
   ['autosaveInterval', 'reload'],
   ['incomeWindow', 'reload'],
+  // Material and part worth is worked out once at load (core/prices.ts WORTH).
+  ['truck.raw.', 'reload'],
+  ['truck.craftMarkup', 'reload'],
   ['start.', 'newGame'],
   ['house.startBeds', 'newGame'],
 ];

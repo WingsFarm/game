@@ -72,5 +72,6 @@ describe('admin balance overrides', () => {
     expect(whenApplies('cart.capacity')).toBe('live');
     expect(whenApplies('tickRate')).toBe('reload');
     expect(whenApplies('start.coins')).toBe('newGame');
+    expect(whenApplies('truck.raw.pineLog')).toBe('reload');
   });
 });
