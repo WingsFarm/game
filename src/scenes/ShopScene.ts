@@ -17,7 +17,7 @@ type Tab = 'upgrades' | 'diamonds';
 const MOD_ICON: Record<string, string> = {
   income: 'icon_coins', birdFrequency: 'icon_bird', birdValue: 'icon_bird', rareBird: 'icon_bird', offlineHours: 'icon_moon_clock',
   storage: 'icon_nav_warehouse', orderSlots: 'icon_nav_city', startWorkers: 'icon_worker', critChance: 'icon_giant', critDamage: 'icon_giant',
-  workerSpeed: 'icon_worker', tapPower: 'icon_upgrade', bushYield: 'icon_nav_forest', bushGrowth: 'icon_nav_forest',
+  workerSpeed: 'icon_worker', tapPower: 'icon_upgrade', bushYield: 'icon_coins', bushGrowth: 'icon_nav_forest', bushTime: 'icon_moon_clock', bushLuck: 'icon_diamond',
 };
 
 /** A modifier total as shown on its card. */
@@ -30,6 +30,11 @@ function valueText(unit: ModifierUnit, v: number): string {
       return `+${r(v)}`;
     case 'mult':
       return `+${r(v)}x`;
+    case 'seconds':
+      return `+${r(v)}s`;
+    case 'chance':
+      // Absolute points, one decimal for small ones (bush diamond chance +0.1%).
+      return `+${r(v * 100)}%`;
     default:
       return `+${Math.round(v * 100)}%`;
   }

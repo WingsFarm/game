@@ -9,10 +9,10 @@ import { BALANCE } from './balance';
 export type ModifierId =
   | 'income' | 'birdFrequency' | 'birdValue' | 'offlineHours' | 'storage' | 'orderSlots' | 'startWorkers'
   | 'critChance' | 'critDamage' | 'rareBird' | 'workerSpeed' | 'tapPower'
-  | 'bushYield' | 'bushGrowth';
+  | 'bushYield' | 'bushGrowth' | 'bushTime' | 'bushLuck';
 
-/** How a modifier's value reads: pct = +15%, flat = +1, hours = +2h, chance = +3% (absolute points), mult = +0.5x. */
-export type ModifierUnit = 'pct' | 'flat' | 'hours' | 'chance' | 'mult';
+/** How a modifier's value reads: pct = +15%, flat = +1, hours = +2h, seconds = +2s, chance = +3% (absolute points), mult = +0.5x. */
+export type ModifierUnit = 'pct' | 'flat' | 'hours' | 'seconds' | 'chance' | 'mult';
 
 export type UpgradeGroup = 'power' | 'birds' | 'economy' | 'bushes';
 
@@ -51,9 +51,11 @@ export const GLOBAL_UPGRADES: GlobalUpgradeDef[] = [
   { id: 'g_storage', name: 'Bigger Barns', desc: 'Storage', info: '+10% warehouse capacity', group: 'economy', modifier: 'storage', unit: 'pct', ...S.storage },
   { id: 'g_orders', name: 'Village Contacts', desc: 'Order slots', info: '+1 village order slot', group: 'economy', modifier: 'orderSlots', unit: 'flat', ...S.orderSlots },
   { id: 'g_startWorker', name: 'Loyal Crew', desc: 'Start workers', info: 'Start each run with +1 worker', group: 'economy', modifier: 'startWorkers', unit: 'flat', ...S.startWorkers },
-  // Bushes (next feature): listed, not buyable yet.
-  { id: 'g_bushYield', name: 'Berry Baskets', desc: 'Bush harvest', info: '+10% bush harvest', group: 'bushes', modifier: 'bushYield', unit: 'pct', ...S.bushYield, placeholder: true },
-  { id: 'g_bushGrowth', name: 'Rich Soil', desc: 'Bush regrowth', info: 'Bushes regrow 10% faster', group: 'bushes', modifier: 'bushGrowth', unit: 'pct', ...S.bushGrowth, placeholder: true },
+  // Bonus Bush premium levels (core/bush.ts); the basic levels are coin upgrades in the Forest.
+  { id: 'g_bushYield', name: 'Berry Baskets', desc: 'Frenzy coins', info: '+10% coins per frenzy tap', group: 'bushes', modifier: 'bushYield', unit: 'pct', ...S.bushYield },
+  { id: 'g_bushGrowth', name: 'Rich Soil', desc: 'Bush frequency', info: 'Golden bushes come 10% more often', group: 'bushes', modifier: 'bushGrowth', unit: 'pct', ...S.bushGrowth },
+  { id: 'g_bushTime', name: 'Second Wind', desc: 'Frenzy time', info: 'Frenzies last 2s longer', group: 'bushes', modifier: 'bushTime', unit: 'seconds', ...S.bushTime },
+  { id: 'g_bushLuck', name: 'Four-Leaf Clover', desc: 'Frenzy diamonds', info: '+0.1% diamond chance per frenzy tap (max 1%, 2 a frenzy)', group: 'bushes', modifier: 'bushLuck', unit: 'chance', ...S.bushLuck },
 ];
 
 export const GLOBAL_UPGRADE_BY_ID: Record<string, GlobalUpgradeDef> = Object.fromEntries(GLOBAL_UPGRADES.map((u) => [u.id, u]));
@@ -62,5 +64,5 @@ export const UPGRADE_GROUPS: { id: UpgradeGroup; label: string }[] = [
   { id: 'power', label: 'Power upgrades' },
   { id: 'birds', label: 'Birds' },
   { id: 'economy', label: 'Economy' },
-  { id: 'bushes', label: 'Bushes (coming soon)' },
+  { id: 'bushes', label: 'Bonus Bush' },
 ];

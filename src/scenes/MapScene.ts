@@ -22,6 +22,7 @@ import { ProgressBar } from '../render/views/ProgressBar';
 import { WorkerSpot } from '../render/views/WorkerView';
 import { BUILDING_LOOK, COLORS, ICON_COLORS, STATION_ART, STATUS_ICONS, TREE_VISUALS } from '../render/visuals';
 import { ScreenScene } from './ScreenScene';
+import { BushView } from '../render/views/BonusBush';
 import { crispScale } from '../render/resolution';
 import { currentGiant, giantPlayable } from '../core/giant';
 
@@ -92,6 +93,8 @@ interface Drop {
  */
 export class MapScene extends ScreenScene {
   private icons: Record<string, MapIcons> = {};
+  /** The golden Bonus Bush when it stands on Base. */
+  private bonusBush!: BushView;
   /** Lit windows: glass + glow, shown at night (workshop panes only on built floors). */
   private panes: { building: string; floor?: number; glass: Phaser.GameObjects.Rectangle; glow: Phaser.GameObjects.Rectangle }[] = [];
   /** Boards over the windows of unbuilt workshop floors. */
@@ -197,6 +200,7 @@ export class MapScene extends ScreenScene {
     this.fx = this.add.graphics().setDepth(6.5);
     this.flash = this.add.rectangle(0, this.viewTop(), SCREEN.width, SCREEN.view.h, 0xf4f0ff).setOrigin(0, 0).setDepth(9.5).setAlpha(0);
     this.buildCards();
+    this.bonusBush = new BushView(this, this.ctx, 'map', 212, MAP_GROUND_Y + 6, 1.5);
     const home = MAP_BUILDINGS[HOME_ID];
     this.owner = new OwnerView(this, 120 + Math.random() * 120, ROAD_Y + 1, this.workerScale, 5.1).stroll(home.x + home.w + 6, SCREEN.width - 34);
   }
@@ -436,6 +440,7 @@ export class MapScene extends ScreenScene {
 
   protected refresh() {
     const { state } = this.ctx;
+    this.bonusBush.update();
     const now = this.time.now;
     const dt = Math.min(0.1, this.game.loop.delta / 1000);
     this.light = daylight(state.day);

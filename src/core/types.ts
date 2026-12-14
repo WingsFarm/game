@@ -274,6 +274,29 @@ export type TutorialStep = 'waitChair' | 'openCity' | 'deliver' | 'explain' | 'd
 /** Early "Next goal" chain (core/goals.ts): chop -> sell -> hire -> saw -> planks -> chair -> done. */
 export type EarlyGoal = 'chop' | 'sell' | 'hire' | 'saw' | 'planks' | 'chair' | 'done';
 
+/** A frenzy in progress (core/bush.ts). Times in seconds since it started. */
+export interface FrenzyState {
+  time: number;
+  duration: number;
+  /** Coins per counted tap, fixed when it starts. */
+  tapValue: number;
+  taps: number;
+  coins: number;
+  diamonds: number;
+  /** Times of the counted taps in the last second (taps-per-second cap). */
+  recent: number[];
+  combo: number;
+  lastTap: number;
+}
+
+/** Bonus Bush: seconds to the next one, where one stands now and for how long, and a running frenzy. */
+export interface BushState {
+  next: number;
+  at: 'map' | 'forest' | null;
+  left: number;
+  frenzy: FrenzyState | null;
+}
+
 export interface GameState {
   version: number;
   /** Wall-clock ms of the last save (offline progress is measured from here). */
@@ -304,6 +327,8 @@ export interface GameState {
   city: CityState;
   /** Items the truck won't sell while an order needs them (the first Village order). */
   reserve: Record<string, boolean>;
+  /** Bonus Bush (core/bush.ts). Absent in older saves (created on first use). */
+  bush?: BushState;
   /** Auto-sell switches set by the player (truck list); unset = the default (core/prices.ts autoSellOn). */
   autoSell: Record<string, boolean>;
   tutorial: { step: TutorialStep; goal?: EarlyGoal };

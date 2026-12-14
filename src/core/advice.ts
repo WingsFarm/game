@@ -15,6 +15,7 @@ import { waitingAt } from './systems/logistics';
 import { isNight } from './systems/daySystem';
 import { GameState, Phase } from './types';
 import { logSupply } from './city';
+import { bushCoinMult, bushFrequency, frenzySeconds } from './bush';
 
 /**
  * Plain-number advice for the Workers sheet and the upgrade cards: what one more worker in a role
@@ -241,6 +242,18 @@ export function upgradeChange(state: GameState, def: UpgradeDef): UpgradeChange 
     }
     case 'unlockRoles':
       return { what: 'Worker roles', cur: 'off', next: 'on (2x at their job)' };
+    case 'bushDuration': {
+      const [a, b] = at((s) => frenzySeconds(s));
+      return pair('Frenzy', [`${fmt(a)}s`, `${fmt(b)}s`]);
+    }
+    case 'bushCoins': {
+      const [a, b] = at((s) => bushCoinMult(s));
+      return pair('Coins per tap', [`x${fmt(a, 2)}`, `x${fmt(b, 2)}`]);
+    }
+    case 'bushFrequency': {
+      const [a, b] = at((s) => BALANCE.bush.interval.map((t) => t / 60 / bushFrequency(s)));
+      return pair('Bush every', [`${fmt(a[0])}-${fmt(a[1])}m`, `${fmt(b[0])}-${fmt(b[1])}m`]);
+    }
     case 'addPlot':
       return { what: 'Tree plots', cur: `${state.plots.length}`, next: `${state.plots.length + 1}` };
     case 'addStation':
@@ -278,6 +291,10 @@ export function upgradeAffects(def: UpgradeDef): string {
       return 'the delivery truck';
     case 'orderSlots':
       return 'Village orders';
+    case 'bushDuration':
+    case 'bushCoins':
+    case 'bushFrequency':
+      return 'the golden Bonus Bush';
     case 'giantDamage':
     case 'giantCrit':
       return 'crew and taps on the Giant Tree';

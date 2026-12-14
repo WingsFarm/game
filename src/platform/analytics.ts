@@ -6,7 +6,8 @@ import { GameEventData, onGameEvent } from '../core/events';
  */
 const TRACKED = new Set(['order_offered', 'order_delivered', 'order_expired', 'order_declined', 'city_level_up', 'orders_refreshed_ad',
   'diamonds_earned', 'diamonds_spent', 'shop_upgrade_bought', 'time_warp_used', 'mission_completed', 'mission_claimed', 'daily_reward_claimed', 'purchase_attempt',
-  'gift_opened', 'gear_equipped', 'giant_damage_session', 'giant_felled', 'giant_unlock_viewed', 'crew_assigned']);
+  'gift_opened', 'gear_equipped', 'giant_damage_session', 'giant_felled', 'giant_unlock_viewed', 'crew_assigned',
+  'bush_spawned', 'bush_frenzy', 'bush_missed', 'bush_frenzy_doubled']);
 const log: { t: number; name: string; data: GameEventData }[] = [];
 
 function send(name: string, data: GameEventData) {

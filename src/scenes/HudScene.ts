@@ -35,6 +35,8 @@ import { BirdFlyby } from '../render/views/BirdFlyby';
 import { statusText } from '../render/views/StationView';
 import { COLORS, NAV_ICONS } from '../render/visuals';
 import { layoutCamera, layoutPoint } from '../render/resolution';
+import { BushFrenzy } from '../render/views/BonusBush';
+import { resetBushOnLoad } from '../core/bush';
 import { currentGiant, formatBig } from '../core/giant';
 import { GIANTS } from '../config/giantTrees';
 
@@ -125,6 +127,8 @@ export class HudScene extends Phaser.Scene {
   private peek: { id: string; dir: number; cam: Phaser.Cameras.Scene2D.Camera | null } | null = null;
   private nextSample = 0;
   private lastCoins = 0;
+  /** Bonus Bush: ticks it, "Golden bush in ..." chip, the frenzy overlay and its end screen. */
+  private bush!: BushFrenzy;
 
   constructor() {
     super('Hud');
@@ -202,6 +206,9 @@ export class HudScene extends Phaser.Scene {
     if (report) this.showPopup(report);
     // Bonus birds over every screen (registry 'birds': dev can call .spawnNow()).
     this.registry.set('birds', new BirdFlyby(this, this.ctx));
+    // Bonus Bush (a bush standing when the game was closed is gone now).
+    resetBushOnLoad(this.ctx.state);
+    this.bush = new BushFrenzy(this, this.ctx);
   }
 
   update(_time: number, deltaMs: number) {
@@ -244,6 +251,7 @@ export class HudScene extends Phaser.Scene {
       this.sheet?.rows.forEach((r) => r.update(state));
       this.layoutScroll();
     }
+    this.bush.update(deltaMs / 1000, this.screenId, !!this.sheet || !!this.popup);
     this.coinPop(state);
   }
 
@@ -376,7 +384,7 @@ export class HudScene extends Phaser.Scene {
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       start = null;
       setMode(null);
-      if (this.sliding || !WORLDS.includes(this.screenId)) return;
+      if (this.sliding || this.bush.active || !WORLDS.includes(this.screenId)) return;
       const { x, y } = layoutPoint(p);
       const blocks = this.registry.get('uiBlocks') as (x: number, y: number) => boolean;
       if (x < W_PX * 0.1 || x > W_PX * 0.9 || blocks(x, y)) return;

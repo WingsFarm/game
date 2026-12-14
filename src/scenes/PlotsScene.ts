@@ -17,6 +17,7 @@ import { PLOT_LOGS_DX, PLOT_STAND_DX, PlotView } from '../render/views/PlotView'
 import { WorkerSpot } from '../render/views/WorkerView';
 import { COLORS, FOREST_ART } from '../render/visuals';
 import { ScreenScene } from './ScreenScene';
+import { BushView } from '../render/views/BonusBush';
 
 const S = INSIDE_SCALE;
 /** Locked-bed price button. */
@@ -35,6 +36,8 @@ const FOREST_SKY_CUT = 50;
  */
 export class PlotsScene extends ScreenScene {
   private plotViews = new Map<number, PlotView>();
+  /** The golden Bonus Bush when it stands in the Forest. */
+  private bonusBush: BushView | null = null;
   private beds: Phaser.GameObjects.Image[] = [];
   /** Price per bed (shown on locked beds; only the next one is enabled). */
   private bedBuy: Button[] = [];
@@ -72,6 +75,7 @@ export class PlotsScene extends ScreenScene {
     this.worldH = this.viewTop() + SCREEN.view.h;
     this.props = useProps(this);
     this.scenery();
+    if (this.building === 'forest') this.bonusBush = new BushView(this, this.ctx, 'forest', 186, FOREST.frontY + 40);
     const trees = treesFor(this.building);
     this.pile = new LogPileView(this, trees);
 
@@ -185,6 +189,7 @@ export class PlotsScene extends ScreenScene {
 
   protected refresh() {
     const { state } = this.ctx;
+    this.bonusBush?.update();
     const showStake = treesFor(this.building).filter((t) => !isTreeLocked(state, t.id)).length > 1;
     const alive = new Set<number>();
     for (const plot of state.plots) {

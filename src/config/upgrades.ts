@@ -24,7 +24,10 @@ export type UpgradeEffect =
   | { type: 'storage'; perLevel: number } // warehouse level (capacity, see BALANCE.storage)
   | { type: 'truckLoad'; perLevel: number } // +x products per truck trip
   | { type: 'truckPrice'; perLevel: number } // +x% sell price
-  | { type: 'orderSlots'; perLevel: number }; // +x active City order slots
+  | { type: 'orderSlots'; perLevel: number } // +x active City order slots
+  | { type: 'bushDuration'; perLevel: number } // +x seconds of Bonus Bush frenzy
+  | { type: 'bushCoins'; perLevel: number } // +x% coins per frenzy tap
+  | { type: 'bushFrequency'; perLevel: number }; // bushes come +x% more often
 
 export interface UpgradeDef {
   id: string;
@@ -63,6 +66,10 @@ export const UPGRADES: UpgradeDef[] = [
 
   { id: 'chopSpeed', name: 'Better Axe', desc: 'Chop faster', sheet: 'forest', ...B.chopSpeed, effect: { type: 'chopSpeed', perLevel: B.chopSpeed.perLevel } },
   { id: 'treeGrowth', name: 'Tree Growth', desc: 'Trees grow faster', sheet: 'forest', ...B.treeGrowth, effect: { type: 'growthSpeed', perLevel: B.treeGrowth.perLevel } },
+  // Bonus Bush, basic levels (core/bush.ts); the Shop sells premium levels for diamonds.
+  { id: 'bushTime', name: 'Frenzy Time', desc: 'Longer bush frenzy', sheet: 'forest', ...B.bushTime, effect: { type: 'bushDuration', perLevel: B.bushTime.perLevel } },
+  { id: 'bushCoins', name: 'Golden Berries', desc: 'More coins per frenzy tap', sheet: 'forest', ...B.bushCoins, effect: { type: 'bushCoins', perLevel: B.bushCoins.perLevel } },
+  { id: 'bushBloom', name: 'Bush Bloom', desc: 'Golden bushes come more often', sheet: 'forest', ...B.bushBloom, effect: { type: 'bushFrequency', perLevel: B.bushBloom.perLevel } },
   { id: 'addPlot', name: 'Add Tree Plot', desc: '+1 tree plot', sheet: 'forest', ...B.addPlot, slotButton: true, effect: { type: 'addPlot', tree: 'pine' } },
 
   { id: 'sawmillSpeed', name: 'Sharper Blades', desc: 'Saws work faster', sheet: 'sawmill', ...B.sawmillSpeed, effect: { type: 'buildingSpeed', building: 'sawmill', perLevel: B.sawmillSpeed.perLevel } },

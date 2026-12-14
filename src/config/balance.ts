@@ -288,8 +288,12 @@ export const BALANCE = {
     storage: { perLevel: 0.1, cost: 20, costScale: 1.5, maxLevel: 10 },
     orderSlots: { perLevel: 1, cost: 40, costScale: 2, maxLevel: 3 },
     startWorkers: { perLevel: 1, cost: 50, costScale: 2, maxLevel: 3 },
+    // Bonus Bush premium levels (the coin levels are Forest upgrades): coins per tap, frequency, frenzy
+    // seconds, diamond chance per tap (+0.1 points a level, the total capped at BALANCE.bush.diamonds.maxChance).
     bushYield: { perLevel: 0.1, cost: 30, costScale: 1.5, maxLevel: 10 },
     bushGrowth: { perLevel: 0.1, cost: 30, costScale: 1.5, maxLevel: 10 },
+    bushTime: { perLevel: 2, cost: 30, costScale: 1.6, maxLevel: 5 },
+    bushLuck: { perLevel: 0.001, cost: 40, costScale: 1.8, maxLevel: 5 },
   },
 
   /**
@@ -321,6 +325,26 @@ export const BALANCE = {
    * coins worth rewardSeconds of the average sales income over averageWindow seconds, at least minCoins.
    * diamondChance: odds a pouch holds diamonds (diamonds: min..max) instead of its usual reward.
    */
+  /**
+   * Bonus Bush (core/bush.ts): a golden bush on Base or Forest every `interval` seconds (the first one
+   * sooner), staying `stay` seconds. Tapping it starts a frenzy of frenzySeconds: each counted tap pays
+   * tapShare of the coins earned per minute (at least minTapCoins). At most maxTapsPerSecond taps count
+   * (anti-autoclicker). Diamonds: `chance` per counted tap (Shop raises it up to maxChance), at most
+   * maxPerFrenzy a frenzy. Taps closer than comboGap seconds build the combo.
+   */
+  bush: {
+    interval: [600, 1200] as [number, number],
+    firstInterval: [180, 300] as [number, number],
+    stay: 60,
+    spots: ['map', 'forest'],
+    frenzySeconds: 30,
+    tapShare: 0.02,
+    minTapCoins: 2,
+    maxTapsPerSecond: 10,
+    comboGap: 0.6,
+    diamonds: { chance: 0.005, maxChance: 0.01, maxPerFrenzy: 2 },
+  },
+
   birds: {
     minInterval: 120,
     maxInterval: 240,
@@ -413,5 +437,9 @@ export const BALANCE = {
     warehouseCapacity: { cost: 50, costScale: 1.7, maxLevel: 20, perLevel: 1 },
     truckLoad: { cost: 45, costScale: 1.7, maxLevel: 15, perLevel: 1 },
     truckPrice: { cost: 80, costScale: 1.8, maxLevel: 15, perLevel: 0.1 },
+    // Bonus Bush, basic levels (Forest sheet): +3s frenzy, +20% coins per tap, bushes 10% more often.
+    bushTime: { cost: 150, costScale: 1.8, maxLevel: 5, perLevel: 3 },
+    bushCoins: { cost: 120, costScale: 1.7, maxLevel: 10, perLevel: 0.2 },
+    bushBloom: { cost: 200, costScale: 1.9, maxLevel: 5, perLevel: 0.1 },
   },
 };

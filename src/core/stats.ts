@@ -47,6 +47,11 @@ export const giantCritChance = (s: GameState) => Math.min(0.75, Math.min(0.5, su
 /** Workers that can be on the Giant Tree crew. */
 export const crewSlots = (s: GameState) => BALANCE.giant.baseCrew + (s.upgrades.giantCrew ?? 0);
 
+// --- Bonus Bush (coin levels; the Shop's premium levels are read in core/bush.ts) ---
+export const bushDurationBonus = (s: GameState) => sumEffect(s, (e) => e.type === 'bushDuration');
+export const bushCoinBonus = (s: GameState) => sumEffect(s, (e) => e.type === 'bushCoins');
+export const bushFrequencyBonus = (s: GameState) => sumEffect(s, (e) => e.type === 'bushFrequency');
+
 /** Active City order slots. */
 export const orderSlots = (s: GameState) => BALANCE.city.startSlots + sumEffect(s, (e) => e.type === 'orderSlots') + getModifier(s, 'orderSlots');
 
