@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { playSfx } from '../platform/sound';
 import { OwnerView } from '../render/views/OwnerView';
 import { BALANCE } from '../config/balance';
 import { GIANT_BY_ID, GiantDef } from '../config/giantTrees';
@@ -180,6 +181,7 @@ export class GiantScene extends ScreenScene {
     const hit = tapGiant(s);
     if (!hit) return;
     this.session.tap += hit.amount;
+    playSfx(hit.crit ? 'crit' : 'chop', { rate: 0.8 });
     this.owner?.swingAt(OWNER_X, GROUND + 14, 1, 'chop', 0.6);
     this.lastHp = s.giant.hp;
     const wp = this.cameras.main.getWorldPoint(p.x, p.y);

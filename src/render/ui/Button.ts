@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { playSfx } from '../../platform/sound';
 import { createText, UIText } from '../text';
 import { COLORS } from '../visuals';
 import { BUTTON_DISABLED, BUTTON_FRAMES, ButtonStyle, icon as makeIcon, nine, PLACEHOLDER_BUTTON_COLORS, PRESS_OFFSET, useArt } from './skin';
@@ -40,6 +41,12 @@ export function makeButton(
   opts: ButtonOptions = {},
 ): Button {
   const art = useArt(scene);
+  // UI sound: "back" for closing / cancelling, a click otherwise.
+  const back = /^(close|back|cancel|done|x)$/i.test(text.trim()) || opts.icon === 'icon_close';
+  const fire = () => {
+    playSfx(back ? 'back' : 'click');
+    onPress();
+  };
   let enabled = true;
   let style: ButtonStyle = opts.style ?? 'primary';
   let pressed = false;
@@ -94,10 +101,10 @@ export function makeButton(
       paint();
       scene.time.delayedCall(120, release);
     }
-    if (!opts.tapOnRelease) onPress();
+    if (!opts.tapOnRelease) fire();
   });
   bg.on('pointerup', (p: Phaser.Input.Pointer) => {
-    if (opts.tapOnRelease && downHere && enabled && p.getDistance() <= 8) onPress();
+    if (opts.tapOnRelease && downHere && enabled && p.getDistance() <= 8) fire();
     downHere = false;
     release();
   });

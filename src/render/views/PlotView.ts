@@ -4,7 +4,7 @@ import { GROWN, STUMP, TREE_LIST, TREE_STAGES, TREES } from '../../config/trees'
 import { PlotTap } from '../../core/actions';
 import { chopProgress, growthProgress, lyingLog, plannedTree } from '../../core/systems/treeSystem';
 import { PlotState } from '../../core/types';
-import { playSound } from '../../platform/sound';
+import { playSfx } from '../../platform/sound';
 import { createGroup } from '../shapes';
 import { createText, UIText } from '../text';
 import { onTap } from '../ui/input';
@@ -96,6 +96,11 @@ export class PlotView {
     this.hit = scene.add.zone(this.x, this.y - 46, 76, 104).setDepth(this.depth);
     onTap(this.hit, () => {
       const result = hooks.tap(plot.id);
+      if (result === 'chop') playSfx('chop');
+      if (result === 'crit') playSfx('crit');
+      if (result === 'fell') playSfx('fall');
+      if (result === 'haul') playSfx('collect');
+      if (result === 'replant') playSfx('click', { rate: 0.6 });
       if (result === 'replant') this.shake();
       if (result === 'grow') this.growFx(hooks.growSeconds());
       if (result === 'crit') this.critFx();
@@ -256,7 +261,7 @@ export class PlotView {
     const label = `-${Number.isInteger(seconds) ? seconds : seconds.toFixed(1)}s`;
     const t = createText(s, this.x + 14, this.y - 44, label, '#7ed957').setOrigin(0.5, 1).setDepth(20);
     s.tweens.add({ targets: t, y: t.y - 18, alpha: 0, duration: 750, ease: 'Quad.easeOut', onComplete: () => t.destroy() });
-    playSound('grow');
+    playSfx('grow');
   }
 
   /** A chop tap that crit (Shop: Keen Eye): a gold "CRIT!" pops up and the tree jolts. */

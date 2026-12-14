@@ -21,6 +21,7 @@ import { TasksScene } from './scenes/TasksScene';
 import { HouseScene } from './scenes/HouseScene';
 import { GiantScene } from './scenes/GiantScene';
 import { FxScene } from './scenes/FxScene';
+import { SettingsScene } from './scenes/SettingsScene';
 
 setupMobile();
 // Offline play + home-screen app (production builds only; vite-plugin-pwa).
@@ -78,7 +79,7 @@ const game = new Phaser.Game({
     preBoot: (g) => g.registry.set('saves', saves),
   },
   // Hud is last so it draws above whichever screen scene is running.
-  scene: [BootScene, new MapScene(), new CityScene(), new RegionScene(), ...buildingScenes, new ShopScene(), new TasksScene(), new HouseScene(), new GiantScene(), HudScene, NightScene, FxScene],
+  scene: [BootScene, new MapScene(), new CityScene(), new RegionScene(), ...buildingScenes, new ShopScene(), new TasksScene(), new HouseScene(), new GiantScene(), HudScene, NightScene, FxScene, SettingsScene],
 });
 
 const rezoom = () => game.scale.setZoom(zoomForWindow());

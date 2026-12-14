@@ -5,6 +5,7 @@ import { modMult } from '../../core/modifiers';
 import { giantPlayable } from '../../core/giant';
 import { BirdKind, BirdReward, collectBirdReward, EarningsSampler, nextBirdDelay, rollBirdKind, rollBirdReward } from '../../core/birds';
 import { isNight } from '../../core/systems/daySystem';
+import { playSfx } from '../../platform/sound';
 import { GameContext } from '../../GameContext';
 import { crispScale } from '../resolution';
 import { createText } from '../text';
@@ -130,6 +131,7 @@ export class BirdFlyby {
       return;
     }
     this.active = true;
+    playSfx('chirp');
     const scene = this.scene;
     const S = this.S;
     const W = SCREEN.width;
@@ -238,6 +240,7 @@ export class BirdFlyby {
 
   /** The pouch falls and squashes open: coins pop out and fly to the counter, or a boost bursts out. */
   private dropPouch(x: number, y: number, kind: BirdKind) {
+    playSfx('catch');
     const scene = this.scene;
     const S = this.S;
     const reward = rollBirdReward(kind, this.sampler.rate(), Math.random, modMult(this.ctx.state, 'birdValue'), giantPlayable(this.ctx.state), modMult(this.ctx.state, 'rareBird'));

@@ -456,7 +456,9 @@ export class HudScene extends Phaser.Scene {
     this.diamondIcon = this.art ? icon(this, 0, cy, 'icon_diamond') : this.add.rectangle(0, cy, 6, 6, 0x4f9de0).setAngle(45);
     this.diamondText = createText(this, 0, cy, '').setOrigin(0, 0.5);
     // Which build this is (commit + build time), small in the right corner: handy when testing on a phone.
-    createText(this, W - 4, cy, __BUILD__, COLORS.muted, 8).setOrigin(1, 0.5).setAlpha(0.7);
+    createText(this, W - 30, cy, __BUILD__, COLORS.muted, 8).setOrigin(1, 0.5).setAlpha(0.7);
+    // Settings (sound): a gear in the top-right corner.
+    makeButton(this, W - 26, cy - 9, 22, 18, '', () => this.scene.launch('Settings'), { style: 'secondary', icon: 'icon_settings' });
     this.buildBoostChip();
   }
 
