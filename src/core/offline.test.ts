@@ -24,8 +24,8 @@ function forest(workers: number, plots = 4): GameState {
 }
 
 /** The chair chain: a saw on boards, benches on legs / seat / backrest / chair. */
-function chairChain(workers: number): GameState {
-  const s = forest(workers, 6);
+function chairChain(workers: number, plots = 6): GameState {
+  const s = forest(workers, plots);
   buildNextStation(s, 'sawmill');
   buildNextStation(s, 'workshop');
   const benches = stationsIn(s, 'workshop');
@@ -184,6 +184,20 @@ describe('offline progress', () => {
     expect(doubleOfflineCoins(s, r)).toBe(r.coins);
     expect(doubleOfflineCoins(s, r)).toBe(0);
     expect(s.coins).toBe(coins + r.coins);
+  });
+
+  it('keeps the chain balanced: boards go to the legs a chair waits for before extra seats', () => {
+    // Two plots: boards are scarce, and the legs bench needs four times what the seat bench does.
+    const s = chairChain(6, 2);
+    s.autoSell.chair = true;
+    const l = simulateOffline(s, 4 * H);
+    const chairs = l.produced.chair ?? 0;
+    expect(chairs).toBeGreaterThan(0);
+    // Legs: 4 a chair; seats and backrests: one a chair, not extras sold at the night price.
+    expect(l.produced.leg).toBeGreaterThanOrEqual(chairs * 4 - 1e-6);
+    expect(l.produced.seat).toBeLessThanOrEqual(chairs * 1.1 + 2);
+    expect(l.produced.backrest).toBeLessThanOrEqual(chairs * 1.1 + 2);
+    expect(l.overflow.seat ?? 0).toBeLessThan(2);
   });
 
   it('the chain makes chairs from logs within the hauling budget', () => {

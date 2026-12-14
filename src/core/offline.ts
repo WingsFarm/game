@@ -190,7 +190,7 @@ export function offlineRates(state: GameState): OfflineRates {
   // the stock on hand (a bench with no boards coming needs no haulers).
   const flow: Bag = { ...state.stock };
   for (const [log, n] of Object.entries(logsMax)) add(flow, log, n * 3600);
-  const stationHaul = anyHauler ? stationPass(stations, flow, 3600, 1, {}, {}) / 3600 : 0;
+  const stationHaul = anyHauler ? stationPass(stations, flow, 3600, 1, {}, {}, planTargets(stations, flow, 3600)).haul / 3600 : 0;
   // Seconds a generalist walks to the Forest for a task: part of the way from the warehouse.
   const forestWalk = (BALANCE.offline.forestWalk * pathDistance(state, STORAGE_ID, WAREHOUSE.dropX, CART_BUILDING, cartHomeSpot())) / speed;
   const cartCost = cartTrip(state) / Math.max(1, cartCapacity(state)); // worker-seconds per log
@@ -283,25 +283,28 @@ export interface OfflineLedger {
 
 const emptyLedger = (): OfflineLedger => ({ produced: {}, consumed: {}, truck: {}, overflow: {}, truckCoins: 0, overflowCoins: 0, giantDamage: 0 });
 
+/** Batches per station id (for one chunk). */
+type Plan = Map<string, number>;
+
 /**
- * Stations for one chunk: in chain order, each step shares its inputs in proportion to what its
- * stations want. `s` scales every station (the hauling bottleneck). Mutates pool / produced /
- * consumed; returns the hauling worker-seconds used.
+ * Stations for one chunk: in chain order, each step shares its inputs among its stations. `s` scales
+ * every station (the hauling bottleneck). With `targets`, a contested input goes first to what the
+ * next steps will use (each station up to its target), and only then, in proportion, to the rest:
+ * boards make the legs a chair waits for before more seats, as online (stationSystem overShare).
+ * Mutates pool / produced / consumed; returns the hauling worker-seconds used and the batches run.
  */
-function stationPass(stations: StationRate[], pool: Bag, dt: number, s: number, produced: Bag, consumed: Bag): number {
+function stationPass(stations: StationRate[], pool: Bag, dt: number, s: number, produced: Bag, consumed: Bag, targets?: Plan) {
   let haul = 0;
-  for (let i = 0; i < stations.length; ) {
-    let j = i;
-    while (j < stations.length && stations[j].depth === stations[i].depth) j++;
-    const step = stations.slice(i, j);
-    i = j;
+  const done: Plan = new Map();
+  /** Run each station of a step for up to want(st) batches, inputs shared in proportion. */
+  const run = (step: StationRate[], want: (st: StationRate) => number) => {
     const demand: Bag = {};
-    for (const st of step) for (const [res, q] of Object.entries(st.recipe.input)) add(demand, res, st.batches * dt * s * q);
+    for (const st of step) for (const [res, q] of Object.entries(st.recipe.input)) add(demand, res, want(st) * q);
     const share: Bag = {};
-    for (const [res, want] of Object.entries(demand)) share[res] = want > 0 ? Math.min(1, Math.max(0, pool[res] ?? 0) / want) : 1;
+    for (const [res, n] of Object.entries(demand)) share[res] = n > 0 ? Math.min(1, Math.max(0, pool[res] ?? 0) / n) : 1;
     for (const st of step) {
       const k = Math.min(1, ...Object.keys(st.recipe.input).map((r) => share[r] ?? 1));
-      const batches = st.batches * dt * s * k;
+      const batches = want(st) * k;
       if (!(batches > 0)) continue;
       for (const [res, q] of Object.entries(st.recipe.input)) {
         pool[res] = (pool[res] ?? 0) - batches * q;
@@ -312,9 +315,59 @@ function stationPass(stations: StationRate[], pool: Bag, dt: number, s: number, 
         add(produced, res, batches * q);
       }
       haul += batches * st.haul;
+      done.set(st.id, (done.get(st.id) ?? 0) + batches);
     }
+  };
+  for (let i = 0; i < stations.length; ) {
+    let j = i;
+    while (j < stations.length && stations[j].depth === stations[i].depth) j++;
+    const step = stations.slice(i, j);
+    i = j;
+    const full = (st: StationRate) => st.batches * dt * s;
+    if (!targets) {
+      run(step, full);
+      continue;
+    }
+    const first = (st: StationRate) => Math.min(full(st), (targets.get(st.id) ?? Infinity) * s);
+    run(step, first);
+    run(step, (st) => full(st) - (done.get(st.id) ?? 0));
   }
-  return haul;
+  return { haul, done };
+}
+
+/**
+ * How many batches each station should get first, so the chain stays balanced: a station whose output
+ * later steps use is sized to what those steps manage (with headroom to grow), found by a few passes;
+ * stations at the end of the chain (and outputs nobody uses) have no limit.
+ */
+function planTargets(stations: StationRate[], pool: Bag, dt: number): Plan | undefined {
+  const consumers = new Map<string, StationRate[]>();
+  for (const st of stations) {
+    consumers.set(st.id, stations.filter((c) => c.depth > st.depth && Object.keys(st.recipe.output).some((r) => r in c.recipe.input)));
+  }
+  if (![...consumers.values()].some((c) => c.length)) return undefined;
+  const { headroom, minShare, passes } = BALANCE.offline.balance;
+  let targets: Plan | undefined;
+  let done = stationPass(stations, { ...pool }, dt, 1, {}, {}).done;
+  for (let k = 0; k < passes; k++) {
+    targets = new Map();
+    for (const st of stations) {
+      const cs = consumers.get(st.id)!;
+      if (!cs.length) continue;
+      let need = 0;
+      for (const [res, out] of Object.entries(st.recipe.output)) {
+        let n = 0;
+        for (const c of cs) {
+          const rate = Math.max((done.get(c.id) ?? 0) * headroom, c.batches * dt * minShare);
+          n += rate * (c.recipe.input[res] ?? 0);
+        }
+        need = Math.max(need, n / out);
+      }
+      targets.set(st.id, need);
+    }
+    done = stationPass(stations, { ...pool }, dt, 1, {}, {}, targets).done;
+  }
+  return targets;
 }
 
 interface ChunkOptions {
@@ -336,9 +389,10 @@ export function runChunk(state: GameState, rates: OfflineRates, pool: Bag, dt: n
   }
   // Hauling bottleneck: the largest share of full speed whose hauling fits the crew's hours.
   const budget = rates.haulBudget * dt;
-  const trial = (s: number) => stationPass(rates.stations, { ...pool }, dt, s, {}, {}) <= budget + 1e-9;
+  const targets = planTargets(rates.stations, pool, dt);
+  const trial = (s: number) => stationPass(rates.stations, { ...pool }, dt, s, {}, {}, targets).haul <= budget + 1e-9;
   const s = solve(trial);
-  stationPass(rates.stations, pool, dt, s, produced, consumed);
+  stationPass(rates.stations, pool, dt, s, produced, consumed, targets);
   for (const [res, n] of Object.entries(produced)) add(ledger.produced, res, n);
   for (const [res, n] of Object.entries(consumed)) add(ledger.consumed, res, n);
   if (opts.estimate) return;

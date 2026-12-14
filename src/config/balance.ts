@@ -49,6 +49,12 @@ export const BALANCE = {
     /** Share of the warehouse -> Forest walk a generalist makes for each chop or replant. */
     forestWalk: 0.5,
     /**
+     * Keeping the chain balanced (core/offline.ts planTargets): a contested input goes first to stations
+     * whose output later steps use, up to headroom x what those steps made in the last pass (at least
+     * minShare of their full speed), refined over `passes` passes; the rest is shared after that.
+     */
+    balance: { headroom: 1.25, minShare: 0.1, passes: 8 },
+    /**
      * Overnight Bonus (Shop): back after at least minHours away, once per local day, the player gets
      * (level x shop.overnightBonus.perLevel) of the chain's estimated 24 h income at normal prices.
      */
