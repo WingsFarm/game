@@ -42,6 +42,7 @@ export class PlotsScene extends ScreenScene {
   private bedZones: Phaser.GameObjects.Zone[] = [];
   private pile!: LogPileView;
   private props = false;
+  /** The owner: pops up at the tree the player taps and swings; leaves a while after the last tap. */
   private owner: OwnerView | null = null;
   private ownerIdle = 0;
 
@@ -239,8 +240,6 @@ export class PlotsScene extends ScreenScene {
       this.tweens.add({ targets: o.sprite, alpha: 0, duration: 300, onComplete: () => o.setVisible(false) });
     }
   }
-
-
 
   /** Planted beds are tilled soil; locked ones bare dirt with their price (only the next one buyable). */
   private refreshBeds() {
