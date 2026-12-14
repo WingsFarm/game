@@ -11,7 +11,7 @@ import { builtFloors, stationsIn } from '../core/GameState';
 import { formatClock, StockSampler, timeToFull } from '../core/storage';
 import { dayProgress } from '../core/systems/daySystem';
 import { weatherIntensity } from '../core/systems/weatherSystem';
-import { GameState, Phase, WeatherKind, WorkerState } from '../core/types';
+import { GameState, Phase, WeatherKind, Walker, WorkerState } from '../core/types';
 import { daylight, Daylight, landGlow, mix, skyBand, skyTint } from '../render/daylight';
 import { createGroup } from '../render/shapes';
 import { createText, UIText } from '../render/text';
@@ -213,6 +213,12 @@ export class MapScene extends ScreenScene {
     const home = MAP_BUILDINGS[HOME_ID];
     const door = home.x + home.w / 2;
     const day = this.ctx.state.day.phase === 'day';
+    // Off pushing the Forest cart (no hauler yet): that trip draws the owner (ScreenScene), not the stroll.
+    const cart = this.ctx.state.cart;
+    if (cart.pusher === 0) {
+      o.setVisible(false);
+      return;
+    }
     if (!day && o.visible) {
       o.stroll(door, door);
       o.walkTo(door);
@@ -729,6 +735,11 @@ export class MapScene extends ScreenScene {
     const { x, w, h } = MAP_BUILDINGS[HOME_ID];
     const z = createText(this, x + w / 2 + 6, G - h + 4, 'z', '#f3e2bd', 8).setDepth(9);
     this.tweens.add({ targets: z, x: z.x + 10, y: z.y - 22, alpha: 0, duration: 1800, ease: 'Sine.easeOut', onComplete: () => z.destroy() });
+  }
+
+  /** The owner pushing the cart along the street. */
+  protected walkerSpot(o: Walker) {
+    return o.at === null ? { x: o.x, y: ROAD_Y + 1 } : null;
   }
 
   protected workerSpot(w: WorkerState): WorkerSpot | null {

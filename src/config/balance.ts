@@ -41,8 +41,11 @@ export const BALANCE = {
 
   /** What one player tap does. */
   click: {
-    /** Chop effort per tap on a grown tree (before Better Axe). */
-    chop: 1,
+    /**
+     * Chop effort per tap on a grown tree (before Better Axe). A tap is one full swing of the owner's
+     * axe (render: ~1 s, at most one more queued), so each hit is worth a few worker seconds.
+     */
+    chop: 2.5,
     /** Seconds of station work per tap. */
     process: 1,
     /** Max items moved per tap on logs / a dock. */
@@ -88,7 +91,12 @@ export const BALANCE = {
   },
 
   worker: {
-    speed: 48,
+    /** Walk speed on the map strip (px/s). Deliberately slow: trips are part of the show. */
+    speed: 30,
+    /** Inside building screens the same walk covers this many more px (they're drawn bigger). */
+    insideSpeed: 1.5,
+    /** Seconds per axe swing; each swing lands chopRate x swing of effort at once. */
+    swing: 1,
     /** Items per trip before Carry Capacity upgrades. */
     capacity: 2,
     /** Chop effort per second. */
@@ -107,7 +115,7 @@ export const BALANCE = {
    * Generalists pick the task with the highest score = backlog * weight.
    * Backlog units: grown trees, stumps, batches a station can run (max 5), items waiting to be hauled.
    */
-  taskWeights: { chop: 3, replant: 2, operate: 2.5, assemble: 3, haul: 1, giant: 1 },
+  taskWeights: { chop: 3, replant: 2, operate: 2.5, assemble: 3, haul: 1, giant: 1, cart: 1 },
 
   /**
    * growTimes: seconds sapling->young, young->grown. chopEffort: taps (or effort) to fell.
@@ -128,6 +136,14 @@ export const BALANCE = {
 
   /** Logs on the forest floor roll to the log pile on their own this many seconds after a tree falls (tapping them is quicker). */
   forest: { autoCollect: 1.5 },
+
+  /**
+   * The Forest's cart (wheelbarrow): fallen logs roll into it; when it's full (or the player taps
+   * "Send now") a hauler pushes it to the Sawmill (saw trays first, the rest to the warehouse) and
+   * back. With nobody who hauls, the owner pushes it (after ownerDelay s). capacity: logs at level 0 (1-3), +perLevel per
+   * Bigger Cart level. pushSpeed: walk speed while pushing (x worker speed).
+   */
+  cart: { capacity: 2, perLevel: 1, pushSpeed: 0.85, unloadTime: 1, ownerDelay: 1.5 },
 
   /** A station's input tray holds this many batches of each input (haulers keep it topped up). */
   trayBatches: 2,
@@ -422,7 +438,9 @@ export const BALANCE = {
     giantSharpen: { cost: 120, costScale: 1.8, maxLevel: 12, perLevel: 0.04 },
     giantCrew: { cost: 80, costScale: 2.3, maxLevel: 7 },
     specialization: { cost: 150, costScale: 1, maxLevel: 1 },
-    workerSpeed: { cost: 30, costScale: 1.55, maxLevel: 20, perLevel: 0.15 },
+    /** Coin levels cover the early game; the Shop's Movement Speed (diamonds) goes further. */
+    workerSpeed: { cost: 30, costScale: 1.55, maxLevel: 6, perLevel: 0.15 },
+    cartSize: { cost: 60, costScale: 3, maxLevel: 4 },
     carryCapacity: { cost: 50, costScale: 1.75, maxLevel: 10, perLevel: 1 },
     chopSpeed: { cost: 20, costScale: 1.65, maxLevel: 20, perLevel: 0.3 },
     treeGrowth: { cost: 25, costScale: 1.55, maxLevel: 20, perLevel: 0.25 },

@@ -95,22 +95,27 @@ export class PlotView {
     this.logCount = createText(scene, this.x + PLOT_LOGS_DX, 0, '', undefined, 8).setOrigin(0.5, 1).setDepth(this.depth + 0.3);
     this.bar = new ProgressBar(scene, 36, 3);
     this.hit = anchor(`plot:${plot.id}`, scene.add.zone(this.x, this.y - 46, 76, 104).setDepth(this.depth));
-    onTap(this.hit, () => {
-      const result = hooks.tap(plot.id);
-      if (result === 'chop') playSfx('chop');
-      if (result === 'crit') playSfx('crit');
-      if (result === 'fell') playSfx('fall');
-      if (result === 'haul') playSfx('collect');
-      if (result === 'replant') playSfx('click', { rate: 0.6 });
-      if (result === 'replant') this.shake();
-      if (result === 'grow') this.growFx(hooks.growSeconds());
-      if (result === 'crit') this.critFx();
-      if (result === 'haul') this.tapHauled = true;
-      if (result === 'full') this.note(plot.logs > 0 ? 'Haul the logs first' : 'Warehouse full');
-    });
+    onTap(this.hit, () => this.showTap(plot, hooks.tap(plot.id)));
     this.stake = scene.add.container(this.x + STAKE_DX, this.y + 2).setDepth(this.depth - 0.15).setVisible(false);
     this.stakeHit = scene.add.zone(this.x + STAKE_DX, this.y - 16, 44, 44).setDepth(this.depth + 0.5);
     onTap(this.stakeHit, () => this.stake.visible && hooks.open(plot.id));
+  }
+
+  /**
+   * Sound and effects for a tap's result. Chops come later, when the owner's axe lands (PlotsScene
+   * runs the swing and calls this with the hit's result); other taps show at once.
+   */
+  showTap(plot: PlotState, result: PlotTap) {
+    if (result === 'chop') playSfx('chop');
+    if (result === 'crit') playSfx('crit');
+    if (result === 'fell') playSfx('fall');
+    if (result === 'haul') playSfx('collect');
+    if (result === 'replant') playSfx('click', { rate: 0.6 });
+    if (result === 'replant') this.bounce();
+    if (result === 'grow') this.growFx(this.hooks.growSeconds());
+    if (result === 'crit') this.critFx();
+    if (result === 'haul') this.tapHauled = true;
+    if (result === 'full') this.note(plot.logs > 0 ? 'Wait for the cart' : 'Warehouse full');
   }
 
   update(plot: PlotState, showStake: boolean) {
@@ -198,6 +203,17 @@ export class PlotView {
     const sx = obj.scaleX;
     obj.setScale(sx * 0.7);
     this.scene.tweens.add({ targets: obj, scaleX: sx, scaleY: sx, duration: 380, ease: 'Back.easeOut' });
+  }
+
+  /** Watered: the stump / sapling springs up a little. */
+  private bounce() {
+    const tree = this.tree;
+    if (!tree) return;
+    const base = tree instanceof Phaser.GameObjects.Image ? S : TREE_SCALE;
+    this.scene.tweens.killTweensOf(tree);
+    tree.x = this.x;
+    tree.setScale(base);
+    this.scene.tweens.add({ targets: tree, scaleY: base * 1.12, scaleX: base * 0.94, duration: 110, yoyo: true, ease: 'Quad.easeOut' });
   }
 
   /** Small horizontal shake. */

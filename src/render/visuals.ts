@@ -356,7 +356,7 @@ export type WorkerAction = 'idle' | 'walk' | 'carry' | 'chop' | 'mine';
 /** Animation key for a look + action (matches the Aseprite tag names). */
 export const workerAnim = (look: number, action: WorkerAction) => `w${look}_${action}`;
 /** Animation while WORKING on each task. */
-export const TASK_ANIM: Record<TaskKind, WorkerAction> = { chop: 'chop', replant: 'mine', operate: 'chop', assemble: 'mine', haul: 'carry', giant: 'chop' };
+export const TASK_ANIM: Record<TaskKind, WorkerAction> = { chop: 'chop', replant: 'mine', operate: 'chop', assemble: 'mine', haul: 'carry', cart: 'carry', giant: 'chop' };
 /** Height of the worker art above the ground at scale 1 (for placing the carried item). */
 export const WORKER_HEIGHT = 27;
 

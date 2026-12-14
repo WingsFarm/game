@@ -6,6 +6,7 @@ import { addItems } from '../GameState';
 import { addStock, kindOf, kindStock, stockOf, storageCap } from '../storage';
 import { currentRecipe, incomingTo, outputNeed, stationStatus, trayCap, trayOf } from './stationSystem';
 import { lyingLog } from './treeSystem';
+import { loadCart } from './cartSystem';
 import { GameState, Phase, Source } from '../types';
 
 /**
@@ -77,16 +78,17 @@ function reservedAt(state: GameState, source: Source, resource: string): number 
 export function freeSpace(state: GameState, resource: string): number {
   const kind = kindOf(resource);
   let incoming = 0;
+  // Logs in the Forest cart are on their way too.
+  for (const [res, n] of Object.entries(state.cart?.load ?? {})) if (kindOf(res) === kind) incoming += n;
   for (const w of state.workers) {
     if (w.task?.kind === 'haul' && !w.task.toStation && w.task.resource && kindOf(w.task.resource) === kind) incoming += w.carrying?.amount ?? w.task.amount ?? 0;
   }
   return storageCap(state, resource) - kindStock(state, kind) - incoming;
 }
 
-/** Every pile with something that can be hauled right now. */
+/** Every pile with something that can be hauled right now (Forest logs go by cart instead: cartSystem). */
 export function haulOptions(state: GameState): HaulOption[] {
   const sources: Source[] = [
-    ...state.plots.filter((p) => p.logs > 0).map((p): Source => ({ kind: 'plot', id: p.id })),
     ...Object.keys(state.buildings)
       .filter((id) => BUILDINGS[id]?.kind === 'processor')
       .map((id): Source => ({ kind: 'dock', id })),
@@ -165,10 +167,10 @@ function traysWanting(state: GameState, resource: string) {
   return out.sort((a, b) => trayOf(a.st, resource) - trayOf(b.st, resource));
 }
 
-const trayRoomFor = (state: GameState, resource: string) => traysWanting(state, resource).reduce((n, t) => n + t.room, 0);
+export const trayRoomFor = (state: GameState, resource: string) => traysWanting(state, resource).reduce((n, t) => n + t.room, 0);
 
 /** Put up to n items into wanting trays; returns what's left for the warehouse. */
-function fillTrays(state: GameState, resource: string, n: number): number {
+export function fillTrays(state: GameState, resource: string, n: number): number {
   let left = n;
   for (const { st, room } of traysWanting(state, resource)) {
     const k = Math.min(room, left);
@@ -180,8 +182,8 @@ function fillTrays(state: GameState, resource: string, n: number): number {
 }
 
 /**
- * Logs on the forest floor roll to the warehouse on their own BALANCE.forest.autoCollect seconds after
- * they land (workers and taps can take them sooner). Logs a worker is walking to pick up stay put.
+ * Logs on the forest floor roll into the cart on their own BALANCE.forest.autoCollect seconds after
+ * they land (a tap is sooner). While the cart is full or away they wait on the ground.
  */
 export function autoCollectLogs(state: GameState, dt: number) {
   for (const plot of state.plots) {
@@ -192,7 +194,7 @@ export function autoCollectLogs(state: GameState, dt: number) {
     plot.collectIn = (plot.collectIn ?? 0) + dt;
     if (plot.collectIn < BALANCE.forest.autoCollect) continue;
     plot.collectIn = 0;
-    if (instantHaul(state, { kind: 'plot', id: plot.id }) > 0) plot.collected = (plot.collected ?? 0) + 1;
+    if (loadCart(state, plot) > 0) plot.collected = (plot.collected ?? 0) + 1;
   }
 }
 

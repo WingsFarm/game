@@ -11,6 +11,7 @@ import { GameState, PlotState, Task, TaskKind, WorkerState } from '../types';
 import { batchesAvailable, currentRecipe } from './stationSystem';
 import { haulOptions, sourceBuilding } from './logistics';
 import { giantPlayable } from '../giant';
+import { CART_BUILDING, CART_DEST, cartReady, parkCart, unloadCart } from './cartSystem';
 
 const W = BALANCE.taskWeights;
 
@@ -22,9 +23,7 @@ export const plotBuilding = (plot: PlotState) => TREES[plot.tree].building;
  * Specialists only consider their role's tasks. Claims the target so others pick something else.
  */
 export function chooseTask(state: GameState, w: WorkerState): Task | null {
-  // Giant crew with no giant to chop ("coming soon") work as generalists meanwhile.
-  const idleCrew = w.role === 'giant' && !giantPlayable(state);
-  const allowed: TaskKind[] = w.role && !idleCrew ? ROLE_BY_ID[w.role].tasks : ALL_TASKS;
+  const allowed = allowedTasks(state, w);
   let best: { score: number; dist: number; task: Task } | null = null;
   const consider = (score: number, building: string, task: Task) => {
     if (score <= 0) return;
@@ -36,6 +35,12 @@ export function chooseTask(state: GameState, w: WorkerState): Task | null {
 
   // Giant crew: chop the Giant Tree (only them; it's their whole job).
   if (allowed.includes('giant') && giantPlayable(state)) return { kind: 'giant' };
+  // A full cart (or one the player sent) goes first: logs pile up in the Forest while it waits.
+  if (allowed.includes('haul') && cartReady(state)) {
+    const task: Task = { kind: 'cart', leg: 'fetch' };
+    claim(state, w, task);
+    return task;
+  }
   if (allowed.includes('chop')) {
     // Storage full of a log type: leave those trees standing.
     const grown = freePlots((p) => canFell(p) && !productionBlocked(state, TREES[p.tree].log));
@@ -87,7 +92,15 @@ function outputRoom(state: GameState, stationId: string): number {
   return cap > 0 ? Math.max(0.05, 1 - (kindStock(state, kind) + kindPending(state, kind)) / cap) : 1;
 }
 
+/** Tasks this worker may pick: a specialist's role tasks, everything for generalists. */
+export function allowedTasks(state: GameState, w: WorkerState): TaskKind[] {
+  // Giant crew with no giant to chop ("coming soon") work as generalists meanwhile.
+  const idleCrew = w.role === 'giant' && !giantPlayable(state);
+  return w.role && !idleCrew ? ROLE_BY_ID[w.role].tasks : ALL_TASKS;
+}
+
 function claim(state: GameState, w: WorkerState, task: Task) {
+  if (task.kind === 'cart') state.cart.pusher = w.id;
   if (task.plotId !== undefined) {
     const plot = state.plots.find((p) => p.id === task.plotId);
     if (plot) plot.claimedBy = w.id;
@@ -99,6 +112,11 @@ function claim(state: GameState, w: WorkerState, task: Task) {
 export function releaseTask(state: GameState, w: WorkerState) {
   const t = w.task;
   if (!t) return;
+  if (t.kind === 'cart' && state.cart.pusher === w.id) {
+    // Dropped mid-trip (shouldn't happen): the cart finishes its run at once rather than getting lost.
+    if (state.cart.where === 'out') unloadCart(state);
+    parkCart(state);
+  }
   if (t.plotId !== undefined) {
     const plot = state.plots.find((p) => p.id === t.plotId);
     if (plot && plot.claimedBy === w.id) plot.claimedBy = null;
@@ -114,6 +132,7 @@ export function taskBuilding(state: GameState, w: WorkerState): string | null {
   const t = w.task;
   if (!t) return null;
   if (t.kind === 'haul') return w.carrying ? t.to! : sourceBuilding(state, t.from!);
+  if (t.kind === 'cart') return t.leg === 'out' ? CART_DEST : CART_BUILDING;
   if (t.kind === 'giant') return GIANT_ID;
   if (t.stationId) return findStation(state, t.stationId)?.building ?? null;
   const plot = state.plots.find((p) => p.id === t.plotId);

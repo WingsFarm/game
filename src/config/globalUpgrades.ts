@@ -40,7 +40,7 @@ export const GLOBAL_UPGRADES: GlobalUpgradeDef[] = [
   { id: 'g_tapPower', name: 'Strong Arms', desc: 'Tap power', info: 'Taps do +15% more', group: 'power', modifier: 'tapPower', unit: 'pct', ...S.tapPower },
   { id: 'g_critChance', name: 'Keen Eye', desc: 'Crit chance', info: '+3% crit chance (chop & Giant)', group: 'power', modifier: 'critChance', unit: 'chance', ...S.critChance },
   { id: 'g_critDamage', name: 'Heavy Swing', desc: 'Crit damage', info: 'Crits hit +0.25x harder', group: 'power', modifier: 'critDamage', unit: 'mult', ...S.critDamage },
-  { id: 'g_workerSpeed', name: 'Good Boots', desc: 'Walk speed', info: 'Workers walk +6% faster', group: 'power', modifier: 'workerSpeed', unit: 'pct', ...S.workerSpeed },
+  { id: 'g_workerSpeed', name: 'Movement Speed', desc: 'Movement speed', info: 'Workers walk +6% faster', group: 'power', modifier: 'workerSpeed', unit: 'pct', ...S.workerSpeed },
   // Birds.
   { id: 'g_birdFreq', name: 'Bird Feeder', desc: 'Bird frequency', info: 'Birds come 10% more often', group: 'birds', modifier: 'birdFrequency', unit: 'pct', ...S.birdFrequency },
   { id: 'g_birdValue', name: 'Shiny Seeds', desc: 'Bird rewards', info: '+20% bird rewards', group: 'birds', modifier: 'birdValue', unit: 'pct', ...S.birdValue },

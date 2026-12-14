@@ -19,6 +19,7 @@ export type UpgradeEffect =
   | { type: 'chopSpeed'; perLevel: number } // +x chop power (taps and workers)
   | { type: 'workerSpeed'; perLevel: number } // +x% move speed
   | { type: 'carryCapacity'; perLevel: number } // +x items per trip
+  | { type: 'cartSize'; perLevel: number } // +x logs in the Forest cart
   | { type: 'growthSpeed'; perLevel: number } // +x% tree growth speed
   | { type: 'buildingSpeed'; building: string; perLevel: number } // +x% station speed in a building
   | { type: 'storage'; perLevel: number } // warehouse level (capacity, see BALANCE.storage)
@@ -58,13 +59,14 @@ export const UPGRADES: UpgradeDef[] = [
   // House sheet (opened from the House screen).
   { id: 'addBed', name: 'Add a Bed', desc: '+1 bed in the house', sheet: 'house', ...B.addBed, effect: { type: 'addBed' } },
   { id: 'cozyBeds', name: 'Cozy Beds', desc: 'Well rested: walk 5% faster', sheet: 'house', ...B.cozyBeds, effect: { type: 'workerSpeed', perLevel: B.cozyBeds.perLevel } },
-  { id: 'workerSpeed', name: 'Worker Speed', desc: 'Walk faster', sheet: 'workers', ...B.workerSpeed, effect: { type: 'workerSpeed', perLevel: B.workerSpeed.perLevel } },
+  { id: 'workerSpeed', name: 'Movement Speed', desc: 'Workers walk 15% faster', sheet: 'workers', ...B.workerSpeed, effect: { type: 'workerSpeed', perLevel: B.workerSpeed.perLevel } },
   { id: 'carryCapacity', name: 'Carry Capacity', desc: '+1 per trip', sheet: 'workers', ...B.carryCapacity, effect: { type: 'carryCapacity', perLevel: B.carryCapacity.perLevel } },
   { id: 'specialization', name: 'Specialization', desc: 'Assign worker roles', sheet: 'workers', ...B.specialization, effect: { type: 'unlockRoles' } },
 
   { id: 'orderSlots', name: 'Order Board', desc: '+1 village order slot', sheet: 'city', ...B.orderSlots, effect: { type: 'orderSlots', perLevel: B.orderSlots.perLevel } },
 
   { id: 'chopSpeed', name: 'Better Axe', desc: 'Chop faster', sheet: 'forest', ...B.chopSpeed, effect: { type: 'chopSpeed', perLevel: B.chopSpeed.perLevel } },
+  { id: 'cartSize', name: 'Bigger Cart', desc: '+1 log per cart trip', sheet: 'forest', ...B.cartSize, effect: { type: 'cartSize', perLevel: BALANCE.cart.perLevel } },
   { id: 'treeGrowth', name: 'Tree Growth', desc: 'Trees grow faster', sheet: 'forest', ...B.treeGrowth, effect: { type: 'growthSpeed', perLevel: B.treeGrowth.perLevel } },
   // Bonus Bush, basic levels (core/bush.ts); the Shop sells premium levels for diamonds.
   { id: 'bushTime', name: 'Frenzy Time', desc: 'Longer bush frenzy', sheet: 'forest', ...B.bushTime, effect: { type: 'bushDuration', perLevel: B.bushTime.perLevel } },

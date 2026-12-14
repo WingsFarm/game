@@ -47,8 +47,14 @@ export const FOREST = {
   /** Log pile: left edge of its bottom row and its base line; cart and sign beside it. */
   pileX: 246,
   pileY: 542,
-  cartX: 168,
+  /** The cart's home: on the path, right side (toward the Sawmill); fallen logs roll down into it. */
+  cartX: 300,
+  cartY: 484,
   signX: 220,
+  /** Workers chop standing this far left of the trunk. */
+  standDX: -24,
+  /** A worker pushing the cart walks this far behind its center. */
+  pushDX: 22,
 };
 /** Plot positions (tree base): front row first, then the back row. Slot count = max plots. */
 export const PLOT_SLOTS: { x: number; y: number }[] = [FOREST.frontY, FOREST.backY].flatMap((y) => FOREST.plotX.map((x) => ({ x, y })));
@@ -87,6 +93,20 @@ export const WAREHOUSE = {
   /** Workers drop deliveries here (x range in the bay). */
   dropX: 196,
 };
+
+// --- Walking inside screens ------------------------------------------------------------------
+/**
+ * Inside a building screen (local x, 0..360) workers walk on its ground line. They come in and leave
+ * just off this edge (the side toward the rest of the map), so trips between screens are visible.
+ * Buildings not listed (house, village) are entered at once.
+ */
+export const INSIDE_DOOR_X: Record<string, number> = { forest: 374, sawmill: -14, workshop: -14, warehouse: -14, giant: 374 };
+/** Processor interiors: x of a station column / the dock (ProcessorScene draws them here). */
+export const interiorColW = (width: number) => Math.floor((width - 2 * INTERIOR.margin - INTERIOR.dockW) / INTERIOR.cols);
+export const interiorSlotX = (width: number, col: number) => INTERIOR.margin + INTERIOR.dockW + interiorColW(width) * (col + 0.5);
+export const interiorDockX = INTERIOR.margin + INTERIOR.dockW / 2 + 2;
+/** Giant screen: where the crew stands (around the trunk). */
+export const GIANT_CREW_X = [124, 236, 100, 260, 76, 284, 148, 212];
 
 /** Workers and dock crates are drawn at this scale inside buildings. */
 export const INSIDE_SCALE = 2;

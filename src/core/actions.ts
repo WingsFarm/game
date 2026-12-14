@@ -1,4 +1,5 @@
 import { BALANCE } from '../config/balance';
+import { loadCart } from './systems/cartSystem';
 import { GROWN, STUMP, TREES } from '../config/trees';
 import { count } from './counters';
 import { findStation } from './GameState';
@@ -27,7 +28,8 @@ export const growPerTap = (state: GameState) => BALANCE.click.grow * tapPower(st
 export function tapPlot(state: GameState, plotId: number, rand: () => number = Math.random): PlotTap {
   const plot = state.plots.find((p) => p.id === plotId);
   if (!plot) return null;
-  if (plot.logs > 0 && instantHaul(state, { kind: 'plot', id: plot.id }) > 0) return 'haul';
+  // Logs lying here: throw them into the cart (if it's home and has room).
+  if (plot.logs > 0 && loadCart(state, plot, BALANCE.click.haul) > 0) return 'haul';
   if (plot.stage === GROWN) {
     if (productionBlocked(state, TREES[plot.tree].log) || !canFell(plot)) return 'full';
     count(state, 'tap');

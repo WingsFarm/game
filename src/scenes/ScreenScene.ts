@@ -5,6 +5,10 @@ import { WorkerState } from '../core/types';
 import { GameContext, getContext } from '../GameContext';
 import { isBlocked } from '../render/ui/input';
 import { WorkerSpot, WorkerView } from '../render/views/WorkerView';
+import { CartSprite, loadFrames } from '../render/views/CartView';
+import { OwnerView } from '../render/views/OwnerView';
+import { Walker } from '../core/types';
+import { FOREST } from '../config/layout';
 import { COLORS } from '../render/visuals';
 import { layoutCamera, layoutPoint } from '../render/resolution';
 
@@ -24,11 +28,14 @@ export abstract class ScreenScene extends Phaser.Scene {
   protected workerScale = INSIDE_SCALE;
   private workerViews = new Map<number, WorkerView>();
   private firstSync = true;
+  /** The owner pushing the cart through this screen (no hauler yet): drawn while here. */
+  private cartOwner: { owner: OwnerView; cart: CartSprite } | null = null;
 
   create() {
     this.ctx = getContext(this);
     this.workerViews = new Map();
     this.firstSync = true;
+    this.cartOwner = null;
     const cam = this.cameras.main;
     layoutCamera(cam, SCREEN.view);
     cam.setBackgroundColor(COLORS.sky);
@@ -42,6 +49,38 @@ export abstract class ScreenScene extends Phaser.Scene {
   update(_time: number, deltaMs: number) {
     this.refresh();
     this.syncWorkers(deltaMs / 1000);
+    this.syncCartOwner();
+  }
+
+  /** Where a walker (map x / inside x) is drawn on this screen, or null if it isn't here. */
+  protected walkerSpot(o: Walker): { x: number; y: number } | null {
+    return o.at === this.scene.key && o.ix !== undefined ? { x: o.ix, y: this.entrySpot().y } : null;
+  }
+
+  /** Scale of the owner and cart while pushing it across this screen. */
+  protected get pusherScale() {
+    return this.workerScale;
+  }
+
+  private syncCartOwner() {
+    const c = this.ctx.state.cart;
+    const o = c.pusher === 0 ? c.owner : undefined;
+    const spot = o ? this.walkerSpot(o) : null;
+    if (!spot) {
+      this.cartOwner?.owner.sprite?.destroy();
+      this.cartOwner?.cart.destroy();
+      this.cartOwner = null;
+      return;
+    }
+    if (!this.cartOwner) {
+      this.cartOwner = { owner: new OwnerView(this, spot.x, spot.y, this.pusherScale, 5.2), cart: new CartSprite(this, this.pusherScale, 5.3) };
+      this.cartOwner.owner.setVisible(true);
+    }
+    const { owner, cart } = this.cartOwner;
+    // Pushed ahead of the owner: out toward the door, back toward the cart's home.
+    owner.follow(spot.x, spot.y);
+    const face = owner.facing;
+    cart.update(spot.x + face * FOREST.pushDX * (this.pusherScale / 2), spot.y, face, loadFrames(c.load));
   }
 
   /**
@@ -68,7 +107,9 @@ export abstract class ScreenScene extends Phaser.Scene {
     const alive = new Set<number>();
     let index = 0;
     for (const w of state.workers) {
-      const spot = this.workerSpot(w, index);
+      let spot = this.workerSpot(w, index);
+      // Walking (core moves them inside screens too) or pushing the cart: draw them where the simulation has them.
+      if (spot && w.at === this.scene.key && w.ix !== undefined && (w.walking || w.task?.kind === 'cart')) spot = { ...spot, x: w.ix, y: this.entrySpot().y, snap: true };
       if (!spot) continue;
       index++;
       alive.add(w.id);

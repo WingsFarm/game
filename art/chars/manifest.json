@@ -15,5 +15,6 @@
   {"name": "char_tool_hammer", "group": "char", "desc": "Tool: Hammer (generalist)"},
   {"name": "char_tool_saw", "group": "char", "desc": "Tool: Crosscut saw (giant crew)"},
   {"name": "char_tool_sapling", "group": "char", "desc": "Tool: Sapling in a root ball (planter)"},
-  {"name": "char_tool_sack", "group": "char", "desc": "Tool: Sack at the hip (hauler)"}
+  {"name": "char_tool_sack", "group": "char", "desc": "Tool: Sack at the hip (hauler)"},
+  {"name": "char_tool_can", "group": "char", "desc": "Tool: Watering can (owner, watering)"}
 ]

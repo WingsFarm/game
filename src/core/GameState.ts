@@ -11,6 +11,7 @@ import { freshWeather } from './systems/weatherSystem';
 import { GIANTS } from '../config/giantTrees';
 import { crewSlots } from './stats';
 import { lookSeed, rollLook } from './appearance';
+import { freshCart } from './systems/cartSystem';
 
 /** Bump when the save format changes incompatibly (and handle it in SaveManager). */
 export const SAVE_VERSION = 5;
@@ -27,6 +28,7 @@ export function createInitialState(now = Date.now()): GameState {
     stations: [],
     stock: {},
     truck: { timer: 0, trips: 0, lastSale: 0 },
+    cart: freshCart(),
     workers: [],
     nextId: 1,
     stats: { sold: 0, earned: 0 },

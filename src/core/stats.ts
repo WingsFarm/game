@@ -23,6 +23,9 @@ export const workerSpeed = (s: GameState) => BALANCE.worker.speed * (1 + sumEffe
 
 export const carryCapacity = (s: GameState) => BALANCE.worker.capacity + sumEffect(s, (e) => e.type === 'carryCapacity');
 
+/** Logs the Forest cart holds before it is pushed to the Sawmill. */
+export const cartCapacity = (s: GameState) => Math.round(BALANCE.cart.capacity + sumEffect(s, (e) => e.type === 'cartSize'));
+
 export const growthMult = (s: GameState) => 1 + sumEffect(s, (e) => e.type === 'growthSpeed');
 
 export const buildingSpeedMult = (s: GameState, building: string) =>

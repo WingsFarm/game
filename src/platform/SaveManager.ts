@@ -77,6 +77,7 @@ function migrate(saved: Partial<GameState>): GameState {
       : fresh.stations,
     stock: { ...saved.stock },
     truck: { ...fresh.truck, ...saved.truck },
+    cart: { ...fresh.cart, ...saved.cart, load: { ...saved.cart?.load } },
     workers: Array.isArray(saved.workers) ? saved.workers : fresh.workers,
     nextId: saved.nextId ?? fresh.nextId,
     stats: { ...fresh.stats, ...saved.stats },

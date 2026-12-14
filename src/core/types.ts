@@ -15,7 +15,7 @@ export const Phase = {
 } as const;
 export type Phase = (typeof Phase)[keyof typeof Phase];
 
-export type TaskKind = 'chop' | 'replant' | 'haul' | 'operate' | 'assemble' | 'giant';
+export type TaskKind = 'chop' | 'replant' | 'haul' | 'operate' | 'assemble' | 'giant' | 'cart';
 
 /** Where hauled items are picked up: logs lying at a plot, or a building's dock. */
 /** Where a haul picks up: logs on a plot, a building's dock, or the warehouse stock (feeding a station tray). */
@@ -33,6 +33,38 @@ export interface Task {
   toStation?: string;
   /** Haul only: items reserved for this trip. */
   amount?: number;
+  /** Cart only: walking to the cart, pushing it out to the Sawmill, or bringing it back. */
+  leg?: 'fetch' | 'out' | 'back';
+}
+
+/** Anything that walks the world: a worker, or the owner pushing the cart. */
+export interface Walker {
+  /** Position on the map strip (between building doors). */
+  x: number;
+  /** Building the walker is inside, or null while on the map strip. */
+  at: string | null;
+  /** Local x inside `at` (its screen's coordinates); absent in old saves = standing at its spot. */
+  ix?: number;
+  /** True while moving (map or inside): screens draw it at x / ix instead of at its work spot. */
+  walking?: boolean;
+}
+
+/** The Forest's cart (core/systems/cartSystem.ts). */
+export interface CartState {
+  /** Logs loaded, by resource. */
+  load: Record<string, number>;
+  /** home: by the Forest path, loading. out: on its way to the Sawmill. back: returning empty. */
+  where: 'home' | 'out' | 'back';
+  /** Who has it: a worker id, 0 = the owner, null = nobody (at home). */
+  pusher: number | null;
+  /** The player tapped "Send now": leave without waiting to be full. */
+  sendNow: boolean;
+  /** Owner trips: where the owner is (workers carry their own position). */
+  owner?: Walker;
+  /** Seconds spent unloading at the Sawmill. */
+  timer: number;
+  /** Trips made (renderer animates departures). */
+  trips: number;
 }
 
 export interface PlotState {
@@ -102,16 +134,12 @@ export interface TruckState {
   lastSale: number;
 }
 
-export interface WorkerState {
+export interface WorkerState extends Walker {
   id: number;
   /** Role id, or null for a generalist. Derived from GameState.roles (see applyRoles). */
   role: string | null;
   phase: Phase;
   task: Task | null;
-  /** Position on the map strip; workers walk between building doors. */
-  x: number;
-  /** Building the worker is inside, or null while walking on the map. */
-  at: string | null;
   /** Progress timer for WORKING (replant) / pickup / DELIVERING (seconds). */
   timer: number;
   carrying: { resource: string; amount: number } | null;
@@ -329,6 +357,8 @@ export interface GameState {
   city: CityState;
   /** Items the truck won't sell while an order needs them (the first Village order). */
   reserve: Record<string, boolean>;
+  /** The Forest's log cart. Absent in older saves (SaveManager adds it). */
+  cart: CartState;
   /** Bonus Bush (core/bush.ts). Absent in older saves (created on first use). */
   bush?: BushState;
   /** Auto-sell switches set by the player (truck list); unset = the default (core/prices.ts autoSellOn). */

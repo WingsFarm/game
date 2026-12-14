@@ -1,5 +1,7 @@
 import { BALANCE } from '../../config/balance';
-import { HOME_ID, mapDoorX } from '../../config/layout';
+import { FOREST, GIANT_CREW_X, HOME_ID, interiorDockX, interiorSlotX, PLOT_SLOTS, WAREHOUSE } from '../../config/layout';
+import { SCREEN } from '../../config/screens';
+import { stationSlots, STORAGE_ID } from '../../config/buildings';
 import { GROWN, STUMP } from '../../config/trees';
 import { STATION_TYPES } from '../../config/stations';
 import { findStation } from '../GameState';
@@ -14,20 +16,26 @@ import { gearMult } from '../gear';
 import { count } from '../counters';
 import { critAverage, critChance } from '../modifiers';
 import { giantPlayable } from '../giant';
+import { CART_BUILDING, CART_DEST, cartDropSpot, cartHomeSpot, departCart, parkCart, pushSpeed, unloadCart, updateCart } from './cartSystem';
+import { insideDoor, walkTo as walk } from './walking';
 
 /**
  * Worker state machine, per task:
  *   chop / replant / operate / assemble: IDLE -> MOVING -> WORKING -> IDLE
  *   haul:                                IDLE -> MOVING -> CARRYING -> DELIVERING -> IDLE
- * Walking happens on the map strip between building doors (`at` = null); arriving enters the building.
+ *   cart:  IDLE -> MOVING (to the cart) -> CARRYING (push out) -> DELIVERING (unload) -> CARRYING (back) -> IDLE
+ * Walking (core/systems/walking.ts) crosses each screen to its door edge, the map strip between doors,
+ * then the next screen to the spot: nobody teleports, and every leg takes time even off screen.
  * At night a worker takes no new task: once idle it walks home (HOMEWARD) and sleeps until morning.
  */
 export function updateWorkers(state: GameState, dt: number) {
+  updateCart(state, dt);
   const baseSpeed = workerSpeed(state);
   for (const w of state.workers) {
     const speed = baseSpeed * gearMult(state, w, 'speed'); // boots
     switch (w.phase) {
       case Phase.IDLE: {
+        w.walking = false;
         if (isNight(state)) {
           w.phase = Phase.HOMEWARD;
           break;
@@ -37,7 +45,7 @@ export function updateWorkers(state: GameState, dt: number) {
         break;
       }
       case Phase.HOMEWARD:
-        if (walkTo(w, HOME_ID, speed * dt)) w.phase = Phase.SLEEPING;
+        if (walk(w, HOME_ID, undefined, speed, dt)) w.phase = Phase.SLEEPING;
         break;
       case Phase.SLEEPING:
         break;
@@ -46,7 +54,14 @@ export function updateWorkers(state: GameState, dt: number) {
           finish(state, w);
           break;
         }
-        if (!walkTo(w, taskBuilding(state, w)!, speed * dt)) break;
+        const to = taskBuilding(state, w)!;
+        if (!walk(w, to, insideSpot(state, w, to), speed, dt)) break;
+        if (w.task!.kind === 'cart') {
+          departCart(state, w.id);
+          w.task!.leg = 'out';
+          w.phase = Phase.CARRYING;
+          break;
+        }
         if (w.task!.kind === 'haul') {
           const t = w.task!;
           const n = takeFrom(state, t.from!, t.resource!, t.amount ?? 0);
@@ -67,11 +82,26 @@ export function updateWorkers(state: GameState, dt: number) {
         work(state, w, dt);
         break;
       case Phase.CARRYING: {
+        if (w.task!.kind === 'cart') {
+          const out = w.task!.leg === 'out';
+          const to = out ? CART_DEST : CART_BUILDING;
+          if (!walk(w, to, out ? cartDropSpot() : cartHomeSpot(), pushSpeed(state) * (speed / baseSpeed), dt)) break;
+          if (out) {
+            w.phase = Phase.DELIVERING;
+            w.timer = 0;
+          } else {
+            parkCart(state);
+            w.task = null; // parked: nothing left to release
+            finish(state, w);
+          }
+          break;
+        }
         if (w.timer > 0) {
           w.timer -= dt;
           break;
         }
-        if (walkTo(w, w.task!.to!, speed * dt)) {
+        const to = w.task!.to!;
+        if (walk(w, to, insideSpot(state, w, to), speed, dt)) {
           w.phase = Phase.DELIVERING;
           w.timer = 0;
         }
@@ -79,6 +109,15 @@ export function updateWorkers(state: GameState, dt: number) {
       }
       case Phase.DELIVERING: {
         w.timer += dt;
+        if (w.task!.kind === 'cart') {
+          if (w.timer >= BALANCE.cart.unloadTime) {
+            unloadCart(state);
+            w.task!.leg = 'back';
+            w.phase = Phase.CARRYING;
+            w.timer = 0;
+          }
+          break;
+        }
         if (w.timer >= BALANCE.worker.depositTime) {
           if (w.carrying) deliver(state, w.task!.to!, w.carrying.resource, w.carrying.amount, w.task!.toStation);
           w.carrying = null;
@@ -98,8 +137,13 @@ function work(state: GameState, w: WorkerState, dt: number) {
   }
   if (t.kind === 'chop') {
     const plot = state.plots.find((p) => p.id === t.plotId)!;
-    // Shop crits work out on average for continuous chopping.
-    const effort = BALANCE.worker.chopRate * chopMult(state) * roleMult(w, 'chop') * gearMult(state, w, 'chop') * critAverage(state, critChance(state)) * dt;
+    // One swing every BALANCE.worker.swing seconds; each lands that much effort at once (the axe hits
+    // when the timer wraps, matching the animation). Shop crits work out on average.
+    w.timer += dt;
+    const swing = BALANCE.worker.swing;
+    if (w.timer < swing) return;
+    w.timer -= swing;
+    const effort = BALANCE.worker.chopRate * chopMult(state) * roleMult(w, 'chop') * gearMult(state, w, 'chop') * critAverage(state, critChance(state)) * swing;
     if (chopPlot(plot, effort)) {
       count(state, 'fell');
       finish(state, w);
@@ -134,17 +178,30 @@ function finish(state: GameState, w: WorkerState) {
   w.timer = 0;
 }
 
-/** Leave the current building and walk along the map to another's door. Returns true once inside. */
-function walkTo(w: WorkerState, building: string, maxDist: number): boolean {
-  if (w.at === building) return true;
-  w.at = null;
-  const tx = mapDoorX(building);
-  const dx = tx - w.x;
-  if (Math.abs(dx) <= maxDist) {
-    w.x = tx;
-    w.at = building;
-    return true;
+/**
+ * Where a worker stands inside a building for its task (local x on that screen's ground line), from
+ * the screens' layout. undefined = anywhere (just inside the door). The screens may place the worker
+ * a little differently once arrived (a station on an upper floor); the walk there is what's simulated.
+ */
+function insideSpot(state: GameState, w: WorkerState, building: string): number | undefined {
+  const door = insideDoor(building);
+  if (door === undefined) return undefined;
+  const t = w.task;
+  if (!t) return undefined;
+  if (t.kind === 'cart') return building === CART_BUILDING ? cartHomeSpot() : cartDropSpot();
+  if (t.plotId !== undefined) {
+    const plot = state.plots.find((p) => p.id === t.plotId);
+    return plot ? PLOT_SLOTS[plot.slot].x + FOREST.standDX : undefined;
   }
-  w.x += Math.sign(dx) * maxDist;
-  return false;
+  if (t.kind === 'giant') return GIANT_CREW_X[w.id % GIANT_CREW_X.length];
+  if (t.stationId && !(t.kind === 'haul' && building === STORAGE_ID)) {
+    const st = findStation(state, t.stationId);
+    if (!st || st.building !== building) return interiorDockX + 16;
+    const slots = stationSlots(building);
+    const col = slots.slice(0, st.slot).filter((o) => o.floor === slots[st.slot].floor).length;
+    return interiorSlotX(SCREEN.width, col) - 30;
+  }
+  if (building === STORAGE_ID) return WAREHOUSE.dropX;
+  if (t.kind === 'haul') return interiorDockX + 16;
+  return undefined;
 }

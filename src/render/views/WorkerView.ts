@@ -7,7 +7,21 @@ import { GameState, Phase, WorkerState } from '../../core/types';
 import { createVisual, VisualObject } from '../shapes';
 import { GEAR_BY_ID } from '../../config/gear';
 import { HOUSE_ATLAS, useHouseArt } from '../ui/skin';
-import { CHAR_ORIGIN_Y, CharAction, charAnimKey, charTexture, lookSpec, useChars } from '../characters';
+import { CHAR_ANIMS, CHAR_ORIGIN_Y, CharAction, charAnimKey, charTexture, lookSpec, useChars } from '../characters';
+import { CartSprite, loadFrames } from './CartView';
+import { FOREST } from '../../config/layout';
+
+/**
+ * Chop strip frame by swing progress (core: the axe lands when the worker's timer wraps): strike right
+ * after the hit, follow-through, ready, wind-up, overhead.
+ */
+const CHOP_FRAMES: [number, number][] = [
+  [0.15, 3],
+  [0.3, 4],
+  [0.45, 0],
+  [0.7, 1],
+  [1, 2],
+];
 import { COLORS, TASK_ANIM, WORKER_HEIGHT, WorkerAction, workerAnim, workerLook, workerVisual } from '../visuals';
 
 /** Hat placement on the worker sprite (sprite px): height of the head top above the feet, forward shift. */
@@ -50,6 +64,8 @@ export class WorkerView {
   private x = 0;
   private y = 0;
   private facing = 1;
+  /** The Forest cart while this worker pushes it. */
+  private cart: CartSprite | null = null;
 
   constructor(scene: Phaser.Scene, workerId: number, private scale = 1) {
     this.look = workerLook(workerId);
@@ -75,7 +91,8 @@ export class WorkerView {
       this.x = spot.x;
       this.y = spot.y;
     } else if (spot.x !== this.x) {
-      const step = workerSpeed(state) * this.scale * 1.5 * dt;
+      // Same pace as the simulation's walk inside screens.
+      const step = workerSpeed(state) * BALANCE.worker.insideSpeed * dt;
       const dx = spot.x - this.x;
       this.facing = dx > 0 ? 1 : -1;
       this.x = Math.abs(dx) <= step ? spot.x : this.x + Math.sign(dx) * step;
@@ -95,6 +112,14 @@ export class WorkerView {
       // Head top is HAT_Y sprite px above the feet; the face sits slightly forward of center.
       if (worn) this.hat.setFrame(worn).setFlipX(this.facing < 0).setPosition(x + this.facing * HAT_DX * this.scale, y - HAT_Y * this.scale);
     }
+    // Pushing the cart (out to the Sawmill or back): it rolls ahead of them.
+    const pushing = w.task?.kind === 'cart' && w.task.leg !== 'fetch';
+    if (pushing && !this.cart) this.cart = new CartSprite(this.body.scene, this.scale, 5.3);
+    if (!pushing && this.cart) {
+      this.cart.destroy();
+      this.cart = null;
+    }
+    this.cart?.update(x + this.facing * FOREST.pushDX * (this.scale / 2), y, this.facing, w.task?.leg === 'out' ? loadFrames(state.cart.load) : []);
     this.item.setVisible(!!w.carrying);
     if (w.carrying) {
       this.item.setFillStyle(RESOURCE_BY_ID[w.carrying.resource]?.color ?? 0xffffff);
@@ -116,6 +141,14 @@ export class WorkerView {
       key = charAnimKey(tex, (action === 'mine' ? 'work' : action) as CharAction);
     }
     if (!sprite.scene.anims.exists(key)) return; // global animation (from the Aseprite tags)
+    // Chopping a tree: one swing per BALANCE.worker.swing, frames driven by the simulation's swing timer
+    // so the axe lands exactly when the chop effort does.
+    if (this.chars && !moving && w.phase === Phase.WORKING && w.task?.kind === 'chop') {
+      sprite.anims.stop();
+      const q = (w.timer % BALANCE.worker.swing) / BALANCE.worker.swing;
+      sprite.setFrame(CHAR_ANIMS.chop.start + (CHOP_FRAMES.find(([end]) => q < end)?.[1] ?? 2));
+      return;
+    }
     sprite.play({ key, repeat: -1 }, true); // true = keep going if already playing
     // Animation speed follows the stats so feet don't slide and swings match the work rate.
     const kind = w.task?.kind;
@@ -126,6 +159,7 @@ export class WorkerView {
   }
 
   destroy() {
+    this.cart?.destroy();
     this.hat?.destroy();
     this.body.destroy();
     this.marker.destroy();

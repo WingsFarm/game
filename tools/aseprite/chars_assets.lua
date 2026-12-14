@@ -309,6 +309,13 @@ return function(W)
         o.px(px, py, b == 2 and ((k % 2 == 0) and 'gray' or 'gray_lt') or (b == 0 and 'steel' or 'gray_lt'))
       end end
     end,
+    -- Watering can (the owner, watering saplings): hangs from the hand, spout down and forward to a rose.
+    can = function(o, x, y)
+      o.rect(x - 3, y + 1, 6, 5, 'blue'); o.rect(x - 3, y + 1, 6, 1, 'blue_lt'); o.rect(x - 3, y + 5, 6, 1, 'blue_dk')
+      o.rect(x - 2, y - 1, 4, 1, 'gray_dk'); o.px(x - 3, y, 'gray_dk'); o.px(x + 2, y, 'gray_dk')   -- handle loop
+      for k = 0, 3 do o.px(x + 3 + k, y + 3 + (k > 1 and 1 or 0), 'blue_dk') end                  -- spout
+      o.rect(x + 7, y + 4, 1, 3, 'steel'); o.px(x + 8, y + 5, 'gray_lt')                           -- rose
+    end,
     sapling = function(o, x, y)
       o.rect(x - 1, y + 1, 4, 3, 'wood_md'); o.rect(x, y + 1, 2, 1, 'wood')            -- root ball
       o.rect(x + 1, y - 5, 1, 6, 'green_dk')
@@ -322,8 +329,8 @@ return function(W)
     o.rect(9, 18 + y, 4, 5, 'paper_dk'); o.rect(10, 17 + y, 2, 1, 'wood_md'); o.rect(9, 18 + y, 1, 4, 'paper')
     o.rect(9, 22 + y, 4, 1, 'honey'); o.line(11, 17 + y, 15, 15 + y, 'wood_md', 1)
   end
-  local TOOL_DESC = { axe = 'Axe (lumberjack, owner)', hammer = 'Hammer (generalist)', saw = 'Crosscut saw (giant crew)', sapling = 'Sapling in a root ball (planter)', sack = 'Sack at the hip (hauler)' }
-  for _, id in ipairs({ 'axe', 'hammer', 'saw', 'sapling', 'sack' }) do
+  local TOOL_DESC = { axe = 'Axe (lumberjack, owner)', hammer = 'Hammer (generalist)', saw = 'Crosscut saw (giant crew)', sapling = 'Sapling in a root ball (planter)', sack = 'Sack at the hip (hauler)', can = 'Watering can (owner, watering)' }
+  for _, id in ipairs({ 'axe', 'hammer', 'saw', 'sapling', 'sack', 'can' }) do
     add('char_tool_' .. id, 'Tool: ' .. TOOL_DESC[id], function(c)
       forFrames(c, function(o, p, _, y)
         if p.sack then return end

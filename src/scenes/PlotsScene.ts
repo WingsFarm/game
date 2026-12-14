@@ -18,6 +18,12 @@ import { WorkerSpot } from '../render/views/WorkerView';
 import { COLORS, FOREST_ART } from '../render/visuals';
 import { ScreenScene } from './ScreenScene';
 import { BushView } from '../render/views/BonusBush';
+import { HomeCartView } from '../render/views/CartView';
+import { GROWN } from '../config/trees';
+import { canFell } from '../core/systems/treeSystem';
+import { cartRoom } from '../core/systems/cartSystem';
+import { productionBlocked } from '../core/storage';
+import { PlotTap } from '../core/actions';
 
 const S = INSIDE_SCALE;
 /** Locked-bed price button. */
@@ -44,6 +50,8 @@ export class PlotsScene extends ScreenScene {
   /** Big tap target per bed; enabled only on the next buyable bed (it would swallow taps on trees). */
   private bedZones: Phaser.GameObjects.Zone[] = [];
   private pile!: LogPileView;
+  /** The cart on the path: fallen logs roll into it. */
+  private cart!: HomeCartView;
   private props = false;
   /** The owner: pops up at the tree the player taps and swings; leaves a while after the last tap. */
   private owner: OwnerView | null = null;
@@ -78,6 +86,7 @@ export class PlotsScene extends ScreenScene {
     if (this.building === 'forest') this.bonusBush = new BushView(this, this.ctx, 'forest', 186, FOREST.frontY + 40);
     const trees = treesFor(this.building);
     this.pile = new LogPileView(this, trees);
+    if (this.building === 'forest') this.cart = new HomeCartView(this, S);
 
     this.owner = new OwnerView(this, 0, 0, S, 5.1).setVisible(false);
 
@@ -198,7 +207,7 @@ export class PlotsScene extends ScreenScene {
       let view = this.plotViews.get(plot.id);
       if (!view) {
         view = new PlotView(this, plot, {
-          tap: (id) => this.ownerTap(id, tapPlot(state, id)),
+          tap: (id) => this.playerTap(id),
           open: (id) => this.game.events.emit('ui:plot', id),
           flyLogs: (x, y, frame, n) => this.flyLogs(x, y, frame, n),
           growSeconds: () => growPerTap(state),
@@ -215,29 +224,79 @@ export class PlotsScene extends ScreenScene {
     }
     this.refreshBeds();
     this.pile.update(state);
+    this.cart?.update(state);
     this.updateOwner();
   }
 
-  /** A tap that chopped or replanted: the owner appears at that tree and swings. */
-  private ownerTap<T extends string | null>(plotId: number, result: T): T {
-    const o = this.owner;
-    const plot = this.ctx.state.plots.find((p) => p.id === plotId);
-    if (!o || !plot || !(result === 'chop' || result === 'crit' || result === 'fell' || result === 'replant')) return result;
+  /**
+   * The player taps a plot. Logs lying there go into the cart at once. A grown tree gets a real axe
+   * swing from the owner (about a second, at most one more queued): the chop lands when the axe does.
+   * A stump or a sapling gets watered: the owner tips a watering can over it.
+   */
+  private playerTap(plotId: number): PlotTap {
+    const { state } = this.ctx;
+    const plot = state.plots.find((p) => p.id === plotId);
+    if (!plot) return null;
     const s = PLOT_SLOTS[plot.slot];
+    // Right of the tree, facing it (workers stand on the left).
+    const ox = s.x - FOREST.standDX + 10;
+    const loads = plot.logs > 0 && cartRoom(state) > 0;
+    const chop = !loads && plot.stage === GROWN && canFell(plot) && !productionBlocked(state, TREES[plot.tree].log);
+    const o = this.owner;
+    if (chop && o?.sprite) {
+      this.showOwner();
+      o.swing(ox, s.y, -1, () => {
+        const result = tapPlot(state, plotId);
+        this.plotViews.get(plotId)?.showTap(plot, result);
+        if (result === 'chop' || result === 'crit' || result === 'fell') this.cameras.main.shake(90, result === 'chop' ? 0.003 : 0.006);
+      });
+      return null;
+    }
+    const result = tapPlot(state, plotId);
+    if (o?.sprite && (result === 'grow' || result === 'replant') && !o.swinging) {
+      this.showOwner();
+      this.pour(o.water(ox, s.y, -1), s.y);
+    }
+    return result;
+  }
+
+  /** The owner pops in (fades in if hidden) and stays a while after the last tap. */
+  private showOwner() {
+    const o = this.owner;
+    if (!o) return;
     if (!o.visible) {
       o.setVisible(true);
       o.sprite?.setAlpha(0);
       this.tweens.add({ targets: o.sprite, alpha: 1, duration: 120 });
     }
-    // Right of the tree, facing it (workers stand on the left).
-    o.swingAt(s.x - PLOT_STAND_DX + 10, s.y, -1, result === 'replant' ? 'work' : 'chop', 0.7);
     this.ownerIdle = 0;
-    return result;
+  }
+
+  /** Water drops from the can's rose down to the bed. */
+  private pour(from: { x: number; y: number }, groundY: number) {
+    for (let i = 0; i < 9; i++) {
+      const d = this.add.rectangle(from.x + ((i * 5) % 7) - 3, from.y, 2, 3, i % 3 ? 0x6fa8dc : 0xbfe3ff).setDepth(9).setAlpha(0.95);
+      this.tweens.add({
+        targets: d,
+        y: groundY - 2 - (i % 3),
+        x: d.x - 3 + (i % 4) * 2,
+        delay: i * 70,
+        duration: 260,
+        ease: 'Quad.easeIn',
+        onComplete: () => this.tweens.add({ targets: d, alpha: 0, scaleX: 2, scaleY: 0.5, duration: 160, onComplete: () => d.destroy() }),
+      });
+    }
   }
 
   private updateOwner() {
     const o = this.owner;
     if (!o?.visible) return;
+    // The owner is off pushing the cart through here (ScreenScene draws that one): no second owner.
+    const cart = this.ctx.state.cart;
+    if (cart.pusher === 0 && cart.owner?.at === this.building) {
+      o.setVisible(false);
+      return;
+    }
     const dt = Math.min(0.1, this.game.loop.delta / 1000);
     o.update(dt);
     if (o.acting) return;
@@ -278,11 +337,11 @@ export class PlotsScene extends ScreenScene {
     });
   }
 
-  /** Tapped logs roll down to the path, along it to the pile, and onto it. */
+  /** Logs leaving a plot (tapped or on their own) roll down to the path, along it to the cart, and hop in. */
   private flyLogs(x: number, y: number, frame: string, n: number) {
     if (!this.props) return;
-    const land = this.pile.landing();
-    const walkY = FOREST.walkY - 4;
+    const land = this.cart ? this.cart.landing() : this.pile.landing();
+    const walkY = FOREST.cartY - 4;
     for (let i = 0; i < Math.min(n, 4); i++) {
       const log = this.add.image(x, y + i * 7, PROPS_ATLAS.key, frame).setScale(S).setDepth(9);
       const delay = i * 90;

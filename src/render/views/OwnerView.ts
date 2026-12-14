@@ -1,5 +1,28 @@
 import Phaser from 'phaser';
-import { CHAR_ORIGIN_Y, CharAction, charAnimKey, charTexture, OWNER_SPEC, useChars } from '../characters';
+import { CHAR_ANIMS, CHAR_ORIGIN_Y, CharAction, charAnimKey, charTexture, OWNER_SPEC, useChars } from '../characters';
+
+/** One axe swing, seconds; the axe lands at HIT_AT of it. */
+export const SWING_SECONDS = 1;
+const HIT_AT = 0.5;
+/** Chop strip frames by swing progress: ready, wind-up, overhead, (hit) strike, follow-through, ready. */
+const SWING_FRAMES: [number, number][] = [
+  [0.12, 0],
+  [0.3, 1],
+  [0.5, 2],
+  [0.68, 3],
+  [0.85, 4],
+  [1, 0],
+];
+/** Watering: the "work" frame with the arm forward (can tipped), and the rose's offset from the feet (art px). */
+const WATER_FRAME = CHAR_ANIMS.work.start + 2;
+const SPOUT = { x: 12, y: -6 };
+
+interface Swing {
+  x: number;
+  y: number;
+  face: number;
+  onHit: () => void;
+}
 
 /**
  * The owner (the player's character), cosmetic only: strolls the Base street, chops the tree the
@@ -20,10 +43,20 @@ export class OwnerView {
   /** Stroll mode: wander between these x (null = stand still). */
   private strollRange: [number, number] | null = null;
   private pause = 1;
+  /** Timed axe swing in progress (seconds in), its hit callback, and at most one waiting swing. */
+  private swingT = -1;
+  private current: Swing | null = null;
+  private queued: Swing | null = null;
+  private hitDone = false;
+  /** Watering seconds left (texture with the can). */
+  private waterLeft = 0;
+  private canTex = '';
+  private scale: number;
 
   constructor(scene: Phaser.Scene, x: number, y: number, scale: number, depth = 5) {
     this.x = x;
     this.y = y;
+    this.scale = scale;
     if (!useChars(scene)) {
       this.sprite = null;
       return;
@@ -54,8 +87,83 @@ export class OwnerView {
     this.y = y;
     this.face = face;
     this.target = null;
+    this.endWater();
     this.busy = Math.max(this.busy, seconds);
     this.play(kind);
+  }
+
+  get facing() {
+    return this.face;
+  }
+
+  /** Pushing / walking under outside control: placed each frame, walking while x changes. */
+  follow(x: number, y: number) {
+    this.strollRange = null;
+    this.target = null;
+    if (Math.abs(x - this.x) > 0.01) {
+      this.face = x > this.x ? 1 : -1;
+      this.play('walk');
+    } else this.play('idle');
+    this.x = x;
+    this.y = y;
+    this.sprite?.setPosition(Math.round(x), Math.round(y)).setFlipX(this.face < 0);
+  }
+
+  /**
+   * A full axe swing (SWING_SECONDS): wind-up, the hit (onHit runs then), follow-through. Tapping
+   * during a swing queues one more (at most one); further taps are dropped. Returns false if dropped.
+   */
+  swing(x: number, y: number, face: number, onHit: () => void): boolean {
+    const sw = { x, y, face, onHit };
+    if (this.swingT >= 0) {
+      if (this.queued) return false;
+      this.queued = sw;
+      return true;
+    }
+    this.startSwing(sw);
+    return true;
+  }
+
+  get swinging() {
+    return this.swingT >= 0;
+  }
+
+  private startSwing(sw: Swing) {
+    this.endWater();
+    this.current = sw;
+    this.swingT = 0;
+    this.hitDone = false;
+    this.x = sw.x;
+    this.y = sw.y;
+    this.face = sw.face;
+    this.target = null;
+    this.busy = 0;
+    this.sprite?.anims.stop();
+    this.action = 'chop';
+  }
+
+  /** Water a sapling / stump for `seconds`: the can tipped forward. Returns where the water pours from. */
+  water(x: number, y: number, face: number, seconds = 0.9): { x: number; y: number } {
+    if (this.sprite && this.swingT < 0) {
+      if (!this.canTex) this.canTex = charTexture(this.sprite.scene, { ...OWNER_SPEC, tool: 'can' });
+      this.sprite.anims.stop();
+      this.sprite.setTexture(this.canTex, WATER_FRAME);
+      this.action = 'work';
+      this.waterLeft = seconds;
+      this.x = x;
+      this.y = y;
+      this.face = face;
+      this.target = null;
+      this.busy = 0;
+    }
+    return { x: x + face * SPOUT.x * this.scale, y: y + SPOUT.y * this.scale };
+  }
+
+  private endWater() {
+    if (this.waterLeft <= 0 && this.sprite?.texture.key !== this.canTex) return;
+    this.waterLeft = 0;
+    if (this.sprite && this.sprite.texture.key !== this.tex) this.sprite.setTexture(this.tex, 0);
+    this.action = 'idle';
   }
 
   /** Walk to x (on the current line). */
@@ -65,18 +173,49 @@ export class OwnerView {
 
   cheer(seconds = 3) {
     this.target = null;
+    this.endWater();
     this.busy = seconds;
     this.play('cheer');
   }
 
   /** Seconds since the last swing ended are counted by the caller; this says whether one is running. */
   get acting() {
-    return this.busy > 0;
+    return this.busy > 0 || this.swingT >= 0 || this.waterLeft > 0;
   }
 
   update(dt: number) {
     if (!this.sprite) return;
-    if (this.busy > 0) {
+    if (this.swingT >= 0) {
+      this.swingT += dt;
+      const p = this.swingT / SWING_SECONDS;
+      if (!this.hitDone && p >= HIT_AT) {
+        this.hitDone = true;
+        this.current?.onHit();
+      }
+      if (p >= 1) {
+        const next = this.queued;
+        this.queued = null;
+        if (next) this.startSwing(next);
+        else {
+          this.swingT = -1;
+          this.current = null;
+          this.play('idle');
+        }
+      }
+      if (this.swingT >= 0) {
+        const q = this.swingT / SWING_SECONDS;
+        const k = SWING_FRAMES.find(([end]) => q < end)?.[1] ?? 0;
+        this.sprite.setFrame(CHAR_ANIMS.chop.start + k);
+      }
+    } else if (this.waterLeft > 0) {
+      this.waterLeft -= dt;
+      // A little tip back and forth while pouring.
+      this.sprite.setFrame(this.waterLeft % 0.5 < 0.25 ? WATER_FRAME : WATER_FRAME + 1);
+      if (this.waterLeft <= 0) {
+        this.endWater();
+        this.play('idle');
+      }
+    } else if (this.busy > 0) {
       this.busy -= dt;
       if (this.busy <= 0) this.play('idle');
     } else if (this.target !== null) {
