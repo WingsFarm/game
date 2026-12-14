@@ -31,8 +31,19 @@ export class SettingsScene extends Phaser.Scene {
     this.art = useArt(this);
     this.rows = [];
     const H = SCREEN.height;
-    // Dim + swallow taps; tapping outside closes.
-    this.add.rectangle(0, 0, W, H, 0x000000, 0.55).setOrigin(0, 0).setInteractive().on('pointerup', () => this.close());
+    // Dim + swallow taps; tapping outside closes. Only a tap that also started here: the gear opens
+    // Settings on pointerdown, and that same press's pointerup must not close it again.
+    let downHere = false;
+    this.add
+      .rectangle(0, 0, W, H, 0x000000, 0.55)
+      .setOrigin(0, 0)
+      .setInteractive()
+      .on('pointerdown', () => (downHere = true))
+      .on('pointerout', () => (downHere = false))
+      .on('pointerup', () => {
+        if (downHere) this.close();
+        downHere = false;
+      });
     const pw = 300;
     const ph = 212;
     const x = (W - pw) / 2;
