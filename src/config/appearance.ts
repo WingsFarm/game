@@ -38,7 +38,8 @@ export const HAIR_COLORS: { id: string; name: string; ramp: Ramp }[] = [
 
 /** 'none' shows the hair; cap and beanie take a hat color, the hard hat is always yellow. */
 export const HATS = ['none', 'cap', 'beanie', 'hardhat'] as const;
-export type HatId = (typeof HATS)[number] | 'felt';
+/** felt: the owner's (and gear felt hats); helmet: the legendary gear hat. */
+export type HatId = (typeof HATS)[number] | 'felt' | 'helmet';
 
 export const HAT_COLORS: { id: string; ramp: Ramp }[] = [
   { id: 'red', ramp: [0xcd6726, 0xc4413a, 0x8a3510] },

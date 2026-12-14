@@ -53,8 +53,8 @@ export function claimDaily(s: GameState, today: string): number {
   if (!st.ready) return 0;
   s.meta.daily = { lastDate: today, streak: st.day };
   grantDiamonds(s, st.amount, 'daily');
-  // Day 7 of the streak also brings a free Common Gift.
-  if (st.day === D.daily.length) grantFreeGift(s, 'common');
+  // Day 7 of the streak also brings a free Gift.
+  if (st.day === D.daily.length) grantFreeGift(s);
   emitGameEvent('daily_reward_claimed', { day: st.day });
   return st.amount;
 }
@@ -135,7 +135,7 @@ export function buyWarp(s: GameState, hours: number): WarpResult | null {
 /** Something to do in the Shop: a free reward or an affordable upgrade (missions have their own badge). */
 export function shopBadge(s: GameState, today: string): boolean {
   if (dailyStatus(s.meta, today).ready || adsLeft(s.meta, today) > 0) return true;
-  if (Object.values(s.meta.gifts.free).some((n) => n > 0)) return true;
+  if (s.meta.gifts.free > 0) return true;
   return GLOBAL_UPGRADES.some((u) => {
     const c = globalUpgradeCost(s, u.id);
     return c !== null && c <= s.meta.diamonds;

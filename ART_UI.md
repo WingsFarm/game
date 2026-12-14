@@ -126,6 +126,7 @@ Sprite colors are sampled from the lumberjack sheet; ui colors extend it (warm w
 | `icon_bird` | 24x24 | Bird (bird upgrades) |
 | `icon_warp` | 24x24 | Time warp: clock with a fast-forward arrow |
 | `icon_moon_clock` | 24x24 | Offline time (moon) |
+| `icon_giant` | 24x24 | Giant Tree (headers and cards) |
 
 ## Bottom nav icons 16x16
 
@@ -160,6 +161,12 @@ Sprite colors are sampled from the lumberjack sheet; ui colors extend it (warm w
 | `icon_veneer` | 24x24 | Veneer: stack of thin sheets |
 | `icon_sleeper` | 24x24 | Sleeper: heavy oak timber with iron plates |
 | `icon_arrow` | 12x12 | Small "makes" arrow for recipe rows |
+| `icon_tree_cherry` | 24x24 | Tree: cherry (blossom) |
+| `icon_cherry_log` | 24x24 | Cherry log: dark red bark |
+| `icon_cherry_plank` | 24x24 | Cherry planks: reddish boards |
+| `icon_oak_chair` | 24x24 | Oak chair: dark oak, veneered seat |
+| `icon_oak_table` | 24x24 | Oak table: dark oak top and legs |
+| `icon_cherry_dresser` | 24x24 | Cherry dresser: red wood, gold handles |
 
 ## Props: building shell (shown at 2x)
 
@@ -256,10 +263,16 @@ Sprite colors are sampled from the lumberjack sheet; ui colors extend it (warm w
 | `prop_tree_maple_grown` | 28x48 | Maple tree, grown |
 | `prop_stump_maple` | 12x7 | Maple stump |
 | `prop_fallen_maple` | 30x7 | Maple trunk lying on the ground |
+| `prop_tree_cherry_sapling` | 12x14 | Cherry tree, sapling |
+| `prop_tree_cherry_young` | 20x30 | Cherry tree, young |
+| `prop_tree_cherry_grown` | 28x48 | Cherry tree, grown |
+| `prop_stump_cherry` | 12x7 | Cherry stump |
+| `prop_fallen_cherry` | 30x7 | Cherry trunk lying on the ground |
 | `prop_log_pine` | 12x5 | Pine log lying sideways (log pile) |
 | `prop_log_birch` | 12x5 | Birch log lying sideways (log pile) |
 | `prop_log_oak` | 12x5 | Oak log lying sideways (log pile) |
 | `prop_log_maple` | 12x5 | Maple log lying sideways (log pile) |
+| `prop_log_cherry` | 12x5 | Cherry log lying sideways (log pile) |
 | `prop_fr_far` | 7x11 | Background pine: small dark silhouette (scenery) |
 | `prop_fr_far_round` | 9x10 | Background leafy tree: small dark silhouette (scenery) |
 | `prop_fr_path` | 16x12 | Dirt path along the bottom (tiles horizontally) |
@@ -433,6 +446,37 @@ Sprite colors are sampled from the lumberjack sheet; ui colors extend it (warm w
 | `map_sawmill_snow` | 60x50 | Snow cap over map_sawmill (fades in with snow cover) |
 | `map_pine_snow` | 20x34 | Snow cap over map_pine (fades in with snow cover) |
 | `map_pine_s_snow` | 14x24 | Snow cap over map_pine_s (fades in with snow cover) |
+| `map_house_0_snow` | 26x30 | Snow cap over map_house_0 (fades in with snow cover) |
+| `map_house_1_snow` | 36x38 | Snow cap over map_house_1 (fades in with snow cover) |
+| `map_house_2_snow` | 44x38 | Snow cap over map_house_2 (fades in with snow cover) |
+| `map_house_3_snow` | 44x38 | Snow cap over map_house_3 (fades in with snow cover) |
+| `map_warehouse_0_snow` | 40x34 | Snow cap over map_warehouse_0 (fades in with snow cover) |
+| `map_warehouse_1_snow` | 60x46 | Snow cap over map_warehouse_1 (fades in with snow cover) |
+| `map_warehouse_2_snow` | 68x46 | Snow cap over map_warehouse_2 (fades in with snow cover) |
+| `map_warehouse_3_snow` | 76x46 | Snow cap over map_warehouse_3 (fades in with snow cover) |
+| `map_workshop_1_snow` | 46x37 | Snow cap over map_workshop_1 (fades in with snow cover) |
+| `map_workshop_2_snow` | 46x54 | Snow cap over map_workshop_2 (fades in with snow cover) |
+| `map_workshop_3_snow` | 46x71 | Snow cap over map_workshop_3 (fades in with snow cover) |
+| `map_workshop_4_snow` | 46x88 | Snow cap over map_workshop_4 (fades in with snow cover) |
+| `map_sawmill_0_snow` | 36x40 | Snow cap over map_sawmill_0 (fades in with snow cover) |
+| `map_sawmill_1_snow` | 44x50 | Snow cap over map_sawmill_1 (fades in with snow cover) |
+| `map_sawmill_2_snow` | 60x50 | Snow cap over map_sawmill_2 (fades in with snow cover) |
+| `map_sawmill_3_snow` | 70x50 | Snow cap over map_sawmill_3 (fades in with snow cover) |
+
+## Giant Trees 160x280 (2x on their screen, 2/3 on the Base street)
+
+| Frame | Size | Use |
+|---|---|---|
+| `giant_oak` | 160x280 | Giant Oak: broad, gnarled, deep green |
+| `giant_birch` | 160x280 | Giant Birch: white bark with black marks, light leaves |
+| `giant_cherry` | 160x280 | Giant Cherry: red bark, pale pink blossom |
+| `giant_maple` | 160x280 | Giant Maple: autumn reds and golds |
+| `giant_bolt` | 160x280 | Giant Bolt Tree: steel trunk, bolts and gears growing out |
+| `giant_slime` | 160x280 | Giant Slime Tree: oozing green, drips hanging from the crown |
+| `giant_mystery` | 160x280 | Unknown giant (locked preview: drawn as a silhouette) |
+| `giant_damage_1` | 160x280 | Damage stage 1 (75/50/25% HP): chop notch and cracks |
+| `giant_damage_2` | 160x280 | Damage stage 2 (75/50/25% HP): chop notch and cracks |
+| `giant_damage_3` | 160x280 | Damage stage 3 (75/50/25% HP): chop notch and cracks |
 
 ## House interior (shown at 2x)
 
@@ -446,7 +490,7 @@ Sprite colors are sampled from the lumberjack sheet; ui colors extend it (warm w
 | `house_bunk` | 32x46 | Bunk bed frame: two bunks (mattresses are separate) |
 | `house_mattress` | 26x6 | Made bed: mattress, pillow, quilt (over a bunk) |
 | `house_sleeper` | 26x9 | Worker asleep under the quilt (over a made bed) |
-| `house_wardrobe` | 26x42 | Wardrobe (tap: gifts and gear) |
+| `house_wardrobe` | 26x42 | Wardrobe (tap: dress the crew, open gifts) |
 | `house_stove` | 22x40 | Iron stove with a pipe (glows at night) |
 | `house_rug` | 48x6 | Braided rug |
 | `house_shelf` | 30x12 | Wall shelf with mugs and a lantern |
@@ -457,9 +501,8 @@ Sprite colors are sampled from the lumberjack sheet; ui colors extend it (warm w
 
 | Frame | Size | Use |
 |---|---|---|
-| `gift_common` | 24x24 | Common gift box (green) |
-| `gift_rare` | 24x24 | Rare gift box (blue) |
-| `gift_epic` | 24x24 | Epic gift box (red with gold ribbon) |
+| `gift_box` | 24x24 | Gift box (blue with a gold ribbon) |
+| `gear_scraps` | 24x24 | Scraps: cloth patches, a bolt and a strip of metal (duplicates turn into these) |
 
 ## Worker gear icons 24x24
 
@@ -473,20 +516,36 @@ Sprite colors are sampled from the lumberjack sheet; ui colors extend it (warm w
 | `gear_shirt_rare` | 24x24 | Flannel shirt (rare) |
 | `gear_shirt_epic` | 24x24 | Padded jacket (epic) |
 | `gear_shirt_legendary` | 24x24 | Golden vest (legendary) |
-| `gear_boots_common` | 24x24 | Work boots (common) |
-| `gear_boots_rare` | 24x24 | Rain boots (rare) |
-| `gear_boots_epic` | 24x24 | Steel-toe boots (epic) |
-| `gear_boots_legendary` | 24x24 | Golden boots (legendary) |
+| `gear_pants_common` | 24x24 | Work pants (common) |
+| `gear_pants_rare` | 24x24 | Denim jeans (rare) |
+| `gear_pants_epic` | 24x24 | Padded trousers (epic) |
+| `gear_pants_legendary` | 24x24 | Golden trousers (legendary) |
 | `gear_tool_common` | 24x24 | Stone axe (common) |
 | `gear_tool_rare` | 24x24 | Iron axe (rare) |
 | `gear_tool_epic` | 24x24 | Double-bit axe (epic) |
 | `gear_tool_legendary` | 24x24 | Golden axe (legendary) |
 
-## Hats worn on the worker sprite (its pixel size)
+## Characters: 30-frame strips of 32x32 cells (owner + modular workers, composed at runtime by src/render/characters.ts)
 
 | Frame | Size | Use |
 |---|---|---|
-| `hat_common` | 12x6 | Straw hat, worn |
-| `hat_rare` | 10x6 | Knit beanie, worn |
-| `hat_epic` | 12x6 | Ranger hat, worn |
-| `hat_legendary` | 10x7 | Golden helmet, worn |
+| `char_body` | 960x32 | Body strip: legs, boots, shirt (blue template), arms, bare head (skin template) |
+| `char_hands` | 960x32 | Front hand strip (skin template), drawn over the tool so it grips the handle |
+| `char_pants` | 960x32 | Worn gear trousers over the legs and hips (gray template) |
+| `char_plaid` | 960x32 | Plaid checks on the shirt (owner flannel), shirt template |
+| `char_hair_short` | 960x32 | Hair: short crop (wood ramp template) |
+| `char_hair_shaggy` | 960x32 | Hair: shaggy mop with a fringe (wood ramp template) |
+| `char_hair_ponytail` | 960x32 | Hair: ponytail with a red tie (wood ramp template) |
+| `char_hair_curly` | 960x32 | Hair: big curls (wood ramp template) |
+| `char_hair_beard` | 960x32 | Hair: short hair and a full beard (wood ramp template) |
+| `char_hat_cap` | 960x32 | Hat: Cap with a front brim (gray template) |
+| `char_hat_beanie` | 960x32 | Hat: Knit beanie with a pompom (gray template) |
+| `char_hat_hardhat` | 960x32 | Hat: Hard hat (fixed yellow) |
+| `char_hat_felt` | 960x32 | Hat: Owner's felt hat with a red band (fixed; gear hats swap its wood ramp) |
+| `char_hat_helmet` | 960x32 | Hat: Gear helmet with a red crest (gray template) |
+| `char_tool_axe` | 960x32 | Tool: Axe (lumberjack, owner) |
+| `char_tool_hammer` | 960x32 | Tool: Hammer (generalist) |
+| `char_tool_saw` | 960x32 | Tool: Crosscut saw (giant crew) |
+| `char_tool_sapling` | 960x32 | Tool: Sapling in a root ball (planter) |
+| `char_tool_sack` | 960x32 | Tool: Sack at the hip (hauler) |
+| `char_tool_can` | 960x32 | Tool: Watering can (owner, watering) |

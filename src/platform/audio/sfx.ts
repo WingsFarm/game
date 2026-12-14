@@ -99,6 +99,25 @@ export const SFX = {
     { t: 0.08, len: 0.5, wave: 'sine', freq: hz('E7'), vol: 0.12 },
     { t: 0.08, len: 0.1, wave: 'pulse', duty: 0.125, freq: hz('G#6'), vol: 0.08 },
   ], { max: 1, gap: 0.25, jitter: 0 }),
+  /** Gift box rattling before it opens. */
+  giftShake: sfx([
+    { t: 0, len: 0.05, wave: 'noise', freq: 3000, vol: 0.3, lowpass: 1600 },
+    { t: 0.09, len: 0.05, wave: 'noise', freq: 3000, vol: 0.3, lowpass: 1800 },
+    { t: 0.18, len: 0.05, wave: 'noise', freq: 3000, vol: 0.35, lowpass: 2000 },
+  ], { max: 1, gap: 0.2, jitter: 0.05 }),
+  /** Gift reel: one tick per item passing the marker (the caller raises the pitch as it slows). */
+  giftTick: sfx([{ t: 0, len: 0.025, wave: 'pulse', duty: 0.25, freq: 1800, to: 1500, vol: 0.12 }], { max: 2, gap: 0.02, jitter: 0.02 }),
+  /** Gift prize revealed: a bright chord (the caller raises the pitch with the rarity). */
+  giftReveal: sfx([
+    ...seq(['C5', 'G5', 'C6'], 0.05, { len: 0.12, wave: 'pulse', duty: 0.25, vol: 0.2 }),
+    { t: 0.15, len: 0.5, wave: 'triangle', freq: hz('E6'), vol: 0.25, arp: [0, 4, 7, 12], arpRate: 0.05 },
+  ], { max: 1, gap: 0.2, jitter: 0 }),
+  /** Legendary prize: a fanfare on top of the reveal. */
+  giftLegendary: sfx([
+    ...seq(['G5', 'C6', 'E6', 'G6'], 0.09, { len: 0.12, wave: 'pulse', duty: 0.5, vol: 0.2 }),
+    { t: 0.36, len: 0.8, wave: 'pulse', duty: 0.5, freq: hz('C7'), vol: 0.18, hold: 0.4, vibrato: { rate: 6, depth: 0.02 } },
+    { t: 0.36, len: 0.8, wave: 'triangle', freq: hz('C5'), vol: 0.3, hold: 0.4 },
+  ], { max: 1, gap: 1, jitter: 0 }),
   /** UI tap. */
   click: sfx([{ t: 0, len: 0.03, wave: 'pulse', duty: 0.5, freq: 1250, to: 1100, vol: 0.12 }], { max: 2, gap: 0.03, jitter: 0.03 }),
   /** UI back / close. */

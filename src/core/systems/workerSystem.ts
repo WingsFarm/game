@@ -32,7 +32,7 @@ export function updateWorkers(state: GameState, dt: number) {
   updateCart(state, dt);
   const baseSpeed = workerSpeed(state);
   for (const w of state.workers) {
-    const speed = baseSpeed * gearMult(state, w, 'speed'); // boots
+    const speed = baseSpeed * gearMult(state, w, 'speed'); // pants
     switch (w.phase) {
       case Phase.IDLE: {
         w.walking = false;

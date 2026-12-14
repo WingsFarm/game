@@ -146,7 +146,7 @@ export interface WorkerState extends Walker {
   timer: number;
   carrying: { resource: string; amount: number } | null;
   /** Gear worn per slot (item ids from config/gear.ts; owned items live in meta.gear). */
-  gear?: Partial<Record<'hat' | 'shirt' | 'boots' | 'tool', string>>;
+  gear?: Partial<Record<'hat' | 'shirt' | 'pants' | 'tool', string>>;
   /** Name and appearance, rolled once at hire (core/appearance.ts). Looks only. Absent in old saves until loaded. */
   look?: WorkerLook;
 }
@@ -207,10 +207,11 @@ export interface MetaState {
   daily: { lastDate: string; streak: number };
   /** Giant Trees felled over every run. */
   giantsFelled: number;
-  /** Gear owned (item id -> level, config/gear.ts). */
+  /** Clothing owned (item id -> level, config/gear.ts); scraps (from duplicates) upgrade it. */
   gear: Record<string, number>;
-  /** Gift counters: opened in total and since the last rare+ / epic+ (pity); free unopened gifts. */
-  gifts: { opened: number; sinceRare: number; sinceEpic: number; free: Record<string, number> };
+  scraps: number;
+  /** Gift counters: opened in total (sets the Gift Level) and since the last rare+ / epic+ (pity); free unopened gifts. */
+  gifts: { opened: number; sinceRare: number; sinceEpic: number; free: number };
   /** Rewarded ads watched today (daily cap). */
   ads: { date: string; watched: number };
   settings: Record<string, string | number | boolean>;

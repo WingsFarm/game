@@ -15,7 +15,7 @@
     "sourceSize": { "w": 960, "h": 32 },
     "duration": 100
    },
-   "char_plaid": {
+   "char_pants": {
     "frame": { "x": 1925, "y": 1, "w": 960, "h": 32 },
     "rotated": false,
     "trimmed": false,
@@ -23,7 +23,7 @@
     "sourceSize": { "w": 960, "h": 32 },
     "duration": 100
    },
-   "char_hair_short": {
+   "char_plaid": {
     "frame": { "x": 2887, "y": 1, "w": 960, "h": 32 },
     "rotated": false,
     "trimmed": false,
@@ -31,7 +31,7 @@
     "sourceSize": { "w": 960, "h": 32 },
     "duration": 100
    },
-   "char_hair_shaggy": {
+   "char_hair_short": {
     "frame": { "x": 3849, "y": 1, "w": 960, "h": 32 },
     "rotated": false,
     "trimmed": false,
@@ -39,7 +39,7 @@
     "sourceSize": { "w": 960, "h": 32 },
     "duration": 100
    },
-   "char_hair_ponytail": {
+   "char_hair_shaggy": {
     "frame": { "x": 1, "y": 35, "w": 960, "h": 32 },
     "rotated": false,
     "trimmed": false,
@@ -47,7 +47,7 @@
     "sourceSize": { "w": 960, "h": 32 },
     "duration": 100
    },
-   "char_hair_curly": {
+   "char_hair_ponytail": {
     "frame": { "x": 963, "y": 35, "w": 960, "h": 32 },
     "rotated": false,
     "trimmed": false,
@@ -55,7 +55,7 @@
     "sourceSize": { "w": 960, "h": 32 },
     "duration": 100
    },
-   "char_hair_beard": {
+   "char_hair_curly": {
     "frame": { "x": 1925, "y": 35, "w": 960, "h": 32 },
     "rotated": false,
     "trimmed": false,
@@ -63,7 +63,7 @@
     "sourceSize": { "w": 960, "h": 32 },
     "duration": 100
    },
-   "char_hat_cap": {
+   "char_hair_beard": {
     "frame": { "x": 2887, "y": 35, "w": 960, "h": 32 },
     "rotated": false,
     "trimmed": false,
@@ -71,7 +71,7 @@
     "sourceSize": { "w": 960, "h": 32 },
     "duration": 100
    },
-   "char_hat_beanie": {
+   "char_hat_cap": {
     "frame": { "x": 3849, "y": 35, "w": 960, "h": 32 },
     "rotated": false,
     "trimmed": false,
@@ -79,7 +79,7 @@
     "sourceSize": { "w": 960, "h": 32 },
     "duration": 100
    },
-   "char_hat_hardhat": {
+   "char_hat_beanie": {
     "frame": { "x": 1, "y": 69, "w": 960, "h": 32 },
     "rotated": false,
     "trimmed": false,
@@ -87,7 +87,7 @@
     "sourceSize": { "w": 960, "h": 32 },
     "duration": 100
    },
-   "char_hat_felt": {
+   "char_hat_hardhat": {
     "frame": { "x": 963, "y": 69, "w": 960, "h": 32 },
     "rotated": false,
     "trimmed": false,
@@ -95,7 +95,7 @@
     "sourceSize": { "w": 960, "h": 32 },
     "duration": 100
    },
-   "char_tool_axe": {
+   "char_hat_felt": {
     "frame": { "x": 1925, "y": 69, "w": 960, "h": 32 },
     "rotated": false,
     "trimmed": false,
@@ -103,7 +103,7 @@
     "sourceSize": { "w": 960, "h": 32 },
     "duration": 100
    },
-   "char_tool_hammer": {
+   "char_hat_helmet": {
     "frame": { "x": 2887, "y": 69, "w": 960, "h": 32 },
     "rotated": false,
     "trimmed": false,
@@ -111,7 +111,7 @@
     "sourceSize": { "w": 960, "h": 32 },
     "duration": 100
    },
-   "char_tool_saw": {
+   "char_tool_axe": {
     "frame": { "x": 3849, "y": 69, "w": 960, "h": 32 },
     "rotated": false,
     "trimmed": false,
@@ -119,7 +119,7 @@
     "sourceSize": { "w": 960, "h": 32 },
     "duration": 100
    },
-   "char_tool_sapling": {
+   "char_tool_hammer": {
     "frame": { "x": 1, "y": 103, "w": 960, "h": 32 },
     "rotated": false,
     "trimmed": false,
@@ -127,7 +127,7 @@
     "sourceSize": { "w": 960, "h": 32 },
     "duration": 100
    },
-   "char_tool_sack": {
+   "char_tool_saw": {
     "frame": { "x": 963, "y": 103, "w": 960, "h": 32 },
     "rotated": false,
     "trimmed": false,
@@ -135,8 +135,24 @@
     "sourceSize": { "w": 960, "h": 32 },
     "duration": 100
    },
-   "char_tool_can": {
+   "char_tool_sapling": {
     "frame": { "x": 1925, "y": 103, "w": 960, "h": 32 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 960, "h": 32 },
+    "sourceSize": { "w": 960, "h": 32 },
+    "duration": 100
+   },
+   "char_tool_sack": {
+    "frame": { "x": 2887, "y": 103, "w": 960, "h": 32 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 960, "h": 32 },
+    "sourceSize": { "w": 960, "h": 32 },
+    "duration": 100
+   },
+   "char_tool_can": {
+    "frame": { "x": 3849, "y": 103, "w": 960, "h": 32 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 960, "h": 32 },

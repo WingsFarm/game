@@ -48,7 +48,7 @@
     "duration": 100
    },
    "house_mattress": {
-    "frame": { "x": 27, "y": 149, "w": 26, "h": 6 },
+    "frame": { "x": 1, "y": 149, "w": 26, "h": 6 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 26, "h": 6 },
@@ -111,39 +111,7 @@
     "sourceSize": { "w": 10, "h": 58 },
     "duration": 100
    },
-   "gift_common": {
-    "frame": { "x": 53, "y": 71, "w": 24, "h": 24 },
-    "rotated": false,
-    "trimmed": false,
-    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
-    "sourceSize": { "w": 24, "h": 24 },
-    "duration": 100
-   },
-   "gift_rare": {
-    "frame": { "x": 1, "y": 75, "w": 24, "h": 24 },
-    "rotated": false,
-    "trimmed": false,
-    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
-    "sourceSize": { "w": 24, "h": 24 },
-    "duration": 100
-   },
-   "gift_epic": {
-    "frame": { "x": 79, "y": 79, "w": 24, "h": 24 },
-    "rotated": false,
-    "trimmed": false,
-    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
-    "sourceSize": { "w": 24, "h": 24 },
-    "duration": 100
-   },
-   "gear_hat_common": {
-    "frame": { "x": 105, "y": 79, "w": 24, "h": 24 },
-    "rotated": false,
-    "trimmed": false,
-    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
-    "sourceSize": { "w": 24, "h": 24 },
-    "duration": 100
-   },
-   "gear_hat_rare": {
+   "gift_box": {
     "frame": { "x": 99, "y": 1, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -151,8 +119,32 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
+   "gear_scraps": {
+    "frame": { "x": 99, "y": 27, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
+   "gear_hat_common": {
+    "frame": { "x": 35, "y": 45, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
+   "gear_hat_rare": {
+    "frame": { "x": 61, "y": 45, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
    "gear_hat_epic": {
-    "frame": { "x": 27, "y": 71, "w": 24, "h": 24 },
+    "frame": { "x": 1, "y": 49, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
@@ -168,7 +160,7 @@
     "duration": 100
    },
    "gear_shirt_common": {
-    "frame": { "x": 1, "y": 49, "w": 24, "h": 24 },
+    "frame": { "x": 27, "y": 71, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
@@ -176,7 +168,7 @@
     "duration": 100
    },
    "gear_shirt_rare": {
-    "frame": { "x": 61, "y": 45, "w": 24, "h": 24 },
+    "frame": { "x": 53, "y": 71, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
@@ -184,7 +176,7 @@
     "duration": 100
    },
    "gear_shirt_epic": {
-    "frame": { "x": 35, "y": 45, "w": 24, "h": 24 },
+    "frame": { "x": 1, "y": 75, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
@@ -192,14 +184,22 @@
     "duration": 100
    },
    "gear_shirt_legendary": {
-    "frame": { "x": 99, "y": 27, "w": 24, "h": 24 },
+    "frame": { "x": 79, "y": 79, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "gear_boots_common": {
+   "gear_pants_common": {
+    "frame": { "x": 105, "y": 79, "w": 24, "h": 24 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
+    "sourceSize": { "w": 24, "h": 24 },
+    "duration": 100
+   },
+   "gear_pants_rare": {
     "frame": { "x": 27, "y": 97, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -207,7 +207,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "gear_boots_rare": {
+   "gear_pants_epic": {
     "frame": { "x": 53, "y": 97, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -215,7 +215,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "gear_boots_epic": {
+   "gear_pants_legendary": {
     "frame": { "x": 1, "y": 101, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -223,7 +223,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "gear_boots_legendary": {
+   "gear_tool_common": {
     "frame": { "x": 79, "y": 105, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -231,7 +231,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "gear_tool_common": {
+   "gear_tool_rare": {
     "frame": { "x": 105, "y": 105, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -239,7 +239,7 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "gear_tool_rare": {
+   "gear_tool_epic": {
     "frame": { "x": 27, "y": 123, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
@@ -247,52 +247,12 @@
     "sourceSize": { "w": 24, "h": 24 },
     "duration": 100
    },
-   "gear_tool_epic": {
+   "gear_tool_legendary": {
     "frame": { "x": 53, "y": 123, "w": 24, "h": 24 },
     "rotated": false,
     "trimmed": false,
     "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
     "sourceSize": { "w": 24, "h": 24 },
-    "duration": 100
-   },
-   "gear_tool_legendary": {
-    "frame": { "x": 1, "y": 127, "w": 24, "h": 24 },
-    "rotated": false,
-    "trimmed": false,
-    "spriteSourceSize": { "x": 0, "y": 0, "w": 24, "h": 24 },
-    "sourceSize": { "w": 24, "h": 24 },
-    "duration": 100
-   },
-   "hat_common": {
-    "frame": { "x": 131, "y": 79, "w": 12, "h": 6 },
-    "rotated": false,
-    "trimmed": false,
-    "spriteSourceSize": { "x": 0, "y": 0, "w": 12, "h": 6 },
-    "sourceSize": { "w": 12, "h": 6 },
-    "duration": 100
-   },
-   "hat_rare": {
-    "frame": { "x": 131, "y": 95, "w": 10, "h": 6 },
-    "rotated": false,
-    "trimmed": false,
-    "spriteSourceSize": { "x": 0, "y": 0, "w": 10, "h": 6 },
-    "sourceSize": { "w": 10, "h": 6 },
-    "duration": 100
-   },
-   "hat_epic": {
-    "frame": { "x": 131, "y": 87, "w": 12, "h": 6 },
-    "rotated": false,
-    "trimmed": false,
-    "spriteSourceSize": { "x": 0, "y": 0, "w": 12, "h": 6 },
-    "sourceSize": { "w": 12, "h": 6 },
-    "duration": 100
-   },
-   "hat_legendary": {
-    "frame": { "x": 87, "y": 61, "w": 10, "h": 7 },
-    "rotated": false,
-    "trimmed": false,
-    "spriteSourceSize": { "x": 0, "y": 0, "w": 10, "h": 7 },
-    "sourceSize": { "w": 10, "h": 7 },
     "duration": 100
    }
  },

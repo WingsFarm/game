@@ -2,12 +2,11 @@ import Phaser from 'phaser';
 import { HAIR_COLORS, HAIR_STYLES, HAT_COLORS, HATS, SHIRTS, SKIN_TONES } from '../config/appearance';
 import { BALANCE } from '../config/balance';
 import { BUILDINGS } from '../config/buildings';
-import { GEAR, GEAR_BY_ID, GearSlot, GIFTS, GiftDef, RARITIES, RARITY_BY_ID, SLOTS } from '../config/gear';
+import { GEAR_BY_ID, SLOTS } from '../config/gear';
 import { HOME_ID } from '../config/layout';
-import { ROLE_BY_ID } from '../config/roles';
 import { DESIGN_VIEW_H, SCREEN } from '../config/screens';
 import { UPGRADE_BY_ID } from '../config/upgrades';
-import { bedsMaxed, buyGift, equip, GiftOutcome, hasFreeBed, itemBonusText, itemLevel, pityLeft, wearer } from '../core/gear';
+import { bedsMaxed, bonusLines, hasFreeBed, wardrobeAlert } from '../core/gear';
 import { buyUpgrade, canBuy, getCost } from '../core/systems/upgradeSystem';
 import { Phase, WorkerState } from '../core/types';
 import { charAnimKey, charTexture, lookSpec, SLEEP_FRAME, useChars } from '../render/characters';
@@ -15,7 +14,11 @@ import { daylight, mix, weatherLook, weatherSky } from '../render/daylight';
 import { weatherNow } from '../core/systems/weatherSystem';
 import { createText } from '../render/text';
 import { Button, makeButton } from '../render/ui/Button';
-import { HOUSE_ATLAS, icon, nine, PAPER_TEXT, useArt, useHouseArt } from '../render/ui/skin';
+import { HOUSE_ATLAS, nine, PAPER_TEXT, useArt, useHouseArt } from '../render/ui/skin';
+import { makeAlertDot } from '../render/ui/alertDot';
+import { GiftUI } from './house/GiftUI';
+import { HOUSE_OPEN, ModalKit } from './house/ModalKit';
+import { roleName, WardrobeUI, workerName } from './house/WardrobeUI';
 import { WorkerSpot } from '../render/views/WorkerView';
 import { COLORS } from '../render/visuals';
 import { ScreenScene } from './ScreenScene';
@@ -30,8 +33,7 @@ const BUNK_H = 46 * S;
 /** Mattress tops inside a bunk (art px from its top): upper and lower bunk. */
 const BED_DY = [11 * S, 35 * S];
 
-/** A worker's name (rolled with its look; old saves fall back to its number). */
-export const workerName = (w: WorkerState) => w.look?.name ?? `Worker ${w.id}`;
+export { workerName };
 
 /** Who sleeps in which bed: the crew in hiring order. */
 const bedOf = (ws: WorkerState[], i: number) => ws[i];
@@ -58,9 +60,9 @@ type BedView = {
 
 /**
  * The crew's house, side view cutaway: bunk beds on two floors (beds cap how many workers can be
- * hired), a wardrobe (gift boxes) and a stove. Each worker has a bed; they lie in it asleep at night
+ * hired), the Wardrobe (dress the crew, open gifts: the only way in to clothing) and a stove. Each worker has a bed; they lie in it asleep at night
  * or resting when idle at home. The next bed to buy shows "+ Add bed" with its price. Tap a worker's
- * bed: name, role, look and gear. Upgrades (beds, Cozy Beds) open in the standard bottom sheet.
+ * bed: name, role, look and what they wear. Upgrades (beds, Cozy Beds) open in the standard bottom sheet.
  */
 export class HouseScene extends ScreenScene {
   private art = false;
@@ -74,9 +76,11 @@ export class HouseScene extends ScreenScene {
   private subText!: ReturnType<typeof createText>;
   private addBed: Button | null = null;
   private addBedKey = '';
-  private modal: Phaser.GameObjects.GameObject[] = [];
-  private modalKey = '';
-  private modalRender: (() => void) | null = null;
+  private ui!: ModalKit;
+  private wardrobe!: WardrobeUI;
+  private gifts!: GiftUI;
+  /** Red "!" over the Wardrobe while someone could wear something better. */
+  private wardrobeDot: Phaser.GameObjects.Container | null = null;
 
   constructor() {
     super('house');
@@ -89,9 +93,11 @@ export class HouseScene extends ScreenScene {
     this.beds = [];
     this.bunks = [];
     this.panes = [];
-    this.modal = [];
-    this.modalKey = '';
-    this.modalRender = null;
+    this.ui = new ModalKit(this);
+    const save = () => this.ctx.save();
+    const state = () => this.ctx.state;
+    this.wardrobe = new WardrobeUI(this.ui, state, save, () => this.gifts.show());
+    this.gifts = new GiftUI(this.ui, state, save, () => this.wardrobe.showList());
     this.stoveGlow = null;
     this.addBed = null;
     this.addBedKey = '';
@@ -119,6 +125,8 @@ export class HouseScene extends ScreenScene {
       this.add.rectangle(0, top, W, H - top, 0x8d5738).setOrigin(0, 0);
       this.add.rectangle(0, LOFT_Y, W, 6, 0x4b261d).setOrigin(0, 0);
       this.add.rectangle(0, FLOOR_Y, W, H - FLOOR_Y, 0xa8703c).setOrigin(0, 0);
+      this.add.rectangle(16, FLOOR_Y, 52, 84, 0x714736).setOrigin(0, 1);
+      this.buildWardrobeTap(null);
       return;
     }
     this.add.tileSprite(0, top, W / S, (H - top) / S, HOUSE_ATLAS.key, 'house_wall').setOrigin(0, 0).setScale(S);
@@ -148,10 +156,18 @@ export class HouseScene extends ScreenScene {
     const stove = this.img(72, FLOOR_Y, 'house_stove', 0, 1).setDepth(2);
     this.stoveGlow = this.add.circle(72 + 11 * S, FLOOR_Y - 10 * S, 18, 0xffa040).setDepth(1.5).setAlpha(0);
     this.img(150, FLOOR_Y + 8, 'house_rug', 0, 0).setDepth(1);
-    // The wardrobe holds the gift boxes.
-    wardrobe.setInteractive({ useHandCursor: true }).on('pointerup', () => this.openGifts());
     stove.setInteractive().on('pointerup', () => {});
-    createText(this, 42, FLOOR_Y + 14, 'Gifts', '#f3e2bd', 8).setOrigin(0.5, 0).setDepth(3);
+    this.buildWardrobeTap(wardrobe);
+  }
+
+  /** The Wardrobe: tap it (or its sign) to dress the crew; a red "!" when something better is unused. */
+  private buildWardrobeTap(wardrobe: Phaser.GameObjects.GameObject | null) {
+    const open = () => !this.ui.isOpen && this.wardrobe.showList();
+    wardrobe?.setInteractive({ useHandCursor: true }).on('pointerup', open);
+    const label = createText(this, 42, FLOOR_Y + 14, 'Wardrobe', this.art ? PAPER_TEXT.title : '#f3e2bd').setOrigin(0.5, 0.5).setDepth(3.1);
+    if (this.art) nine(this, 42 - label.width / 2 - 6, FLOOR_Y + 6, label.width + 12, 16, 'ui_panel_popup').setDepth(3);
+    this.add.zone(4, FLOOR_Y - 90, 76, 110).setOrigin(0, 0).setDepth(5).setInteractive({ useHandCursor: true }).on('pointerup', open);
+    this.wardrobeDot = makeAlertDot(this, 64, FLOOR_Y - 84, 8);
   }
 
   private buildBeds() {
@@ -216,7 +232,7 @@ export class HouseScene extends ScreenScene {
       if (bed.head) {
         bed.head.setVisible(lying);
         if (lying && w) {
-          if (this.chars && w.look) bed.head.setTexture(charTexture(this, lookSpec(w.look, w.role, true)), SLEEP_FRAME);
+          if (this.chars && w.look) bed.head.setTexture(charTexture(this, lookSpec(w.look, w.role, w.gear)), SLEEP_FRAME);
           else bed.head.setTexture(HOUSE_ATLAS.key, 'house_sleeper').setOrigin(0, 1 / 3);
         }
       }
@@ -237,14 +253,16 @@ export class HouseScene extends ScreenScene {
     const pane = mix(mix(mix(0x8cc8ee, 0x2a3466, l.night), 0xffb070, l.warm * 0.6), weatherSky(look, 0.5, l.night), look.sky * 0.8);
     for (const p of this.panes) p.setTint(pane);
     this.stoveGlow?.setAlpha(0.12 + l.night * 0.25 + Math.sin(this.time.now / 300) * 0.03);
-    // Re-render an open popup when what it shows changes.
-    if (this.modalRender) {
-      const key = JSON.stringify([s.meta.diamonds, s.meta.gear, s.meta.gifts, s.workers.map((w) => [w.gear, w.role, w.phase, w.at]), s.coins >= 0 ? Math.floor(s.coins / 10) : 0]);
-      if (key !== this.modalKey && !this.input.activePointer.isDown) {
-        this.modalKey = key;
-        this.modalRender();
-      }
+    this.wardrobeDot?.setVisible(wardrobeAlert(s));
+    // A popup asked for from elsewhere (the Shop's gift card).
+    const want = this.registry.get(HOUSE_OPEN) as string | undefined;
+    if (want && !this.ui.busy) {
+      this.registry.remove(HOUSE_OPEN);
+      if (want === 'gifts') this.gifts.show();
+      else this.wardrobe.showList();
     }
+    // Re-render an open popup when what it shows changes.
+    this.ui.tick(JSON.stringify([s.meta.diamonds, s.meta.gear, s.meta.scraps, s.meta.gifts, s.workers.map((w) => [w.id, w.gear, w.role, w.phase, w.at]), s.coins >= 0 ? Math.floor(s.coins / 10) : 0]));
   }
 
   /** "+ Add bed  <cost>" over the next bed to buy (rebuilt when the bed, price or affordability changes). */
@@ -276,7 +294,7 @@ export class HouseScene extends ScreenScene {
   // --- Taps ---------------------------------------------------------------------------------------
 
   private tapBed(i: number) {
-    if (this.modal.length) return;
+    if (this.ui.isOpen) return;
     const s = this.ctx.state;
     if (i < s.workers.length && i < s.house.beds) return this.showWorker(s.workers[i].id);
     if (i < s.house.beds) return this.showOffer('Free bed', 'Hire a worker to sleep here.', 'hireWorker');
@@ -285,20 +303,21 @@ export class HouseScene extends ScreenScene {
 
   /** Buy a coin upgrade (hire / bed) from a bed tap. */
   private showOffer(title: string, text: string, upgradeId: string) {
-    this.openModal(240, () => {
+    const ui = this.ui;
+    ui.open(() => {
       const s = this.ctx.state;
       const def = UPGRADE_BY_ID[upgradeId];
       const cost = getCost(s, def);
-      const p = this.panel(240, 110);
-      this.mText(p.cx, p.y + 18, title, 'title');
-      this.mText(p.cx, p.y + 38, text, 'body');
+      const p = ui.panel(240, 110);
+      ui.text(p.cx, p.y + 18, title, 'title');
+      ui.text(p.cx, p.y + 38, text, 'body');
       const why = upgradeId === 'hireWorker' && !hasFreeBed(s) ? 'No free bed' : !canBuy(s, def) ? `Needs ${cost} coins` : '';
-      if (why) this.mText(p.cx, p.y + 54, why, 'body');
-      this.mButton(p.x + 14, p.y + p.h - 32, 96, 'Close', () => this.closeModal(), 'secondary');
-      this.mButton(p.x + p.w - 110, p.y + p.h - 32, 96, `${cost}`, () => {
+      if (why) ui.text(p.cx, p.y + 54, why, 'body');
+      ui.button(p.x + 14, p.y + p.h - 32, 96, 'Close', () => ui.close(), 'secondary');
+      ui.button(p.x + p.w - 110, p.y + p.h - 32, 96, `${cost}`, () => {
         if (buyUpgrade(this.ctx.state, upgradeId)) {
           this.ctx.save();
-          this.closeModal();
+          ui.close();
         }
       }, 'primary', 'icon_coins', canBuy(s, def));
     });
@@ -306,40 +325,41 @@ export class HouseScene extends ScreenScene {
 
   // --- Worker card --------------------------------------------------------------------------------
 
-  /** Name, role, look and what they're up to, with their character big; Gear opens the gear list. */
+  /** Name, role, look, what they wear and what they're up to, with their character big. */
   private showWorker(workerId: number) {
-    this.openModal(300, () => {
+    const ui = this.ui;
+    ui.open(() => {
       const s = this.ctx.state;
       const w = s.workers.find((x) => x.id === workerId);
-      if (!w) return this.closeModal();
-      const p = this.panel(300, 196);
-      // Portrait: their character on a little paper stage, idle.
-      this.m(this.add.rectangle(p.x + 12, p.y + 14, 104, 116, 0x000000, 0.06).setOrigin(0, 0).setStrokeStyle(1, 0xae8a71));
+      if (!w) return ui.close();
+      const p = ui.panel(300, 196);
+      // Portrait: their character (wearing their clothes) on a little paper stage, idle.
+      ui.frame(p.x + 12, p.y + 14, 104, 116);
       if (this.chars && w.look) {
-        const tex = charTexture(this, lookSpec(w.look, w.role, false));
-        const spr = this.m(this.add.sprite(p.x + 66, p.y + 124, tex, 0).setOrigin(0.5, 30 / 32).setScale(4));
+        const tex = charTexture(this, lookSpec(w.look, w.role, w.gear));
+        const spr = ui.m(this.add.sprite(p.x + 66, p.y + 124, tex, 0).setOrigin(0.5, 30 / 32).setScale(4));
         spr.play(charAnimKey(tex, 'idle'));
       }
-      const role = w.role ? ROLE_BY_ID[w.role]?.name ?? w.role : 'Generalist';
       const tx = p.x + 128;
-      this.mText(tx, p.y + 22, workerName(w), 'title', undefined, 0);
-      this.mText(tx, p.y + 40, role, 'highlight', 8, 0);
-      this.mText(tx, p.y + 56, this.statusText(w), 'body', 8, 0);
+      ui.text(tx, p.y + 22, workerName(w), 'title', undefined, 0);
+      ui.text(tx, p.y + 40, roleName(w), 'highlight', 8, 0);
+      ui.text(tx, p.y + 56, this.statusText(w), 'body', 8, 0);
       if (w.look) {
         const l = w.look;
         const hat = HATS[l.hat] ?? 'none';
         const lines = [
           `${SKIN_TONES[l.skin]?.id ?? ''} skin`,
           `${HAIR_COLORS[l.hairColor]?.name ?? ''} ${HAIR_STYLES[l.hair] === 'beard' ? 'hair, beard' : `${HAIR_STYLES[l.hair]} hair`}`,
-          `${SHIRTS[l.shirt]?.name ?? ''} shirt`,
-          hat === 'none' ? 'no hat' : hat === 'hardhat' ? 'hard hat' : `${HAT_COLORS[l.hatColor]?.id ?? ''} ${hat}`,
+          w.gear?.shirt ? GEAR_BY_ID[w.gear.shirt]?.name ?? '' : `${SHIRTS[l.shirt]?.name ?? ''} shirt`,
+          w.gear?.hat ? GEAR_BY_ID[w.gear.hat]?.name ?? '' : hat === 'none' ? 'no hat' : hat === 'hardhat' ? 'hard hat' : `${HAT_COLORS[l.hatColor]?.id ?? ''} ${hat}`,
         ];
-        lines.forEach((t, k) => this.mText(tx, p.y + 76 + k * 12, t, 'body', 8, 0));
+        lines.forEach((t, k) => ui.text(tx, p.y + 76 + k * 12, t, 'body', 8, 0));
       }
       const worn = SLOTS.filter((sl) => w.gear?.[sl.id]).length;
-      this.mText(tx, p.y + 128, `Gear ${worn}/${SLOTS.length}`, 'body', 8, 0);
-      this.mButton(p.x + 14, p.y + p.h - 32, 120, 'Gear', () => this.showGear(w.id), 'secondary');
-      this.mButton(p.x + p.w - 134, p.y + p.h - 32, 120, 'Close', () => this.closeModal(), 'primary');
+      const bonus = bonusLines(s, w);
+      ui.text(tx, p.y + 128, `Clothes ${worn}/${SLOTS.length}${bonus.length ? `: ${bonus[0]}${bonus.length > 1 ? '...' : ''}` : ''}`, 'body', 8, 0);
+      ui.text(p.x + 14, p.y + 146, 'Dress the crew at the Wardrobe.', 'body', 8, 0);
+      ui.button(p.x + p.w - 134, p.y + p.h - 32, 120, 'Close', () => ui.close(), 'primary');
     });
   }
 
@@ -351,211 +371,5 @@ export class HouseScene extends ScreenScene {
     const at = w.at ? BUILDINGS[w.at]?.name ?? (w.at === 'giant' ? 'Giant Tree' : w.at) : null;
     if (w.phase === Phase.IDLE) return at ? `Waiting: ${at}` : 'Waiting';
     return at ? `Working: ${at}` : 'On the road';
-  }
-
-
-  // --- Gear ---------------------------------------------------------------------------------------
-
-  private showGear(workerId: number, pick: GearSlot | null = null) {
-    this.openModal(330, () => {
-      const s = this.ctx.state;
-      const w = s.workers.find((x) => x.id === workerId);
-      if (!w) return this.closeModal();
-      if (pick) return this.renderPicker(w, pick);
-      const p = this.panel(330, 252);
-      this.mText(p.cx, p.y + 16, `${workerName(w)}'s gear`, 'title');
-      SLOTS.forEach((slot, k) => {
-        const y = p.y + 34 + k * 46;
-        const id = w.gear?.[slot.id];
-        const def = id ? GEAR_BY_ID[id] : undefined;
-        this.mFrame(p.x + 10, y, p.w - 20, 42);
-        if (def && this.kit) this.mImage(p.x + 30, y + 21, def.icon, 1);
-        else this.mText(p.x + 30, y + 21, slot.name, 'body', 8);
-        const lvl = def ? itemLevel(s, def.id) : 0;
-        this.mText(p.x + 52, y + 13, def ? `${def.name}  Lv ${lvl}` : `No ${slot.name.toLowerCase()}`, def ? RARITY_BY_ID[def.rarity].color : 'body', undefined, 0);
-        this.mText(p.x + 52, y + 29, def ? itemBonusText(def, lvl) : `Boosts ${slot.statName}`, 'body', 8, 0);
-        const owned = GEAR.filter((g) => g.slot === slot.id && itemLevel(s, g.id) > 0).length;
-        this.mButton(p.x + p.w - 86, y + 10, 70, owned ? 'Change' : 'None yet', () => this.showGear(workerId, slot.id), 'secondary', undefined, owned > 0);
-      });
-      this.mButton(p.cx - 50, p.y + p.h - 30, 100, 'Back', () => this.showWorker(workerId), 'primary');
-    });
-  }
-
-  /** Owned items for one slot, best first; tap to wear (moves it off whoever wore it). */
-  private renderPicker(w: WorkerState, slot: GearSlot) {
-    const s = this.ctx.state;
-    const items = GEAR.filter((g) => g.slot === slot && itemLevel(s, g.id) > 0).reverse();
-    const h = 60 + (items.length + 1) * 40;
-    const p = this.panel(330, h);
-    this.mText(p.cx, p.y + 16, `${workerName(w)}: ${SLOTS.find((x) => x.id === slot)!.name}`, 'title');
-    const rows: [string | null, string, string, string][] = items.map((g) => {
-      const other = wearer(s, g.id);
-      const lvl = itemLevel(s, g.id);
-      return [g.id, `${g.name}  Lv ${lvl}`, itemBonusText(g, lvl) + (other && other.id !== w.id ? `  (worn by ${workerName(other)})` : ''), RARITY_BY_ID[g.rarity].color];
-    });
-    rows.push([null, 'Take it off', '', 'body']);
-    rows.forEach(([id, name, sub, color], k) => {
-      const y = p.y + 32 + k * 40;
-      this.mFrame(p.x + 10, y, p.w - 20, 36);
-      if (id && this.kit) this.mImage(p.x + 28, y + 18, GEAR_BY_ID[id].icon, 2 / 3);
-      this.mText(p.x + 44, y + (sub ? 11 : 18), name, color, undefined, 0);
-      if (sub) this.mText(p.x + 44, y + 25, sub, 'body', 8, 0);
-      const worn = (w.gear?.[slot] ?? null) === id;
-      this.mButton(p.x + p.w - 80, y + 7, 64, worn ? 'Worn' : id ? 'Wear' : 'Off', () => {
-        if (equip(this.ctx.state, w.id, slot, id)) this.ctx.save();
-        this.showGear(w.id);
-      }, 'primary', undefined, !worn);
-    });
-    this.mButton(p.cx - 50, p.y + p.h - 28, 100, 'Back', () => this.showGear(w.id), 'secondary');
-  }
-
-  // --- Gifts --------------------------------------------------------------------------------------
-
-  private openGifts() {
-    if (this.modal.length) return;
-    this.openModal(330, () => {
-      const s = this.ctx.state;
-      const p = this.panel(330, 250);
-      this.mText(p.cx, p.y + 16, `Gift boxes   ${s.meta.diamonds} diamonds`, 'title');
-      const pity = pityLeft(s);
-      this.mText(p.cx, p.y + 32, `Rare+ guaranteed in ${pity.rare}  ·  Epic+ in ${pity.epic}`, 'highlight', 8);
-      GIFTS.forEach((g, k) => {
-        const y = p.y + 44 + k * 52;
-        this.mFrame(p.x + 10, y, p.w - 20, 48);
-        if (this.kit) this.mImage(p.x + 30, y + 24, g.icon, 1);
-        this.mText(p.x + 52, y + 12, g.name, RARITY_BY_ID[g.id].color, undefined, 0);
-        const odds = RARITIES.filter((r) => g.odds[r.id] > 0).map((r) => `${r.name[0]} ${g.odds[r.id]}%`).join('  ');
-        this.mText(p.x + 52, y + 27, odds, 'body', 8, 0);
-        const free = s.meta.gifts.free[g.id] ?? 0;
-        this.mText(p.x + 52, y + 39, free ? `${free} free` : '', 'highlight', 8, 0);
-        this.mButton(p.x + p.w - 86, y + 13, 70, free ? 'Open' : String(g.cost), () => this.confirmGift(g), 'primary', free ? undefined : 'icon_diamond', free > 0 || s.meta.diamonds >= g.cost);
-      });
-      const owned = GEAR.filter((g) => itemLevel(s, g.id) > 0).length;
-      this.mText(p.cx, p.y + p.h - 44, `Collection ${owned}/${GEAR.length}  ·  duplicates level items up`, 'body', 8);
-      this.mButton(p.cx - 50, p.y + p.h - 30, 100, 'Close', () => this.closeModal(), 'secondary');
-    });
-  }
-
-  private confirmGift(g: GiftDef) {
-    const s = this.ctx.state;
-    const free = (s.meta.gifts.free[g.id] ?? 0) > 0;
-    const open = () => {
-      const out = buyGift(this.ctx.state, g.id);
-      if (!out) return this.openGifts();
-      this.ctx.save();
-      this.reveal(g, out);
-    };
-    if (free) return open();
-    this.openModal(260, () => {
-      const p = this.panel(260, 100);
-      if (this.art) this.mIcon(p.x + 20, p.y + 18, 'icon_diamond');
-      this.mText(p.cx, p.y + 18, `Spend ${g.cost} diamonds?`, 'title');
-      this.mText(p.cx, p.y + 38, `Open a ${g.name}`, 'body');
-      this.mButton(p.x + 14, p.y + p.h - 32, 100, 'Cancel', () => this.openGifts(), 'secondary');
-      this.mButton(p.x + p.w - 114, p.y + p.h - 32, 100, 'Open', open, 'primary');
-    });
-  }
-
-  /** The box shakes, bursts, and the item pops out in its rarity's glow. */
-  private reveal(g: GiftDef, out: GiftOutcome) {
-    this.closeModal();
-    const top = this.cameras.main.midPoint.y - SCREEN.view.h / 2;
-    const cx = W / 2;
-    const cy = top + SCREEN.view.h / 2 - 40;
-    const push = <T extends Phaser.GameObjects.GameObject>(o: T): T => {
-      (o as unknown as Phaser.GameObjects.Components.Depth).setDepth?.(60);
-      this.modal.push(o);
-      return o;
-    };
-    push(this.add.rectangle(0, top, W, SCREEN.view.h, 0x000000, 0.7).setOrigin(0, 0).setInteractive());
-    const r = RARITY_BY_ID[out.item.rarity];
-    const box = push(this.kit ? this.add.image(cx, cy, HOUSE_ATLAS.key, g.icon).setScale(3) : this.add.rectangle(cx, cy, 48, 48, 0x6aa84f));
-    this.tweens.add({ targets: box, angle: { from: -8, to: 8 }, duration: 70, yoyo: true, repeat: 6 });
-    this.time.delayedCall(700, () => {
-      box.destroy();
-      const glow = push(this.add.circle(cx, cy, 44, r.tint).setAlpha(0.35));
-      this.tweens.add({ targets: glow, scale: { from: 0.4, to: 1.25 }, alpha: { from: 0.7, to: 0.3 }, duration: 500, ease: 'Back.easeOut' });
-      const item = push(this.kit ? this.add.image(cx, cy, HOUSE_ATLAS.key, out.item.icon).setScale(0.5) : this.add.rectangle(cx, cy, 30, 30, r.tint));
-      this.tweens.add({ targets: item, scale: this.kit ? 3 : 1.5, duration: 350, ease: 'Back.easeOut' });
-      for (let k = 0; k < 14; k++) {
-        const a = (k / 14) * Math.PI * 2;
-        const spark = push(this.add.rectangle(cx, cy, 3, 3, r.tint).setAngle(45));
-        this.tweens.add({ targets: spark, x: cx + Math.cos(a) * 60, y: cy + Math.sin(a) * 60, alpha: 0, duration: 650, ease: 'Cubic.easeOut' });
-      }
-      const line2 = out.kind === 'new' ? 'NEW!' : out.kind === 'levelUp' ? `Level ${out.level}!` : `Max level: +${out.refund} diamonds`;
-      push(createText(this, cx, cy + 58, `${r.name}${out.pity ? ' (guaranteed)' : ''}`, r.color === '#7d7a80' ? '#d8d2cc' : r.color).setOrigin(0.5, 0.5));
-      push(createText(this, cx, cy + 74, out.item.name, '#ffffff').setOrigin(0.5, 0.5));
-      push(createText(this, cx, cy + 90, `${line2}  ${itemBonusText(out.item, out.level)}`, '#efc65a', 8).setOrigin(0.5, 0.5));
-      const again = makeButton(this, cx - 112, cy + 108, 104, 22, 'Another', () => {
-        this.closeModal();
-        this.confirmGift(g);
-      }, { style: 'secondary', textSize: 8 });
-      const ok = makeButton(this, cx + 8, cy + 108, 104, 22, 'OK', () => {
-        this.closeModal();
-        this.openGifts();
-      });
-      [...again.objects, ...ok.objects].forEach((o) => push(o));
-    });
-  }
-
-  // --- Modal helpers (world coords over the visible area; see ShopScene) -----------------------------
-
-  private openModal(_w: number, render: () => void) {
-    this.closeModal();
-    this.modalRender = () => {
-      this.clearModal();
-      render();
-    };
-    this.modalKey = '';
-    this.modalRender();
-  }
-
-  private clearModal() {
-    this.modal.forEach((o) => o.destroy());
-    this.modal = [];
-  }
-
-  private closeModal() {
-    this.clearModal();
-    this.modalRender = null;
-  }
-
-  private m<T extends Phaser.GameObjects.GameObject>(o: T): T {
-    (o as unknown as Phaser.GameObjects.Components.Depth).setDepth?.(60);
-    this.modal.push(o);
-    return o;
-  }
-
-  private panel(w: number, h: number) {
-    const top = this.cameras.main.midPoint.y - SCREEN.view.h / 2;
-    this.m(this.add.rectangle(0, top, W, SCREEN.view.h, 0x000000, 0.55).setOrigin(0, 0).setInteractive());
-    const x = Math.round((W - w) / 2);
-    const y = Math.round(top + (SCREEN.view.h - h) / 2);
-    this.m(this.art ? nine(this, x, y, w, h, 'ui_panel_popup') : this.add.rectangle(x, y, w, h, COLORS.uiChip).setOrigin(0, 0));
-    return { x, y, w, h, cx: x + w / 2 };
-  }
-
-  private mFrame(x: number, y: number, w: number, h: number) {
-    this.m(this.add.rectangle(x, y, w, h, 0x000000, 0.06).setOrigin(0, 0).setStrokeStyle(1, 0xae8a71));
-  }
-
-  private mText(x: number, y: number, text: string, color: 'title' | 'body' | 'highlight' | string, size?: number, ox = 0.5) {
-    const c = color === 'title' || color === 'body' || color === 'highlight' ? (this.art ? PAPER_TEXT[color] : '#ffffff') : color;
-    return this.m(createText(this, x, y, text, c, size).setOrigin(ox, 0.5));
-  }
-
-  private mImage(x: number, y: number, frame: string, scale: number) {
-    return this.m(this.add.image(x, y, HOUSE_ATLAS.key, frame).setScale(scale));
-  }
-
-  private mIcon(x: number, y: number, frame: string) {
-    return this.m(icon(this, x, y, frame));
-  }
-
-  private mButton(x: number, y: number, w: number, text: string, fn: () => void, style: 'primary' | 'secondary', ic?: string, enabled = true) {
-    const b = makeButton(this, x, y, w, 22, text, fn, { style, icon: ic, iconPos: 'left', textSize: 8 });
-    b.setEnabled(enabled);
-    b.objects.forEach((o) => this.m(o));
-    return b;
   }
 }

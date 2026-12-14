@@ -1,12 +1,13 @@
 import Phaser from 'phaser';
 import { GENERALIST_TOOL, HAIR_COLORS, HAIR_STYLES, HAT_COLORS, HATS, HatId, Ramp, ROLE_TOOLS, SHIRTS, SKIN_TONES } from '../config/appearance';
 import { USE_PLACEHOLDERS } from '../config/art';
-import { WorkerLook } from '../core/types';
+import { GEAR_BY_ID } from '../config/gear';
+import { WorkerLook, WorkerState } from '../core/types';
 
 /**
  * Modular characters (the owner and every worker) from the chars kit (tools/aseprite/chars_assets.lua).
  * Each kit asset is a strip of 32x32 cells, one per animation frame. A character = a stack of strips
- * (body, plaid, hair, hat, tool, hands) with template ramps swapped for its colors and a 1px ink outline
+ * (body, worn pants, plaid, hair, hat, tool, hands) with template ramps swapped for its colors and a 1px ink outline
  * around the stack. It is composed once into a canvas texture (cached by look), with one animation per
  * action. Frames face right, feet on row 29 (origin 30/32, like the old PixelLab workers).
  */
@@ -38,6 +39,12 @@ export interface CharSpec {
   hairRamp: Ramp;
   hat: HatId;
   hatRamp?: Ramp;
+  /** Felt hat's wood colors swapped (gear hats); the owner's keeps them. */
+  hatWood?: Ramp;
+  /** Worn gear trousers (char_pants strip) in this ramp. */
+  pants?: Ramp;
+  /** Held tool's metal [steel, gray_lt, gray, gray_dk] recolored (gear tool). */
+  toolMetal?: number[];
   /** Tool strip id (axe, hammer, saw, sapling, sack) or null. */
   tool: string | null;
 }
@@ -47,6 +54,7 @@ const T_SKIN: Ramp = [0xf7cab0, 0xe3ab92, 0xd9966e];
 const T_SHIRT: Ramp = [0x5886a3, 0x3b6a90, 0x233454];
 const T_HAIR: Ramp = [0x8d5738, 0x714736, 0x4b261d];
 const T_HAT: Ramp = [0xa59e98, 0x605d62, 0x403b45];
+const T_METAL = [0xbec0c6, 0xa59e98, 0x605d62, 0x403b45];
 const INK = 0x21101b;
 
 /** The owner: fair skin, ginger beard, red flannel, felt hat, axe. */
@@ -60,22 +68,39 @@ export const OWNER_SPEC: CharSpec = {
   tool: 'axe',
 };
 
-/** A worker's spec: its look, the tool of its role, and no look-hat when a gear hat is worn. */
-export function lookSpec(look: WorkerLook, role: string | null, hideHat = false): CharSpec {
-  const hat = hideHat ? 'none' : HATS[look.hat] ?? 'none';
-  return {
+/**
+ * A worker's spec: its look and the tool of its role, dressed in its worn gear (config/gear.ts looks):
+ * a gear hat replaces the look's hat, a gear shirt its shirt colors, gear pants add the trouser strip,
+ * a gear tool recolors the held tool's metal.
+ */
+export function lookSpec(look: WorkerLook, role: string | null, gear?: WorkerState['gear']): CharSpec {
+  const spec: CharSpec = {
     skin: SKIN_TONES[look.skin % SKIN_TONES.length].ramp,
     shirt: SHIRTS[look.shirt % SHIRTS.length].ramp,
     hair: HAIR_STYLES[look.hair % HAIR_STYLES.length],
     hairRamp: HAIR_COLORS[look.hairColor % HAIR_COLORS.length].ramp,
-    hat,
+    hat: HATS[look.hat] ?? 'none',
     hatRamp: HAT_COLORS[look.hatColor % HAT_COLORS.length].ramp,
     tool: role ? ROLE_TOOLS[role] ?? GENERALIST_TOOL : GENERALIST_TOOL,
   };
+  for (const id of Object.values(gear ?? {})) {
+    const l = id ? GEAR_BY_ID[id]?.look : undefined;
+    if (!l) continue;
+    if (l.slot === 'hat') {
+      spec.hat = l.strip;
+      if (l.strip === 'felt') spec.hatWood = l.ramp;
+      else spec.hatRamp = l.ramp;
+    } else if (l.slot === 'shirt') {
+      spec.shirt = l.ramp;
+      spec.plaid = !!l.plaid;
+    } else if (l.slot === 'pants') spec.pants = l.ramp;
+    else if (l.metal) spec.toolMetal = l.metal;
+  }
+  return spec;
 }
 
 const specKey = (s: CharSpec) =>
-  'char:' + [s.skin, s.shirt, s.plaid ? 1 : 0, s.hair, s.hairRamp, s.hat, s.hat === 'cap' || s.hat === 'beanie' ? s.hatRamp : '', s.tool].join('|');
+  'char:' + [s.skin, s.shirt, s.plaid ? 1 : 0, s.hair, s.hairRamp, s.hat, s.hat === 'cap' || s.hat === 'beanie' || s.hat === 'helmet' ? s.hatRamp : '', s.hatWood ?? '', s.pants ?? '', s.toolMetal ?? '', s.tool].join('|');
 
 export const charAnimKey = (texKey: string, action: CharAction) => `${texKey}#${action}`;
 
@@ -114,10 +139,11 @@ export function charTexture(scene: Phaser.Scene, spec: CharSpec): string {
   const skin = rampMap(T_SKIN, spec.skin, new Map());
   const layers: [string, Map<number, number>][] = [
     ['char_body', rampMap(T_SHIRT, spec.shirt, new Map(skin))],
+    ...(spec.pants ? [['char_pants', rampMap(T_HAT, spec.pants, new Map())] as [string, Map<number, number>]] : []),
     ...(spec.plaid ? [['char_plaid', rampMap(T_SHIRT, spec.shirt, new Map())] as [string, Map<number, number>]] : []),
     [`char_hair_${spec.hair}`, rampMap(T_HAIR, spec.hairRamp, new Map())],
-    ...(spec.hat !== 'none' ? [[`char_hat_${spec.hat}`, rampMap(T_HAT, spec.hatRamp, new Map())] as [string, Map<number, number>]] : []),
-    ...(spec.tool ? [[`char_tool_${spec.tool}`, new Map()] as [string, Map<number, number>]] : []),
+    ...(spec.hat !== 'none' ? [[`char_hat_${spec.hat}`, rampMap(T_HAIR, spec.hatWood, rampMap(T_HAT, spec.hatRamp, new Map()))] as [string, Map<number, number>]] : []),
+    ...(spec.tool ? [[`char_tool_${spec.tool}`, new Map(spec.toolMetal ? T_METAL.map((c, i) => [c, spec.toolMetal![i]] as [number, number]) : [])] as [string, Map<number, number>]] : []),
     ['char_hands', skin],
   ];
   for (const [name, map] of layers) {

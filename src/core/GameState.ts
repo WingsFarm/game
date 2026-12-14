@@ -40,7 +40,7 @@ export function createInitialState(now = Date.now()): GameState {
     meta: { diamonds: 0, global: {}, lifetime: { diamondsEarned: 0, diamondsSpent: 0 }, achievements: [], counters: {},
       missions: { daily: { key: '', tasks: [], chest: false }, weekly: { key: '', tasks: [] }, milestonesDone: [] },
       tutorial: { step: 0, done: false, started: -1, stepAt: 0, startAt: 0, hints: [] }, daily: { lastDate: '', streak: 0 }, ads: { date: '', watched: 0 }, settings: {},
-      gear: {}, gifts: { opened: 0, sinceRare: 0, sinceEpic: 0, free: {} }, giantsFelled: 0 },
+      gear: {}, scraps: 0, gifts: { opened: 0, sinceRare: 0, sinceEpic: 0, free: 0 }, giantsFelled: 0 },
     giant: { index: 0, hp: GIANTS[0].hp, felled: [], time: 0, totalTime: 0, dealt: { crew: 0, tap: 0 }, boost: 0, celebrate: null },
     house: { beds: BALANCE.house.startBeds },
     boost: { mult: 1, left: 0 },

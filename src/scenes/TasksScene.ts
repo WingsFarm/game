@@ -113,7 +113,7 @@ export class TasksScene extends CardListScene<MissionType> {
     const ch = BALANCE.missions.daily.chest;
     const d = s.meta.missions.daily;
     const claimed = d.tasks.filter((t) => t.claimed).length;
-    const sub = d.chest ? 'Opened: come back tomorrow' : `+${ch.diamonds} diamonds and a Common Gift`;
+    const sub = d.chest ? 'Opened: come back tomorrow' : `+${ch.diamonds} diamonds and a free Gift`;
     return this.card(y, 'icon_gift', 'Bonus chest: finish all 3', sub, {
       text: d.chest ? 'Opened' : `+${ch.diamonds}`, gem: !d.chest, enabled: chestReady(s),
       onPress: () => claimChest(this.ctx.state) && this.ctx.save(),

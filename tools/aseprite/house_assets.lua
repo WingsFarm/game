@@ -56,7 +56,7 @@ return function(W)
     for x = 12, 24, 4 do c:vline(x, 3, 4, 'rust') end
     c:hline(8, 7, 18, 'rust')
   end)
-  add('house', 'house_wardrobe', 26, 42, nil, 'Wardrobe (tap: gifts and gear)', function(c)
+  add('house', 'house_wardrobe', 26, 42, nil, 'Wardrobe (tap: dress the crew, open gifts)', function(c)
     c:rect(0, 2, 26, 40, 'wood'); c:rect(0, 0, 26, 3, 'oak'); c:hline(0, 0, 26, 'honey')
     c:frame(2, 5, 10, 33, 'wood_md'); c:frame(14, 5, 10, 33, 'wood_md')
     c:rect(3, 6, 8, 31, 'oak'); c:rect(15, 6, 8, 31, 'oak')
@@ -92,7 +92,7 @@ return function(W)
     c:outline('ink')
   end)
 
-  -- Gift boxes (icons, 24px; shown big in the reveal) -------------------------------------------------
+  -- Gift box (icon, 24px; shown big in the reveal) and scraps -------------------------------------------
   local function giftBox(c, body, dark, ribbon, rdark)
     c:rect(3, 10, 18, 12, body); c:rect(2, 7, 20, 4, body); c:hline(2, 7, 20, ribbon)
     c:shade(dark, function(x, y) return (y >= 20) or (x >= 19 and y >= 7) end)
@@ -100,11 +100,14 @@ return function(W)
     c:disc(8.5, 5, 2.6, ribbon); c:disc(15.5, 5, 2.6, ribbon); c:px(8, 5, rdark); c:px(15, 5, rdark)
     c:px(11, 6, rdark); c:px(12, 6, rdark)
   end
-  icon('gift', 'gift_common', 'Common gift box (green)', function(c) giftBox(c, 'green', 'green_dk', 'paper', 'paper_dk') end)
-  icon('gift', 'gift_rare', 'Rare gift box (blue)', function(c) giftBox(c, 'blue', 'blue_dk', 'gold', 'orange') end)
-  icon('gift', 'gift_epic', 'Epic gift box (red with gold ribbon)', function(c)
-    giftBox(c, 'red', 'rust', 'gold', 'orange')
-    c:px(4, 13, 'paper_lt'); c:px(18, 16, 'paper_lt')
+  icon('gift', 'gift_box', 'Gift box (blue with a gold ribbon)', function(c)
+    giftBox(c, 'blue', 'blue_dk', 'gold', 'orange'); c:px(5, 13, 'blue_lt'); c:px(6, 12, 'blue_lt')
+  end)
+  icon('gift', 'gear_scraps', 'Scraps: cloth patches, a bolt and a strip of metal (duplicates turn into these)', function(c)
+    c:rect(3, 13, 9, 7, 'red'); c:hline(3, 13, 9, 'orange'); for x = 4, 10, 3 do c:vline(x, 14, 5, 'rust') end
+    c:rect(11, 10, 9, 6, 'blue'); c:hline(11, 10, 9, 'blue_lt'); c:vline(15, 11, 5, 'blue_dk')
+    c:rect(7, 5, 10, 3, 'steel'); c:hline(7, 7, 10, 'gray')
+    c:disc(17.5, 18.5, 2.6, 'gray_lt'); c:px(17, 18, 'gray_dk')
   end)
 
   -- Gear icons: 4 slots x 4 rarities (common gray, rare blue, epic red, legendary gold) -----------
@@ -148,21 +151,20 @@ return function(W)
     shirt(c, 'gold', 'orange', 'paper_lt'); c:vline(12, 7, 14, 'orange')
     c:px(10, 10, 'paper_lt'); c:px(10, 14, 'paper_lt'); c:px(14, 10, 'orange'); c:px(14, 14, 'orange')
   end)
-  -- Boots: work boots, rain boots, steel-toes, golden boots.
-  local function boots(c, body, dark, sole)
-    for _, x0 in ipairs({ 2, 13 }) do
-      c:rect(x0 + 2, 5, 6, 12, body); c:rect(x0, 15, 10, 4, body); c:hline(x0, 19, 10, sole); c:hline(x0, 20, 10, sole)
-      c:shade(dark, function(x, y) return x >= x0 + 6 and x < x0 + 10 and y >= 5 and y < 19 end)
-    end
+  -- Pants: work pants, denim jeans, padded trousers, golden trousers.
+  local function pants(c, body, dark, trim)
+    c:rect(5, 3, 14, 4, body); c:hline(5, 3, 14, trim); c:px(12, 5, trim)
+    c:rect(5, 7, 6, 15, body); c:rect(13, 7, 6, 15, body); c:rect(11, 7, 2, 3, body)
+    c:shade(dark, function(x, y) return (x >= 16 and x < 19) or (x >= 9 and x < 11 and y >= 7) end)
+    c:hline(5, 21, 6, dark); c:hline(13, 21, 6, dark)
   end
-  icon('gear', 'gear_boots_common', 'Work boots (common)', function(c) boots(c, 'wood', 'wood_md', 'wood_dk'); c:hline(4, 8, 6, 'honey'); c:hline(15, 8, 6, 'honey') end)
-  icon('gear', 'gear_boots_rare', 'Rain boots (rare)', function(c) boots(c, 'blue', 'blue_dk', 'gray_dk'); c:vline(5, 6, 9, 'blue_lt'); c:vline(16, 6, 9, 'blue_lt') end)
-  icon('gear', 'gear_boots_epic', 'Steel-toe boots (epic)', function(c)
-    boots(c, 'red', 'rust', 'gray_dk'); c:rect(2, 15, 4, 4, 'steel'); c:rect(13, 15, 4, 4, 'steel')
+  icon('gear', 'gear_pants_common', 'Work pants (common)', function(c) pants(c, 'honey', 'oak', 'wood_dk'); c:rect(14, 12, 3, 3, 'oak') end)
+  icon('gear', 'gear_pants_rare', 'Denim jeans (rare)', function(c) pants(c, 'blue', 'blue_dk', 'gold'); c:vline(7, 8, 12, 'blue_lt'); c:vline(15, 8, 12, 'blue_lt') end)
+  icon('gear', 'gear_pants_epic', 'Padded trousers (epic)', function(c)
+    pants(c, 'red', 'rust', 'gold'); for y = 10, 18, 4 do c:hline(5, y, 6, 'rust'); c:hline(13, y, 6, 'rust') end
   end)
-  icon('gear', 'gear_boots_legendary', 'Golden boots (legendary)', function(c)
-    boots(c, 'gold', 'orange', 'wood_dk'); c:px(5, 7, 'paper_lt'); c:px(16, 7, 'paper_lt')
-    c:rect(10, 2, 2, 2, 'paper_lt'); c:px(21, 3, 'paper_lt')
+  icon('gear', 'gear_pants_legendary', 'Golden trousers (legendary)', function(c)
+    pants(c, 'gold', 'orange', 'paper_lt'); c:px(7, 10, 'paper_lt'); c:px(14, 14, 'paper_lt'); c:rect(20, 3, 2, 2, 'paper_lt')
   end)
   -- Tool: axes in stone, iron, steel double-bit, gold.
   local function axe(c, head, hdark, handle, double)
@@ -185,18 +187,5 @@ return function(W)
   icon('gear', 'gear_tool_epic', 'Double-bit axe (epic)', function(c) axe(c, 'steel', 'gray', 'red', true) end)
   icon('gear', 'gear_tool_legendary', 'Golden axe (legendary)', function(c) axe(c, 'gold', 'orange', 'wood_dk', true) end)
 
-  -- Hats worn on the worker sprite (its own pixel size; the game places them on the head) --------
-  add('hat', 'hat_common', 12, 6, nil, 'Straw hat, worn', function(c)
-    c:hline(0, 5, 12, 'honey'); c:round(3, 0, 6, 5, 2, 'gold'); c:hline(3, 4, 6, 'rust'); c:outline('ink')
-  end)
-  add('hat', 'hat_rare', 10, 6, nil, 'Knit beanie, worn', function(c)
-    c:round(1, 1, 8, 5, 3, 'blue'); c:hline(1, 5, 8, 'blue_lt'); c:px(4, 0, 'paper'); c:px(5, 0, 'paper'); c:outline('ink')
-  end)
-  add('hat', 'hat_epic', 12, 6, nil, 'Ranger hat, worn', function(c)
-    c:hline(0, 5, 12, 'rust'); c:round(3, 0, 6, 5, 2, 'red'); c:hline(3, 4, 6, 'gold'); c:outline('ink')
-  end)
-  add('hat', 'hat_legendary', 10, 7, nil, 'Golden helmet, worn', function(c)
-    c:round(1, 1, 8, 6, 3, 'gold'); c:hline(0, 6, 10, 'orange'); c:vline(5, 0, 6, 'orange'); c:px(3, 2, 'paper_lt'); c:outline('ink')
-  end)
   return A
 end

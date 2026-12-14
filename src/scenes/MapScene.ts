@@ -8,6 +8,8 @@ import { playSfx } from '../platform/sound';
 import { SCREEN } from '../config/screens';
 import { RESOURCE_BY_ID } from '../config/resources';
 import { buildingAlerts } from '../core/alerts';
+import { wardrobeAlert } from '../core/gear';
+import { makeAlertDot } from '../render/ui/alertDot';
 import { canDeliver, cityProgress, urgentOrder, xpToNext } from '../core/city';
 import { goalText } from '../core/goals';
 import { stationsIn } from '../core/GameState';
@@ -93,6 +95,8 @@ interface Drop {
 export class MapScene extends ScreenScene {
   /** Street buildings as drawn (their stage can lag the state while a construction plays). */
   private blds: Record<string, StreetBuilding> = {};
+  /** Red dot over the House while the Wardrobe has better clothes for someone. */
+  private houseDot: Phaser.GameObjects.Container | null = null;
   /** Street lamps, one per gap between buildings (they slide when the street reflows). */
   private lamps: { post: Movable; glow: Phaser.GameObjects.Arc }[] = [];
   /** Buildings whose construction animation is running. */
@@ -395,7 +399,7 @@ export class MapScene extends ScreenScene {
     if (id !== HOME_ID) {
       b.icons = this.makeIcons(0, G - h - 6);
       for (const c of Object.values(b.icons)) put(c, w / 2);
-    }
+    } else this.houseDot = put(makeAlertDot(this, 0, G - h - 4, 9), w / 2 + 12);
     return b;
   }
 
@@ -718,7 +722,8 @@ export class MapScene extends ScreenScene {
 
     this.refreshGiant(night);
 
-    // Status bubbles, warehouse ETA, day card.
+    // Status bubbles, warehouse ETA, day card. The House: red dot when the Wardrobe has better clothes.
+    this.houseDot?.setVisible(wardrobeAlert(state));
     for (const { id, icons } of Object.values(this.blds)) {
       if (!icons) continue;
       const a = buildingAlerts(state, id);

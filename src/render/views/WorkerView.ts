@@ -5,8 +5,6 @@ import { GENERALIST_COLOR, ROLE_BY_ID } from '../../config/roles';
 import { chopMult, roleMult, workerSpeed } from '../../core/stats';
 import { GameState, Phase, WorkerState } from '../../core/types';
 import { createVisual, VisualObject } from '../shapes';
-import { GEAR_BY_ID } from '../../config/gear';
-import { HOUSE_ATLAS, useHouseArt } from '../ui/skin';
 import { CHAR_ANIMS, CHAR_ORIGIN_Y, CharAction, charAnimKey, charTexture, lookSpec, useChars } from '../characters';
 import { CartSprite, loadFrames } from './CartView';
 import { FOREST } from '../../config/layout';
@@ -23,10 +21,6 @@ const CHOP_FRAMES: [number, number][] = [
   [1, 2],
 ];
 import { COLORS, TASK_ANIM, WORKER_HEIGHT, WorkerAction, workerAnim, workerLook, workerVisual } from '../visuals';
-
-/** Hat placement on the worker sprite (sprite px): height of the head top above the feet, forward shift. */
-const HAT_Y = 22;
-const HAT_DX = 0;
 
 /** Where a screen scene wants a worker drawn. snap = follow exactly (map); otherwise the view walks there. */
 export interface WorkerSpot {
@@ -55,8 +49,6 @@ export class WorkerView {
   private marker: Phaser.GameObjects.Rectangle;
   /** Small colored item above the head while carrying. */
   private item: Phaser.GameObjects.Rectangle;
-  /** Worn hat (gear), drawn on the head. */
-  private hat: Phaser.GameObjects.Image | null = null;
   private look: number;
   /** Modular character texture (chars kit) in use, or '' with the old PixelLab sheet. */
   private texKey = '';
@@ -75,7 +67,6 @@ export class WorkerView {
       : createVisual(scene, workerVisual(), 0, 0).setDepth(5).setScale(scale);
     this.marker = scene.add.rectangle(0, 0, 8 * scale, 2 * scale, GENERALIST_COLOR).setOrigin(0.5, 0).setDepth(5);
     this.item = scene.add.rectangle(0, 0, 4 * scale, 4 * scale, 0xffffff).setStrokeStyle(1, COLORS.outline).setDepth(6).setVisible(false);
-    if (useHouseArt(scene)) this.hat = scene.add.image(0, 0, HOUSE_ATLAS.key, 'hat_common').setOrigin(0.5, 1).setScale(scale).setDepth(5.5).setVisible(false);
   }
 
   place(x: number, y: number) {
@@ -105,13 +96,6 @@ export class WorkerView {
     this.body.setPosition(x, y);
     if (this.body instanceof Phaser.GameObjects.Sprite) this.animate(state, w, this.body, moving);
     this.marker.setPosition(x, y + 1).setFillStyle(w.role ? ROLE_BY_ID[w.role].color : GENERALIST_COLOR);
-    const hatId = w.gear?.hat;
-    const worn = hatId ? GEAR_BY_ID[hatId]?.worn : undefined;
-    if (this.hat) {
-      this.hat.setVisible(!!worn);
-      // Head top is HAT_Y sprite px above the feet; the face sits slightly forward of center.
-      if (worn) this.hat.setFrame(worn).setFlipX(this.facing < 0).setPosition(x + this.facing * HAT_DX * this.scale, y - HAT_Y * this.scale);
-    }
     // Pushing the cart (out to the Sawmill or back): it rolls ahead of them.
     const pushing = w.task?.kind === 'cart' && w.task.leg !== 'fetch';
     if (pushing && !this.cart) this.cart = new CartSprite(this.body.scene, this.scale, 5.3);
@@ -132,8 +116,8 @@ export class WorkerView {
     const action = moving ? (w.carrying ? 'carry' : 'walk') : actionFor(w);
     let key = workerAnim(this.look, action);
     if (this.chars && w.look) {
-      // Recompose when the role (tool) or a worn gear hat changes; cached per look.
-      const tex = charTexture(sprite.scene, lookSpec(w.look, w.role, !!w.gear?.hat));
+      // Recompose when the role (tool) or the worn gear changes; cached per look + gear.
+      const tex = charTexture(sprite.scene, lookSpec(w.look, w.role, w.gear));
       if (tex !== this.texKey) {
         this.texKey = tex;
         sprite.setTexture(tex, 0);
@@ -160,7 +144,6 @@ export class WorkerView {
 
   destroy() {
     this.cart?.destroy();
-    this.hat?.destroy();
     this.body.destroy();
     this.marker.destroy();
     this.item.destroy();

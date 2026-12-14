@@ -187,6 +187,25 @@ return function(W)
     forFrames(c, function(o, p, _, y) o.rect(p.fh[1], p.fh[2] + y, 2, 2, 'skin'); o.px(p.fh[1] + 1, p.fh[2] + y + 1, 'skin_dk') end)
   end)
 
+  -- Gear trousers: the body strip's legs and hips again (no boots) in the gray template, so worn pants
+  -- can be any color. Drawn right over the body strip.
+  add('char_pants', 'Worn gear trousers over the legs and hips (gray template)', function(c)
+    forFrames(c, function(o, p, up, y)
+      local L = p.legs
+      for _, lg in ipairs({ { 13, L[1], L[2] }, { 16, L[3], L[4] } }) do
+        local hipX, footDx, lift = lg[1], lg[2], lg[3]
+        local top, bottom = 22 + y, 26 - lift + y
+        for r = top, bottom do
+          local t = (r - top) / math.max(1, bottom - top)
+          local x = hipX + math.floor(footDx * t + 0.5)
+          o.rect(x, r, 3, 1, 'gray'); o.px(x, r, 'gray_dk')
+          if r == top + 1 then o.px(x + 1, r, 'gray_lt') end
+        end
+      end
+      o.rect(12, 22 + y, 8, 1, 'gray')
+    end)
+  end)
+
   -- Plaid overlay: dark checks on the shirt pixels of the body strip (the owner's flannel).
   add('char_plaid', 'Plaid checks on the shirt (owner flannel), shirt template', function(c)
     local body = lib.canvas(CELL * N, CELL)
@@ -265,8 +284,15 @@ return function(W)
       o.rect(hx - 2, hy, 13, 1, 'wood_dk'); o.rect(hx - 1, hy, 11, 1, 'wood_md'); o.px(hx - 2, hy - 1, 'wood_md'); o.px(hx + 10, hy - 1, 'wood_md')
     end,
   }
-  local HAT_DESC = { cap = 'Cap with a front brim (gray template)', beanie = 'Knit beanie with a pompom (gray template)', hardhat = 'Hard hat (fixed yellow)', felt = "Owner's felt hat with a red band (fixed)" }
-  for _, id in ipairs({ 'cap', 'beanie', 'hardhat', 'felt' }) do
+  -- Gear helmet (legendary hat): domed helmet, rim, red crest. Gray template (the game makes it gold).
+  HATS.helmet = function(o, hx, hy)
+    o.rect(hx + 1, hy - 4, 6, 1, 'gray'); o.rect(hx, hy - 3, 8, 3, 'gray')
+    o.rect(hx + 2, hy - 4, 2, 1, 'gray_lt'); o.px(hx + 1, hy - 3, 'gray_lt'); o.px(hx + 6, hy - 2, 'gray_dk')
+    o.rect(hx - 1, hy, 10, 1, 'gray_dk')
+    o.rect(hx + 2, hy - 6, 4, 2, 'red'); o.px(hx + 1, hy - 5, 'red'); o.px(hx + 3, hy - 6, 'orange')
+  end
+  local HAT_DESC = { cap = 'Cap with a front brim (gray template)', beanie = 'Knit beanie with a pompom (gray template)', hardhat = 'Hard hat (fixed yellow)', felt = "Owner's felt hat with a red band (fixed; gear hats swap its wood ramp)", helmet = 'Gear helmet with a red crest (gray template)' }
+  for _, id in ipairs({ 'cap', 'beanie', 'hardhat', 'felt', 'helmet' }) do
     add('char_hat_' .. id, 'Hat: ' .. HAT_DESC[id], function(c)
       forFrames(c, function(o, p) local hx, hy = headAt(p); HATS[id](o, hx, hy) end)
     end)

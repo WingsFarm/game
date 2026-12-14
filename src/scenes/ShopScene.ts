@@ -10,6 +10,7 @@ import { GameState } from '../core/types';
 import { ads } from '../platform/ads';
 import { purchases } from '../platform/purchases';
 import { CardListScene, fmt } from './CardListScene';
+import { HOUSE_OPEN } from './house/ModalKit';
 
 type Tab = 'upgrades' | 'diamonds';
 
@@ -100,9 +101,12 @@ export class ShopScene extends CardListScene<Tab> {
     });
     y = this.section(y, 'Time warp');
     for (const w of BALANCE.diamonds.warps) y = this.warpCard(y, s, w.hours, w.cost);
-    y = this.section(y, 'Gift boxes');
-    y = this.card(y, 'icon_gift', 'Worker gear gifts', 'Hats, shirts, boots, axes: open them in the House', {
-      text: 'House', enabled: true, style: 'secondary', onPress: () => this.goTo('house'),
+    y = this.section(y, 'Gifts');
+    y = this.card(y, 'icon_gift', s.meta.gifts.free > 0 ? `Gifts: ${s.meta.gifts.free} free` : 'Gifts for the crew', `Hats, shirts, pants, tools. ${BALANCE.gifts.price} each, ${BALANCE.gifts.pack.count} for ${BALANCE.gifts.pack.price}`, {
+      text: 'Open', enabled: true, style: s.meta.gifts.free > 0 ? 'primary' : 'secondary', onPress: () => {
+        this.registry.set(HOUSE_OPEN, 'gifts');
+        this.goTo('house');
+      },
     });
     y = this.section(y, purchases.isMock ? 'Diamond packs (test store, no payment)' : 'Diamond packs');
     for (const p of BALANCE.diamonds.packs) y = this.packCard(y, p.id, p.diamonds, p.price);

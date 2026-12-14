@@ -144,6 +144,24 @@ function migrate(saved: Partial<GameState>): GameState {
     if (plotId !== undefined && !plotIds.has(plotId)) Object.assign(w, { task: null, phase: Phase.IDLE, carrying: null, timer: 0 });
   }
   applyRoles(state);
+  // Wardrobe rework: boots became pants, the three gift boxes one gift (free gifts were counted per box),
+  // and duplicates now give scraps.
+  const gear = state.meta.gear as Record<string, number>;
+  for (const id of Object.keys(gear)) {
+    if (!id.startsWith('boots_')) continue;
+    gear[id.replace('boots_', 'pants_')] = Math.max(gear[id.replace('boots_', 'pants_')] ?? 0, gear[id]);
+    delete gear[id];
+  }
+  for (const w of state.workers) {
+    const g = w.gear as Record<string, string> | undefined;
+    if (g?.boots) {
+      g.pants = g.boots.replace('boots_', 'pants_');
+      delete g.boots;
+    }
+  }
+  const free = state.meta.gifts.free as unknown;
+  if (typeof free !== 'number') state.meta.gifts.free = free && typeof free === 'object' ? Object.values(free as Record<string, number>).reduce((a, b) => a + (b || 0), 0) : 0;
+  state.meta.scraps = Number(state.meta.scraps) || 0;
   // Beds (house update): every existing worker keeps a bed.
   state.house.beds = Math.max(state.house.beds, state.workers.length);
   return state;

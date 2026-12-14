@@ -127,7 +127,7 @@ export function claimChest(s: GameState): boolean {
   if (!chestReady(s)) return false;
   s.meta.missions.daily.chest = true;
   grantDiamonds(s, M.daily.chest.diamonds, 'mission_chest');
-  grantFreeGift(s, M.daily.chest.gift);
+  grantFreeGift(s, M.daily.chest.gifts);
   emitGameEvent('mission_claimed', { type: 'daily', id: 'chest', reward: M.daily.chest.diamonds });
   return true;
 }

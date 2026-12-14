@@ -279,7 +279,7 @@ export const BALANCE = {
    * target = round(base x (1 + stageScale x stage)).
    */
   missions: {
-    daily: { count: 3, reward: 3, chest: { diamonds: 6, gift: 'common' as const } },
+    daily: { count: 3, reward: 3, chest: { diamonds: 6, gifts: 1 } },
     weekly: { count: 5, reward: 10 },
     /** Milestone reward per size. */
     milestone: { small: 2, medium: 4, large: 8, huge: 15 },
@@ -312,10 +312,7 @@ export const BALANCE = {
   },
 
   /**
-   * House and gear. Beds cap the crew: hiring needs a free bed (addBed upgrade, up to maxBeds).
-   * Gifts: every pity.rare-th gift is at least rare, every pity.epic-th at least epic (counters reset
-   * when that rarity drops anyway). Duplicates level an item up to maxLevel (+levelBonus of its value
-   * per level), then pay RARITIES[].dupRefund diamonds.
+   * House. Beds cap the crew: hiring needs a free bed (addBed upgrade, up to maxBeds).
    */
   house: { startBeds: 2, maxBeds: 12 },
 
@@ -333,7 +330,42 @@ export const BALANCE = {
     boost: { mult: 2, birdSeconds: 600, adSeconds: 3600, birdChance: 0.12 },
     expectedDps: { oak: 2.2, birch: 6, cherry: 15, maple: 30, bolt: 115, slime: 155 } as Record<string, number>,
   },
-  gear: { maxLevel: 5, levelBonus: 0.25, pity: { rare: 10, epic: 40 } },
+  /**
+   * Worker clothing (config/gear.ts). One copy per item: a duplicate from a gift turns into
+   * dupScraps[rarity] scraps. Upgrading an item from level L to L + 1 costs upgradeScraps[rarity] x L
+   * scraps, up to maxLevel; each level adds levelBonus of the item's base value.
+   */
+  gear: {
+    maxLevel: 5,
+    levelBonus: 0.25,
+    dupScraps: { common: 5, rare: 12, epic: 30, legendary: 75 },
+    upgradeScraps: { common: 4, rare: 10, epic: 25, legendary: 60 },
+  },
+
+  /**
+   * Gifts: one kind of box. price diamonds each, or pack.count for pack.price. Every levelEvery gifts
+   * opened (5..10, clamped) the Gift Level rises (up to odds.length) and its odds row applies
+   * (relative weights, common / rare / epic / legendary). Pity: every pity.rare-th gift is at least
+   * rare, every pity.epic-th at least epic (the counters reset when that rarity drops anyway).
+   */
+  gifts: {
+    price: 15,
+    pack: { count: 5, price: 60 },
+    levelEvery: 7,
+    odds: [
+      [78, 18, 3.5, 0.5],
+      [74, 21, 4.3, 0.7],
+      [70, 24, 5, 1],
+      [66, 26.5, 6, 1.5],
+      [62, 29, 7, 2],
+      [58, 31, 8.5, 2.5],
+      [54, 33, 10, 3],
+      [50, 35, 11.5, 3.5],
+      [46, 37, 13, 4],
+      [42, 38, 15, 5],
+    ] as [number, number, number, number][],
+    pity: { rare: 10, epic: 40 },
+  },
 
   /**
    * A bird crosses the screen every minInterval..maxInterval seconds (flyTime to cross). Tap it: it drops
