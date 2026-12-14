@@ -6,7 +6,8 @@ import { addItems } from '../GameState';
 import { addStock, kindOf, kindStock, stockOf, storageCap } from '../storage';
 import { currentRecipe, incomingTo, outputNeed, stationStatus, trayCap, trayOf } from './stationSystem';
 import { lyingLog } from './treeSystem';
-import { loadCart } from './cartSystem';
+import { haulerAvailable, loadCart } from './cartSystem';
+import { slowLoad } from './cartLoading';
 import { GameState, Phase, Source } from '../types';
 
 /**
@@ -183,9 +184,16 @@ export function fillTrays(state: GameState, resource: string, n: number): number
 
 /**
  * Logs on the forest floor roll into the cart on their own BALANCE.forest.autoCollect seconds after
- * they land (a tap is sooner). While the cart is full or away they wait on the ground.
+ * they land, while a worker who hauls is around; with nobody who hauls, one at a time every
+ * cartLoadTime seconds (cartLoading.slowLoad). While the cart is full or away they wait on the ground.
  */
 export function autoCollectLogs(state: GameState, dt: number) {
+  if (!haulerAvailable(state)) {
+    for (const plot of state.plots) plot.collectIn = 0;
+    slowLoad(state, dt);
+    return;
+  }
+  delete state.cart.loadLeft;
   for (const plot of state.plots) {
     if (plot.logs <= 0) {
       plot.collectIn = 0;

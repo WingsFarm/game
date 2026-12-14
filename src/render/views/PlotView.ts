@@ -1,4 +1,5 @@
 import { anchor } from '../anchors';
+import { BALANCE } from '../../config/balance';
 import Phaser from 'phaser';
 import { INSIDE_SCALE, PLOT_SLOTS, TREE_SCALE } from '../../config/layout';
 import { GROWN, STUMP, TREE_LIST, TREE_STAGES, TREES } from '../../config/trees';
@@ -9,6 +10,7 @@ import { playSfx } from '../../platform/sound';
 import { createGroup } from '../shapes';
 import { createText, UIText } from '../text';
 import { onTap } from '../ui/input';
+import { UpgradeTag } from '../ui/UpgradeTag';
 import { resourceIcon } from '../ui/rows';
 import { icon, PROPS_ATLAS, useProps } from '../ui/skin';
 import { COLORS, FALLEN_VISUAL, FOREST_ART, STUMP_VISUAL, TREE_ART, TREE_VISUALS } from '../visuals';
@@ -41,6 +43,10 @@ export interface PlotHooks {
   flyLogs(x: number, y: number, frame: string, n: number): void;
   /** Seconds of growth one tap skips (for the floating "-1s"). */
   growSeconds(): number;
+  /** Tap on the logs lying here: into the cart sooner ('skip' = wait shortened, 'load' = one went in). */
+  tapLogs(plotId: number): 'skip' | 'load' | null;
+  /** The ⬆ beside the plot: tree upgrades sheet. */
+  openUpgrades(): void;
 }
 
 /** Tree id whose logs are `res` (for the lying-log sprite). */
@@ -60,6 +66,9 @@ export class PlotView {
   private shownLogs = 0;
   private bar: ProgressBar;
   private hit: Phaser.GameObjects.Zone;
+  /** Tap target over the lying logs (above the tree's): they go into the cart sooner. */
+  private logsHit: Phaser.GameObjects.Zone;
+  private up: UpgradeTag;
   private stake: Phaser.GameObjects.Container;
   private stakeKey = '';
   private stakeHit: Phaser.GameObjects.Zone;
@@ -96,6 +105,10 @@ export class PlotView {
     this.bar = new ProgressBar(scene, 36, 3);
     this.hit = anchor(`plot:${plot.id}`, scene.add.zone(this.x, this.y - 46, 76, 104).setDepth(this.depth));
     onTap(this.hit, () => this.showTap(plot, hooks.tap(plot.id)));
+    this.logsHit = scene.add.zone(this.x + PLOT_LOGS_DX - 1, this.y - 14, 34, 44).setDepth(this.depth + 0.45);
+    onTap(this.logsHit, () => this.logsTapped(hooks.tapLogs(plot.id)));
+    // Right of the progress bar, under the logs.
+    this.up = new UpgradeTag(scene, this.x + 32, this.y + 11, this.depth + 0.5, hooks.openUpgrades);
     this.stake = scene.add.container(this.x + STAKE_DX, this.y + 2).setDepth(this.depth - 0.15).setVisible(false);
     this.stakeHit = scene.add.zone(this.x + STAKE_DX, this.y - 16, 44, 44).setDepth(this.depth + 0.5);
     onTap(this.stakeHit, () => this.stake.visible && hooks.open(plot.id));
@@ -118,7 +131,8 @@ export class PlotView {
     if (result === 'full') this.note(plot.logs > 0 ? 'Wait for the cart' : 'Warehouse full');
   }
 
-  update(plot: PlotState, showStake: boolean) {
+  update(plot: PlotState, showStake: boolean, upgradeBadge = false) {
+    this.up.setBadge(upgradeBadge);
     if (this.shownFalls !== null && plot.falls > this.shownFalls) this.playFall(plot);
     this.shownFalls = plot.falls;
 
@@ -166,6 +180,7 @@ export class PlotView {
       img.setVisible(i < n);
       if (i < n && frame && img instanceof Phaser.GameObjects.Image && img.frame.name !== frame) img.setFrame(frame);
     });
+    if (this.logsHit.input) this.logsHit.input.enabled = n > 0;
     this.logCount
       .setVisible(n > LOGS_SHOWN)
       .setText(String(n))
@@ -185,6 +200,24 @@ export class PlotView {
     if (this.props) this.stake.add(s.add.image(0, 0, PROPS_ATLAS.key, FOREST_ART.stake).setOrigin(0.5, 1).setScale(S));
     else this.stake.add(s.add.rectangle(0, 0, 22, 30, 0xf3e2bd).setOrigin(0.5, 1));
     this.stake.add(icon(s, -1, -22, TREE_ART[next]?.icon ?? resourceIcon(TREES[next].log)));
+  }
+
+  /** Feedback for a tap on the lying logs: "-2s" (wait shortened) or a hop (one went in). */
+  private logsTapped(r: 'skip' | 'load' | null) {
+    const s = this.scene;
+    if (!r) {
+      this.note(this.shownLogs > 0 ? 'Cart is full' : '');
+      return;
+    }
+    playSfx(r === 'load' ? 'collect' : 'click', r === 'load' ? undefined : { rate: 1.4 });
+    if (r === 'skip') skipPop(s, this.x + PLOT_LOGS_DX, this.y - 8 - Math.min(this.shownLogs, LOGS_SHOWN) * 7);
+    // The stack jumps a little under the tap.
+    const shown = this.logs.filter((l) => l.visible);
+    s.tweens.killTweensOf(shown);
+    shown.forEach((l, i) => {
+      l.y = this.y + 2 - i * 7;
+      s.tweens.add({ targets: l, y: l.y - 3, duration: 70, yoyo: true, ease: 'Quad.easeOut' });
+    });
   }
 
   /** Pixel-art tree / stump from TREE_ART, or the placeholder shapes. */
@@ -295,6 +328,7 @@ export class PlotView {
   }
 
   private note(text: string) {
+    if (!text) return;
     const t = createText(this.scene, this.x, this.y - 104, text, COLORS.full).setOrigin(0.5, 1).setDepth(20);
     this.scene.tweens.add({ targets: t, y: t.y - 12, alpha: 0, duration: 900, onComplete: () => t.destroy() });
   }
@@ -328,7 +362,15 @@ export class PlotView {
     this.logCount.destroy();
     this.bar.destroy();
     this.hit.destroy();
+    this.logsHit.destroy();
+    this.up.destroy();
     this.stake.destroy();
     this.stakeHit.destroy();
   }
+}
+
+/** Floating "-2s" (BALANCE.forest.tapSkip) where logs or the cart were tapped. */
+export function skipPop(scene: Phaser.Scene, x: number, y: number) {
+  const t = createText(scene, x, y, `-${BALANCE.forest.tapSkip}s`, '#9fd3f5').setOrigin(0.5, 1).setDepth(20);
+  scene.tweens.add({ targets: t, y: y - 16, alpha: 0, duration: 650, ease: 'Quad.easeOut', onComplete: () => t.destroy() });
 }

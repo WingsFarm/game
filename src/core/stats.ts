@@ -26,6 +26,12 @@ export const carryCapacity = (s: GameState) => BALANCE.worker.capacity + sumEffe
 /** Logs the Forest cart holds before it is pushed to the Sawmill. */
 export const cartCapacity = (s: GameState) => Math.round(BALANCE.cart.capacity + sumEffect(s, (e) => e.type === 'cartSize'));
 
+/** Push speed multiplier of the Forest cart (Greased Wheels). */
+export const cartSpeedMult = (s: GameState) => 1 + sumEffect(s, (e) => e.type === 'cartSpeed');
+/** Seconds per log going into the cart while nobody hauls (Quick Loading; faster in the tutorial). */
+export const cartLoadTime = (s: GameState) =>
+  (BALANCE.forest.loadTime * Math.max(0.3, 1 - sumEffect(s, (e) => e.type === 'cartLoadTime'))) / tutorialGrowth(s);
+
 export const growthMult = (s: GameState) => 1 + sumEffect(s, (e) => e.type === 'growthSpeed');
 /** Extra regrow speed while the first-time tutorial runs (trees and watering taps only, not stats shown). */
 export const tutorialGrowth = (s: GameState) => (s.meta.tutorial.done ? 1 : BALANCE.tutorial.growth);

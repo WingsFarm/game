@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
 import { CHAR_ANIMS, CHAR_ORIGIN_Y, CharAction, charAnimKey, charTexture, OWNER_SPEC, useChars } from '../characters';
 
-/** One axe swing, seconds; the axe lands at HIT_AT of it. */
+/** One unhurried axe swing, seconds; the axe lands at HIT_AT of it. Fast tapping shortens it (MIN_SWING). */
 export const SWING_SECONDS = 1;
+const MIN_SWING = 0.22;
 const HIT_AT = 0.5;
 /** Chop strip frames by swing progress: ready, wind-up, overhead, (hit) strike, follow-through, ready. */
 const SWING_FRAMES: [number, number][] = [
@@ -22,6 +23,8 @@ interface Swing {
   y: number;
   face: number;
   onHit: () => void;
+  /** Length of this swing, seconds. */
+  dur: number;
 }
 
 /**
@@ -43,11 +46,13 @@ export class OwnerView {
   /** Stroll mode: wander between these x (null = stand still). */
   private strollRange: [number, number] | null = null;
   private pause = 1;
-  /** Timed axe swing in progress (seconds in), its hit callback, and at most one waiting swing. */
+  /** Timed axe swing in progress (seconds in) and its hit callback. */
   private swingT = -1;
   private current: Swing | null = null;
-  private queued: Swing | null = null;
   private hitDone = false;
+  /** Scene time (s) of the last swing request: the gap between taps sets the next swing's length. */
+  private lastTap = -Infinity;
+  private clock = 0;
   /** Watering seconds left (texture with the can). */
   private waterLeft = 0;
   private canTex = '';
@@ -110,17 +115,20 @@ export class OwnerView {
   }
 
   /**
-   * A full axe swing (SWING_SECONDS): wind-up, the hit (onHit runs then), follow-through. Tapping
-   * during a swing queues one more (at most one); further taps are dropped. Returns false if dropped.
+   * One tap = one axe swing = one hit (onHit runs when the axe lands). The swing lasts as long as the
+   * gap since the previous tap (SWING_SECONDS at most, MIN_SWING at least), so fast tapping swings
+   * fast. A tap during a swing cuts it short: its hit lands at once if it hadn't yet, then the next
+   * swing starts. No tap is ever dropped.
    */
   swing(x: number, y: number, face: number, onHit: () => void): boolean {
-    const sw = { x, y, face, onHit };
-    if (this.swingT >= 0) {
-      if (this.queued) return false;
-      this.queued = sw;
-      return true;
+    const gap = this.clock - this.lastTap;
+    this.lastTap = this.clock;
+    const dur = Phaser.Math.Clamp(gap * 0.9, MIN_SWING, SWING_SECONDS);
+    if (this.swingT >= 0 && !this.hitDone) {
+      this.hitDone = true;
+      this.current?.onHit();
     }
-    this.startSwing(sw);
+    this.startSwing({ x, y, face, onHit, dur });
     return true;
   }
 
@@ -184,26 +192,23 @@ export class OwnerView {
   }
 
   update(dt: number) {
+    this.clock += dt;
     if (!this.sprite) return;
     if (this.swingT >= 0) {
       this.swingT += dt;
-      const p = this.swingT / SWING_SECONDS;
+      const dur = this.current?.dur ?? SWING_SECONDS;
+      const p = this.swingT / dur;
       if (!this.hitDone && p >= HIT_AT) {
         this.hitDone = true;
         this.current?.onHit();
       }
       if (p >= 1) {
-        const next = this.queued;
-        this.queued = null;
-        if (next) this.startSwing(next);
-        else {
-          this.swingT = -1;
-          this.current = null;
-          this.play('idle');
-        }
+        this.swingT = -1;
+        this.current = null;
+        this.play('idle');
       }
       if (this.swingT >= 0) {
-        const q = this.swingT / SWING_SECONDS;
+        const q = this.swingT / dur;
         const k = SWING_FRAMES.find(([end]) => q < end)?.[1] ?? 0;
         this.sprite.setFrame(CHAR_ANIMS.chop.start + k);
       }

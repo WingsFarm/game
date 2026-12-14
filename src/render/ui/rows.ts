@@ -9,7 +9,7 @@ import { stationSpeed } from '../../core/stats';
 import { currentRecipe } from '../../core/systems/stationSystem';
 import { sellableNow } from '../../core/systems/truckSystem';
 import { anchor } from '../anchors';
-import { autoSellOn, isFurniture, sellPrice } from '../../core/prices';
+import { autoSellOn, basePrice, isFurniture, sellPrice } from '../../core/prices';
 import { stockOf } from '../../core/storage';
 import { isRecipeLocked, isTreeLocked, recipeCityLevel, recipeInputsMissing, recipeNeedsCity, recipeUnlock, treeUnlock } from '../../core/unlocks';
 import { plannedTree } from '../../core/systems/treeSystem';
@@ -302,7 +302,7 @@ export function recipeListRow(
 ): Row {
   const art = useArt(scene);
   const H = art ? 44 : 38;
-  const bw = 66;
+  const bw = 72;
   const bh = SCREEN.button.h;
   const unlock = recipeUnlock(r.id);
   const line = scene.add.rectangle(PAD, y + H - 1, w - PAD * 2, 1, 0x000000, 0.18).setOrigin(0, 0);
@@ -469,7 +469,8 @@ export function treeListRow(scene: Phaser.Scene, y: number, w: number, plotId: n
   const textX = art ? PAD + 40 : PAD + 2;
   const grow = tree.growTimes.reduce((a, b) => a + b, 0);
   const name = createText(scene, textX, y + (art ? 4 : 5), tree.name);
-  const info = createText(scene, textX + name.width + 6, y + (art ? 4 : 7), `${grow}s · ${tree.logs} logs`, COLORS.muted, 9);
+  // Grow time, logs per tree, and what a log of it sells for (the truck's base price).
+  const info = createText(scene, textX + name.width + 6, y + (art ? 4 : 7), `${grow}s · ${tree.logs} logs · ${fmtPrice(basePrice(tree.log))}c each`, COLORS.muted, 9);
   const desc = createText(scene, textX, y + (art ? 22 : 21), tree.desc, COLORS.muted, 9);
   const extra: Phaser.GameObjects.GameObject[] = [];
   const dim: { setAlpha(a: number): unknown }[] = [desc];
@@ -506,7 +507,7 @@ export function treeListRow(scene: Phaser.Scene, y: number, w: number, plotId: n
       }
       const planned = plannedTree(plot) === tree.id;
       // KEEP: the tree on the plot now, while another one is planned (tap = cancel the switch).
-      const label = planned ? (plot.tree === tree.id ? 'GROWING' : 'NEXT') : plot.tree === tree.id ? 'KEEP' : 'PLANT';
+      const label = planned ? (plot.tree === tree.id ? 'Growing' : 'Next') : plot.tree === tree.id ? 'Keep' : 'Plant this';
       button.label.setText(label);
       button.setStyle(planned ? 'active' : 'secondary').setEnabled(true);
     },

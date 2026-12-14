@@ -15,7 +15,7 @@ import { updateGoals } from './goals';
 import { dateKey } from './meta';
 import { critAverage, critChance, offlineEfficiency, offlineMaxSeconds, overnightBonusShare } from './modifiers';
 import { sellPrice } from './prices';
-import { cartCapacity, chopMult, growthMult, roleMult, stationSpeed, tripCapacity, truckLoad, workerSpeed } from './stats';
+import { cartCapacity, cartLoadTime, chopMult, growthMult, roleMult, stationSpeed, tripCapacity, truckLoad, workerSpeed } from './stats';
 import { kindCap, kindOf } from './storage';
 import { mapDoorX } from './street';
 import { CART_BUILDING, CART_DEST, cartDropSpot, cartHomeSpot, pushSpeed } from './systems/cartSystem';
@@ -194,7 +194,8 @@ export function offlineRates(state: GameState): OfflineRates {
   // Seconds a generalist walks to the Forest for a task: part of the way from the warehouse.
   const forestWalk = (BALANCE.offline.forestWalk * pathDistance(state, STORAGE_ID, WAREHOUSE.dropX, CART_BUILDING, cartHomeSpot())) / speed;
   const cartCost = cartTrip(state) / Math.max(1, cartCapacity(state)); // worker-seconds per log
-  const ownerCart = cartCapacity(state) / (cartTrip(state) + BALANCE.cart.ownerDelay); // logs/s the owner pushes
+  // Logs/s the owner pushes; with nobody who hauls, logs only go in one per cartLoadTime.
+  const ownerCart = Math.min(cartCapacity(state) / (cartTrip(state) + BALANCE.cart.ownerDelay), 1 / cartLoadTime(state));
   /** Generalist time the forest takes for these logs per second (Infinity: can't be done). */
   const forestTime = (logs: Bag) => {
     let effort = 0;

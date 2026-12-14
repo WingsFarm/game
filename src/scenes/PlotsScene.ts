@@ -22,7 +22,9 @@ import { BushView } from '../render/views/BonusBush';
 import { HomeCartView } from '../render/views/CartView';
 import { GROWN } from '../config/trees';
 import { canFell } from '../core/systems/treeSystem';
-import { cartRoom } from '../core/systems/cartSystem';
+import { tapLoad } from '../core/systems/cartLoading';
+import { count } from '../core/counters';
+import { elementBadge } from '../core/elementUpgrades';
 import { productionBlocked } from '../core/storage';
 import { PlotTap } from '../core/actions';
 import { anchor } from '../render/anchors';
@@ -73,6 +75,8 @@ export class PlotsScene extends ScreenScene {
   /** The owner: pops up at the tree the player taps and swings; leaves a while after the last tap. */
   private owner: OwnerView | null = null;
   private ownerIdle = 0;
+  /** Scene time a watering stream runs until (see pour). */
+  private pourUntil = 0;
 
   constructor(private building: string) {
     super(building);
@@ -104,7 +108,7 @@ export class PlotsScene extends ScreenScene {
     if (this.building === 'forest') this.bonusBush = new BushView(this, this.ctx, 'forest', 186, FOREST.frontY + 40);
     const trees = treesFor(this.building);
     this.pile = new LogPileView(this, trees);
-    if (this.building === 'forest') this.cart = new HomeCartView(this, S);
+    if (this.building === 'forest') this.cart = new HomeCartView(this, S, { openUpgrades: () => this.game.events.emit('ui:elementUpgrades', 'forest', 'cart') });
 
     this.owner = new OwnerView(this, 0, 0, S, 5.1).setVisible(false);
 
@@ -225,6 +229,7 @@ export class PlotsScene extends ScreenScene {
     this.bonusBush?.update();
     const showStake = treesFor(this.building).filter((t) => !isTreeLocked(state, t.id)).length > 1;
     const alive = new Set<number>();
+    const badge = elementBadge(state, 'plot');
     for (const plot of state.plots) {
       if (TREES[plot.tree].building !== this.building) continue;
       alive.add(plot.id);
@@ -234,11 +239,13 @@ export class PlotsScene extends ScreenScene {
           tap: (id) => this.playerTap(id),
           open: (id) => this.game.events.emit('ui:plot', id),
           flyLogs: (x, y, frame, n) => this.flyLogs(x, y, frame, n),
+          tapLogs: (id) => this.tapLogs(id),
+          openUpgrades: () => this.game.events.emit('ui:elementUpgrades', this.building, 'plot'),
           growSeconds: () => growPerTap(state),
         });
         this.plotViews.set(plot.id, view);
       }
-      view.update(plot, showStake);
+      view.update(plot, showStake, badge);
     }
     for (const [id, view] of this.plotViews) {
       if (!alive.has(id)) {
@@ -253,9 +260,9 @@ export class PlotsScene extends ScreenScene {
   }
 
   /**
-   * The player taps a plot. Logs lying there go into the cart at once. A grown tree gets a real axe
-   * swing from the owner (about a second, at most one more queued): the chop lands when the axe does.
-   * A stump or a sapling gets watered: the owner tips a watering can over it.
+   * The player taps a plot's tree (its lying logs have their own tap: PlotView, tapLogs). A grown tree
+   * gets one axe swing from the owner per tap, as fast as the taps come: the chop lands when the axe
+   * does. A stump or a growing tree is watered (the owner tips a watering can over it): it never chops.
    */
   private playerTap(plotId: number): PlotTap {
     const { state } = this.ctx;
@@ -264,8 +271,7 @@ export class PlotsScene extends ScreenScene {
     const s = PLOT_SLOTS[plot.slot];
     // Right of the tree, facing it (workers stand on the left).
     const ox = s.x - FOREST.standDX + 10;
-    const loads = plot.logs > 0 && cartRoom(state) > 0;
-    const chop = !loads && plot.stage === GROWN && canFell(plot) && !productionBlocked(state, TREES[plot.tree].log);
+    const chop = plot.stage === GROWN && canFell(plot) && !productionBlocked(state, TREES[plot.tree].log);
     const o = this.owner;
     if (chop && o?.sprite) {
       this.showOwner();
@@ -284,6 +290,13 @@ export class PlotsScene extends ScreenScene {
     return result;
   }
 
+  /** The player taps the logs lying at a plot, or the cart (no plot): they go in the cart sooner. */
+  private tapLogs(plotId?: number): 'skip' | 'load' | null {
+    const r = tapLoad(this.ctx.state, plotId);
+    if (r) count(this.ctx.state, 'tap');
+    return r;
+  }
+
   /** The owner pops in (fades in if hidden) and stays a while after the last tap. */
   private showOwner() {
     const o = this.owner;
@@ -296,20 +309,39 @@ export class PlotsScene extends ScreenScene {
     this.ownerIdle = 0;
   }
 
-  /** Water drops from the can's rose down to the bed. */
+  /**
+   * Water from the can's rose down to the bed: a thin falling stream and a small splash. One pour at a
+   * time: taps while it runs only keep it going (stacked pours used to pile up as blue blocks).
+   */
   private pour(from: { x: number; y: number }, groundY: number) {
-    for (let i = 0; i < 9; i++) {
-      const d = this.add.rectangle(from.x + ((i * 5) % 7) - 3, from.y, 2, 3, i % 3 ? 0x6fa8dc : 0xbfe3ff).setDepth(9).setAlpha(0.95);
+    const until = this.time.now + 700;
+    if (this.pourUntil > this.time.now) {
+      this.pourUntil = until;
+      return;
+    }
+    this.pourUntil = until;
+    const drop = () => {
+      if (this.time.now >= this.pourUntil) return;
+      // A drop: thin light streak, 1 x 3 art px on the 2/3 layout px grid.
+      const x = from.x - 1 + Math.round(Math.random() * 2);
+      const d = this.add.rectangle(x, from.y + 1, 2 / 3, 2, 0x9fd3f5).setOrigin(0.5, 0).setDepth(9).setAlpha(0.9);
       this.tweens.add({
         targets: d,
-        y: groundY - 2 - (i % 3),
-        x: d.x - 3 + (i % 4) * 2,
-        delay: i * 70,
-        duration: 260,
+        y: groundY - 3,
+        duration: Math.max(90, (groundY - from.y) * 9),
         ease: 'Quad.easeIn',
-        onComplete: () => this.tweens.add({ targets: d, alpha: 0, scaleX: 2, scaleY: 0.5, duration: 160, onComplete: () => d.destroy() }),
+        onComplete: () => {
+          d.destroy();
+          // Splash: two droplets hop out sideways and fade.
+          for (const dir of [-1, 1]) {
+            const sp = this.add.rectangle(x, groundY - 3, 2 / 3, 2 / 3, 0xcfeaff).setDepth(9);
+            this.tweens.add({ targets: sp, x: x + dir * 3, y: groundY - 5, alpha: 0, duration: 180, ease: 'Quad.easeOut', onComplete: () => sp.destroy() });
+          }
+        },
       });
-    }
+      this.time.delayedCall(55, drop);
+    };
+    drop();
   }
 
   private updateOwner() {

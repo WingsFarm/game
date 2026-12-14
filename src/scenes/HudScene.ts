@@ -13,6 +13,7 @@ import { cityBadge, cityOpened, finishTutorial, mapUnlocked } from '../core/city
 import { onGameEvent } from '../core/events';
 import { dateKey, shopBadge } from '../core/meta';
 import { claimable, refreshMissions } from '../core/missions';
+import { elementUpgrades } from '../core/elementUpgrades';
 import { TasksBubble } from '../render/ui/TasksBubble';
 import { tutorialActive, TutorialView } from '../core/tutorial';
 import { adminGestureTap } from '../admin/access';
@@ -48,7 +49,7 @@ import { resetBushOnLoad } from '../core/bush';
 import { currentGiant, formatBig } from '../core/giant';
 import { GIANTS } from '../config/giantTrees';
 
-type SheetSpec = { kind: 'upgrades'; building: string } | { kind: 'workers' } | { kind: 'station'; id: string } | { kind: 'plot'; id: number } | { kind: 'truck' };
+type SheetSpec = { kind: 'upgrades'; building: string; element?: string } | { kind: 'workers' } | { kind: 'station'; id: string } | { kind: 'plot'; id: number } | { kind: 'truck' };
 
 const W = SCREEN.width;
 const PAD = SCREEN.sheet.pad;
@@ -70,6 +71,9 @@ interface SheetScroll {
   scroll: number;
 }
 
+
+/** Titles of the sheets behind the small ⬆ next to a screen element. */
+const ELEMENT_TITLES: Record<string, string> = { cart: 'Cart upgrades', plot: 'Tree upgrades' };
 
 /** Upgrades listed in a sheet: prerequisites met, one-time unlocks disappear once bought, slot buttons live in the building. */
 const sheetUpgrades = (state: GameState, sheet: string) =>
@@ -208,6 +212,8 @@ export class HudScene extends Phaser.Scene {
     const onTruck = () => this.openSheet({ kind: 'truck' });
     // A screen asks for its upgrades sheet (the House).
     const onUpgrades = (building: string) => this.toggleSheet({ kind: 'upgrades', building });
+    // The small ⬆ next to the cart / a plot: just that element's upgrades.
+    const onElementUpgrades = (building: string, element: string) => this.toggleSheet({ kind: 'upgrades', building, element });
     // Level-up toast.
     const offEvents = onGameEvent((name, data) => {
       if (name === 'giant_felled') this.toast(`TIMBER! The ${GIANTS[Number(data.index)]?.name ?? 'giant'} fell: new trees and recipes unlocked`);
@@ -222,6 +228,7 @@ export class HudScene extends Phaser.Scene {
     this.game.events.on('ui:plot', onPlot);
     this.game.events.on('ui:truck', onTruck);
     this.game.events.on('ui:upgrades', onUpgrades);
+    this.game.events.on('ui:elementUpgrades', onElementUpgrades);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.game.events.off(Phaser.Core.Events.RESUME, onResume);
       this.game.events.off('ui:goto', onGoto);
@@ -229,6 +236,7 @@ export class HudScene extends Phaser.Scene {
       this.game.events.off('ui:plot', onPlot);
       this.game.events.off('ui:truck', onTruck);
       this.game.events.off('ui:upgrades', onUpgrades);
+      this.game.events.off('ui:elementUpgrades', onElementUpgrades);
     });
 
     this.scene.launch(this.screenId);
@@ -726,6 +734,7 @@ export class HudScene extends Phaser.Scene {
   /** Rebuild when what the sheet lists changes (new upgrades visible, roles unlocked...). */
   private sheetKey(spec: SheetSpec): string {
     const { state } = this.ctx;
+    if (spec.kind === 'upgrades' && spec.element) return `e:${spec.element}:` + elementUpgrades(state, spec.element).map((u) => u.id).join(',');
     if (spec.kind === 'upgrades') return `u:${spec.building}:` + sheetUpgrades(state, spec.building).map((u) => u.id).join(',');
     if (spec.kind === 'workers') return `w:${rolesUnlocked(state)}:` + sheetUpgrades(state, 'workers').map((u) => u.id).join(',');
     // Plot: rebuild when a tree unlocks.
@@ -766,7 +775,11 @@ export class HudScene extends Phaser.Scene {
       y += row.height;
     };
     let title = '';
-    if (spec.kind === 'upgrades') {
+    if (spec.kind === 'upgrades' && spec.element) {
+      title = ELEMENT_TITLES[spec.element] ?? 'Upgrades';
+      for (const def of elementUpgrades(state, spec.element)) add(upgradeRow(this, y, W, def, () => this.buy(def.id), () => this.suggestedId === def.id));
+      if (spec.element === 'cart') add(textRow(this, y, () => 'Tap the cart or the logs to load faster. "Go" sends it early.'));
+    } else if (spec.kind === 'upgrades') {
       const names: Record<string, string> = { city: 'Village', giant: 'Giant Tree', house: 'House' };
       title = `${BUILDINGS[spec.building]?.name ?? names[spec.building] ?? 'Village'} upgrades`;
       for (const def of sheetUpgrades(state, spec.building)) add(upgradeRow(this, y, W, def, () => this.buy(def.id), () => this.suggestedId === def.id));
@@ -822,7 +835,8 @@ export class HudScene extends Phaser.Scene {
       add(textRow(this, y, (s) => plotStatus(s.plots.find((p) => p.id === spec.id))));
       scrollFrom = y;
       maxH = SCREEN.sheet.listMaxH;
-      for (const t of treesFor(TREES[plot.tree].building)) {
+      // Only trees that can be planted now (the stake shows once there is more than one).
+      for (const t of treesFor(TREES[plot.tree].building).filter((x) => !isTreeLocked(state, x.id) || x.id === plot.tree)) {
         const unlock = treeUnlock(t.id);
         add(treeListRow(this, y, W, plot.id, t, () => plantTree(this.ctx.state, spec.id, t.id) && this.ctx.save(), () => unlock && this.buy(unlock.id)));
       }

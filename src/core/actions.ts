@@ -1,5 +1,4 @@
 import { BALANCE } from '../config/balance';
-import { loadCart } from './systems/cartSystem';
 import { GROWN, STUMP, TREES } from '../config/trees';
 import { count } from './counters';
 import { findStation } from './GameState';
@@ -22,14 +21,13 @@ export const growPerTap = (state: GameState) => BALANCE.click.grow * tapPower(st
 
 /**
  * Player taps — the early-game way to run every stage before workers take over.
- * Plot: logs on the ground are hauled first, then a grown tree is chopped, a stump is replanted,
- * and a growing tree grows a moment faster. Chop, replant and grow taps scale with tap power.
+ * Plot (its tree): a grown tree is chopped, a stump is replanted (watered) and a growing tree grows
+ * a moment faster (watered); never a chop below grown. Lying logs have their own tap
+ * (cartLoading.tapLoad). Chop, replant and grow taps scale with tap power.
  */
 export function tapPlot(state: GameState, plotId: number, rand: () => number = Math.random): PlotTap {
   const plot = state.plots.find((p) => p.id === plotId);
   if (!plot) return null;
-  // Logs lying here: throw them into the cart (if it's home and has room).
-  if (plot.logs > 0 && loadCart(state, plot, BALANCE.click.haul) > 0) return 'haul';
   if (plot.stage === GROWN) {
     if (productionBlocked(state, TREES[plot.tree].log) || !canFell(plot)) return 'full';
     count(state, 'tap');

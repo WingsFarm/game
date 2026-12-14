@@ -11,6 +11,8 @@ import { INSIDE_SCALE } from '../../config/layout';
 import { kitImage, nine, Panel, PROPS_ATLAS, useArt, useProps } from '../ui/skin';
 import { COLORS, STATION_ART, STATION_LOOK, StationArt } from '../visuals';
 import { ProgressBar } from './ProgressBar';
+import { UpgradeTag } from '../ui/UpgradeTag';
+import { canBuyStation } from '../../core/systems/upgradeSystem';
 
 const resName = (id: string) => RESOURCE_BY_ID[id]?.name ?? id;
 
@@ -68,6 +70,8 @@ export class StationView {
   private feed: Phaser.GameObjects.Image | null = null;
   private feedFrom = 0;
   private feedTo = 0;
+  /** ⬆ beside the machine: its pop-up (recipe and upgrade); red dot when the upgrade is affordable. */
+  private up: UpgradeTag;
 
   constructor(
     private scene: Phaser.Scene,
@@ -96,6 +100,7 @@ export class StationView {
       this.chipText = createText(scene, x, chipY - (art ? 1 : 0), '').setOrigin(0.5, 0.5).setDepth(4);
       onTap(this.chip, onOpen);
     }
+    this.up = new UpgradeTag(scene, x + 36, floorY - 40, 4.5, onOpen);
     // Wrap inside the station column (~94px) so long statuses never run into the next station.
     this.status = createText(scene, x, chipY + 12, '', undefined, 8).setOrigin(0.5, 0).setDepth(4).setWordWrapWidth(88);
     this.tray = createText(scene, x, chipY + 34, '', COLORS.muted, 8).setOrigin(0.5, 0).setDepth(4);
@@ -158,6 +163,7 @@ export class StationView {
   }
 
   update(state: GameState, st: StationState) {
+    this.up.setBadge(canBuyStation(state, st));
     const r = currentRecipe(state, st);
     const choosable = STATION_TYPES[st.type].choosable;
     const name = st.job ? RECIPE_BY_ID[st.job.recipe].name : st.off ? 'Off' : r?.name ?? 'No recipe';

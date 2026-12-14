@@ -1,7 +1,7 @@
 import { BALANCE } from '../../config/balance';
 import { FOREST, interiorDockX } from '../../config/layout';
 import { addItems } from '../GameState';
-import { cartCapacity, workerSpeed } from '../stats';
+import { cartCapacity, cartSpeedMult, workerSpeed } from '../stats';
 import { addStock } from '../storage';
 import { CartState, GameState, Phase, PlotState } from '../types';
 import { fillTrays, freeSpace, trayRoomFor } from './logistics';
@@ -81,17 +81,17 @@ export function parkCart(s: GameState) {
   s.cart.timer = 0;
 }
 
-export const pushSpeed = (s: GameState) => workerSpeed(s) * BALANCE.cart.pushSpeed;
+export const pushSpeed = (s: GameState) => workerSpeed(s) * BALANCE.cart.pushSpeed * cartSpeedMult(s);
 
 /** A worker who could come for the cart: awake and allowed to haul. */
-const haulerAvailable = (s: GameState) =>
+export const haulerAvailable = (s: GameState) =>
   s.workers.some((w) => w.phase !== Phase.SLEEPING && w.phase !== Phase.HOMEWARD && allowedTasks(s, w).includes('haul'));
 
 /** Owner trips (workers push it from workerSystem). */
 export function updateCart(s: GameState, dt: number) {
   const c = s.cart;
-  // Nobody to push it: the owner comes for it after a moment (long enough to see it full).
-  if (cartReady(s) && !haulerAvailable(s)) {
+  // Nobody to push it: it waits for the player's "Go", then the owner comes for it after a moment.
+  if (cartReady(s) && s.cart.sendNow && !haulerAvailable(s)) {
     c.timer += dt;
     if (c.timer >= BALANCE.cart.ownerDelay) {
       c.owner = { x: 0, at: CART_BUILDING, ix: cartHomeSpot() };

@@ -79,8 +79,8 @@ export const BALANCE = {
   /** What one player tap does. */
   click: {
     /**
-     * Chop effort per tap on a grown tree (before Better Axe). A tap is one full swing of the owner's
-     * axe (render: ~1 s, at most one more queued), so each hit is worth a few worker seconds.
+     * Chop effort per tap on a grown tree (before Better Axe). One tap = one swing of the owner's axe =
+     * one hit, as fast as the player taps (render: OwnerView), so each hit is worth a few worker seconds.
      */
     chop: 2.5,
     /** Seconds of station work per tap. */
@@ -176,7 +176,13 @@ export const BALANCE = {
   storage: { base: { log: 40, material: 60, part: 48, product: 16 } as Record<string, number>, perLevel: 0.5 },
 
   /** Logs on the forest floor roll to the log pile on their own this many seconds after a tree falls (tapping them is quicker). */
-  forest: { autoCollect: 1.5 },
+  /**
+   * Logs on the forest floor go into the cart on their own. autoCollect: seconds after a tree falls,
+   * while a worker who hauls is around. With nobody who hauls they go in one at a time, one every
+   * loadTime seconds (Quick Loading shortens it); each tap on the logs or the cart takes tapSkip
+   * seconds off the wait.
+   */
+  forest: { autoCollect: 1.5, loadTime: 10, tapSkip: 2 },
 
   /**
    * The Forest's cart (wheelbarrow): fallen logs roll into it; when it's full (or the player taps
@@ -520,6 +526,9 @@ export const BALANCE = {
     /** Coin levels cover the early game; the Shop's Movement Speed (diamonds) goes further. */
     workerSpeed: { cost: 30, costScale: 1.55, maxLevel: 6, perLevel: 0.15 },
     cartSize: { cost: 60, costScale: 3, maxLevel: 4 },
+    /** Cart push speed (+perLevel x) and its loading wait without a hauler (-perLevel x per level). */
+    cartSpeed: { cost: 80, costScale: 2.2, maxLevel: 5, perLevel: 0.15 },
+    cartLoad: { cost: 40, costScale: 2, maxLevel: 5, perLevel: 0.12 },
     carryCapacity: { cost: 50, costScale: 1.75, maxLevel: 10, perLevel: 1 },
     chopSpeed: { cost: 20, costScale: 1.65, maxLevel: 20, perLevel: 0.3 },
     treeGrowth: { cost: 25, costScale: 1.55, maxLevel: 20, perLevel: 0.25 },

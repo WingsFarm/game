@@ -67,6 +67,8 @@ export interface CartState {
   trips: number;
   /** Tutorial: stays home when full, until "Send now". */
   hold?: boolean;
+  /** No hauler around: seconds until the next lying log goes in (absent = a full wait). */
+  loadLeft?: number;
 }
 
 export interface PlotState {
