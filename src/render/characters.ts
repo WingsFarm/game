@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { GENERALIST_TOOL, HAIR_COLORS, HAIR_STYLES, HAT_COLORS, HATS, HatId, Ramp, ROLE_TOOLS, SHIRTS, SKIN_TONES } from '../config/appearance';
 import { USE_PLACEHOLDERS } from '../config/art';
+import { assetUrl } from '../config/assets';
 import { GEAR_BY_ID } from '../config/gear';
 import { WorkerLook, WorkerState } from '../core/types';
 
@@ -11,7 +12,7 @@ import { WorkerLook, WorkerState } from '../core/types';
  * around the stack. It is composed once into a canvas texture (cached by look), with one animation per
  * action. Frames face right, feet on row 29 (origin 30/32, like the old PixelLab workers).
  */
-export const CHARS_ATLAS = { key: 'chars', png: 'assets/chars/chars.png', json: 'assets/chars/chars.json' };
+export const CHARS_ATLAS = { key: 'chars', png: assetUrl('assets/chars/chars.png'), json: assetUrl('assets/chars/chars.json') };
 export const useChars = (scene: Phaser.Scene) => !USE_PLACEHOLDERS && scene.textures.exists(CHARS_ATLAS.key);
 
 const CELL = 32;

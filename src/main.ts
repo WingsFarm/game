@@ -26,8 +26,27 @@ import { FxScene } from './scenes/FxScene';
 import { SettingsScene } from './scenes/SettingsScene';
 
 setupMobile();
-// Offline play + home-screen app (production builds only; vite-plugin-pwa).
-if (import.meta.env.PROD) registerSW({ immediate: true });
+// Offline play + home-screen app (production builds only; vite-plugin-pwa). Registered once the game
+// runs, so the first visit's precache download doesn't compete with the game's own loading. Failures
+// (offline launch, flaky network: "An unknown error occurred when fetching the script") are expected
+// for an offline-capable game and only mean "check for an update next time".
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  const register = () =>
+    registerSW({
+      immediate: true,
+      onRegisterError: (err: unknown) => console.info('Service worker not updated this time:', err instanceof Error ? err.message : err),
+    });
+  const whenIdle = () => ('requestIdleCallback' in window ? window.requestIdleCallback(() => register(), { timeout: 4000 }) : setTimeout(register, 1500));
+  const afterReady = () => (navigator.onLine === false ? window.addEventListener('online', () => whenIdle(), { once: true }) : whenIdle());
+  // 'game-ready' is marked by BootScene when the HUD starts.
+  const poll = () => (performance.getEntriesByName('game-ready').length ? afterReady() : setTimeout(poll, 500));
+  poll();
+} else if (import.meta.env.DEV && 'serviceWorker' in navigator) {
+  // A service worker left on this origin by a production preview would keep checking /sw.js, which
+  // the dev server answers with index.html, and fail ("An unknown error occurred when fetching the
+  // script") while serving stale files. Dev never uses one: remove it.
+  void navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => void r.unregister()));
+}
 
 // Taller phones get a taller layout instead of black bars (before any scene is created). Sized to the
 // #game box, which leaves out the notch and home-indicator areas.

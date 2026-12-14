@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { assetUrl } from '../../config/assets';
 import { USE_PLACEHOLDERS } from '../../config/art';
 import { RES } from '../../config/screens';
 import { COLORS } from '../visuals';
@@ -12,26 +13,26 @@ import { COLORS } from '../visuals';
  * The kit is drawn at render density: UI_DENSITY art px per layout px (a 24px icon is 16 layout px).
  * The helpers below take layout sizes and do the conversion, so callers never see art pixels.
  */
-export const UI_ATLAS = { key: 'ui', png: 'assets/ui/ui.png', json: 'assets/ui/ui.json' };
+export const UI_ATLAS = { key: 'ui', png: assetUrl('assets/ui/ui.png'), json: assetUrl('assets/ui/ui.json') };
 export const UI_DENSITY = RES;
 const densityOf = (key: string) => (key === UI_ATLAS.key ? UI_DENSITY : 1);
 
 export const useArt = (scene: Phaser.Scene) => !USE_PLACEHOLDERS && scene.textures.exists(UI_ATLAS.key);
 
 /** Scene props (tools/aseprite/props_assets.lua), drawn at the workers' pixel size and shown at INSIDE_SCALE. */
-export const PROPS_ATLAS = { key: 'props', png: 'assets/props/props.png', json: 'assets/props/props.json' };
+export const PROPS_ATLAS = { key: 'props', png: assetUrl('assets/props/props.png'), json: assetUrl('assets/props/props.json') };
 export const useProps = (scene: Phaser.Scene) => !USE_PLACEHOLDERS && scene.textures.exists(PROPS_ATLAS.key);
 
 /** Main map art (tools/aseprite/map_assets.lua), drawn at MAP_SCALE. */
-export const MAP_ATLAS = { key: 'map', png: 'assets/map/map.png', json: 'assets/map/map.json' };
+export const MAP_ATLAS = { key: 'map', png: assetUrl('assets/map/map.png'), json: assetUrl('assets/map/map.json') };
 export const useMapArt = (scene: Phaser.Scene) => !USE_PLACEHOLDERS && scene.textures.exists(MAP_ATLAS.key);
 
 /** Giant Tree kit (tools/aseprite/giant_assets.lua): giants at 160x280 and their damage overlays. */
-export const GIANT_ATLAS = { key: 'giant', png: 'assets/giant/giant.png', json: 'assets/giant/giant.json' };
+export const GIANT_ATLAS = { key: 'giant', png: assetUrl('assets/giant/giant.png'), json: assetUrl('assets/giant/giant.json') };
 export const useGiantArt = (scene: Phaser.Scene) => !USE_PLACEHOLDERS && scene.textures.exists(GIANT_ATLAS.key);
 
 /** House kit (tools/aseprite/house_assets.lua): house interior at 2x, gift / gear icons, worn hats. */
-export const HOUSE_ATLAS = { key: 'house', png: 'assets/house/house.png', json: 'assets/house/house.json' };
+export const HOUSE_ATLAS = { key: 'house', png: assetUrl('assets/house/house.png'), json: assetUrl('assets/house/house.json') };
 export const useHouseArt = (scene: Phaser.Scene) => !USE_PLACEHOLDERS && scene.textures.exists(HOUSE_ATLAS.key);
 
 type Margins = { l: number; r: number; t: number; b: number };

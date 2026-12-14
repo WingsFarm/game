@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { assetUrl } from '../config/assets';
 import { USE_PLACEHOLDERS } from '../config/art';
 import { RES } from '../config/screens';
 import { TEXT_STYLE } from './visuals';
@@ -9,7 +10,7 @@ import { TEXT_STYLE } from './visuals';
  * (12/18 = 1/RES, so one font px = one canvas px). White glyphs so a tint gives the exact color,
  * plus a 1px ink shadow under light text so it reads on sky, wood and dark interiors alike.
  */
-export const PIXEL_FONT = { key: 'timber', png: 'assets/ui/font.png', fnt: 'assets/ui/font.fnt', size: 12 };
+export const PIXEL_FONT = { key: 'timber', png: assetUrl('assets/ui/font.png'), fnt: assetUrl('assets/ui/font.fnt'), size: 12 };
 const SHADOW = 0x21101b;
 
 /** BitmapText with the two Text methods the UI uses, so call sites work with either. */

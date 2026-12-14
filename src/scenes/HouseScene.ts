@@ -14,6 +14,7 @@ import { daylight, mix, weatherLook, weatherSky } from '../render/daylight';
 import { weatherNow } from '../core/systems/weatherSystem';
 import { createText } from '../render/text';
 import { Button, makeButton } from '../render/ui/Button';
+import { USE_PLACEHOLDERS } from '../config/art';
 import { HOUSE_ATLAS, nine, PAPER_TEXT, useArt, useHouseArt } from '../render/ui/skin';
 import { makeAlertDot } from '../render/ui/alertDot';
 import { GiftUI } from './house/GiftUI';
@@ -84,6 +85,11 @@ export class HouseScene extends ScreenScene {
 
   constructor() {
     super('house');
+  }
+
+  /** The House art is loaded on first visit (not at boot: the Base street doesn't need it). */
+  preload() {
+    if (!USE_PLACEHOLDERS && !this.textures.exists(HOUSE_ATLAS.key)) this.load.atlas(HOUSE_ATLAS.key, HOUSE_ATLAS.png, HOUSE_ATLAS.json);
   }
 
   protected build() {

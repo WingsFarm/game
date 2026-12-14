@@ -145,7 +145,7 @@ function tipGuide(id: string, v: TutorialView): Guide | null {
     case 'giant':
       return tip('view', 'A Giant Tree! Your crew chops it over time: felling it unlocks new trees.');
     case 'tasks':
-      return tip('nav:tasks', 'A task is done! Claim its diamonds in Tasks.');
+      return tip('tasks:bubble', 'A task is done! Tap the trophy to claim its diamonds.');
     default:
       return null;
   }

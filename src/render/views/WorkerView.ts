@@ -8,6 +8,9 @@ import { createVisual, VisualObject } from '../shapes';
 import { CHAR_ANIMS, CHAR_ORIGIN_Y, CharAction, charAnimKey, charTexture, lookSpec, useChars } from '../characters';
 import { CartSprite, loadFrames } from './CartView';
 import { FOREST } from '../../config/layout';
+import { findStation } from '../../core/GameState';
+import { giantPlayable } from '../../core/giant';
+import { IdleMotion, IdlePose } from './IdleMotion';
 
 /**
  * Chop strip frame by swing progress (core: the axe lands when the worker's timer wraps): strike right
@@ -40,6 +43,19 @@ function actionFor(w: WorkerState): WorkerAction {
 }
 
 /**
+ * Nothing to do right now: no task, or standing at a station / the Giant that can't make progress
+ * (a saw waiting for logs would otherwise swing at thin air). Those workers fidget instead.
+ */
+function resting(state: GameState, w: WorkerState): boolean {
+  if (w.carrying) return false;
+  if (w.phase === Phase.IDLE) return true;
+  if (w.phase !== Phase.WORKING || !w.task) return false;
+  if (w.task.stationId && (w.task.kind === 'operate' || w.task.kind === 'assemble')) return !findStation(state, w.task.stationId)?.job;
+  if (w.task.kind === 'giant') return !giantPlayable(state);
+  return false;
+}
+
+/**
  * A worker drawn in a screen scene. Position comes from the scene (map x, or a spot inside a building);
  * inside buildings the view walks to the spot itself — cosmetic only, the simulation is unaffected.
  */
@@ -58,6 +74,9 @@ export class WorkerView {
   private facing = 1;
   /** The Forest cart while this worker pushes it. */
   private cart: CartSprite | null = null;
+  /** Fidgets while resting (hops, stretches, sitting, looking around). */
+  private idle = new IdleMotion();
+  private pose: IdlePose | null = null;
 
   constructor(scene: Phaser.Scene, workerId: number, private scale = 1) {
     this.look = workerLook(workerId);
@@ -90,10 +109,19 @@ export class WorkerView {
       moving = true;
     }
     if (!moving && spot.face) this.facing = spot.face;
+    // Resting workers fidget (modular characters only: the poses use their idle / cheer frames).
+    const rest = this.chars && !moving && resting(state, w);
+    if (rest) this.pose = this.idle.update(dt);
+    else if (this.pose) {
+      this.pose = null;
+      this.idle.reset();
+    }
+    if (this.pose?.face) this.facing = this.pose.face;
 
     const x = Math.round(this.x);
     const y = Math.round(this.y);
-    this.body.setPosition(x, y);
+    // Lift on the render px grid (scale = render px per art px).
+    this.body.setPosition(x, y - Math.round((this.pose?.lift ?? 0) * this.scale * 1.5) / 1.5);
     if (this.body instanceof Phaser.GameObjects.Sprite) this.animate(state, w, this.body, moving);
     this.marker.setPosition(x, y + 1).setFillStyle(w.role ? ROLE_BY_ID[w.role].color : GENERALIST_COLOR);
     // Pushing the cart (out to the Sawmill or back): it rolls ahead of them.
@@ -125,6 +153,19 @@ export class WorkerView {
       key = charAnimKey(tex, (action === 'mine' ? 'work' : action) as CharAction);
     }
     if (!sprite.scene.anims.exists(key)) return; // global animation (from the Aseprite tags)
+    const pose = this.pose;
+    sprite.setScale(this.scale * (pose?.sx ?? 1), this.scale * (pose?.sy ?? 1));
+    if (pose && this.chars) {
+      const tex = this.texKey;
+      if (pose.hold !== undefined) {
+        sprite.anims.stop();
+        sprite.setFrame(CHAR_ANIMS[pose.anim].start + pose.hold);
+      } else {
+        sprite.play({ key: charAnimKey(tex, pose.anim), repeat: -1 }, true);
+        sprite.anims.timeScale = 1;
+      }
+      return;
+    }
     // Chopping a tree: one swing per BALANCE.worker.swing, frames driven by the simulation's swing timer
     // so the axe lands exactly when the chop effort does.
     if (this.chars && !moving && w.phase === Phase.WORKING && w.task?.kind === 'chop') {

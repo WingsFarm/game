@@ -37,9 +37,60 @@
       @media (orientation: landscape) and (max-height: 500px) {
         #rotate { display: flex; }
       }
+      /* Loading screen: shown by the HTML itself (before any script), filled by BootScene, faded out once the game runs. */
+      #loading {
+        position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 18px; background: #2b1d22; color: #f3e2bd; font: 14px/1.4 ui-monospace, Menlo, Consolas, monospace; text-align: center;
+        padding: 24px; transition: opacity 0.35s ease-out;
+      }
+      #loading.done { opacity: 0; pointer-events: none; }
+      #loading img { width: 96px; height: 96px; image-rendering: pixelated; border: 3px solid #21101b; box-shadow: 0 0 0 3px #a8703c, 0 6px 0 3px #21101b; }
+      #loading .title { font-size: 22px; font-weight: bold; letter-spacing: 1px; color: #efc65a; text-shadow: 2px 2px 0 #21101b; }
+      #loading .bar { width: min(240px, 70vw); height: 14px; background: #21101b; border: 2px solid #a8703c; padding: 2px; box-sizing: content-box; }
+      #loading .fill { height: 100%; width: 4%; background: linear-gradient(#a3c55a, #6aa84f 60%, #3e6e34); transition: width 0.25s linear; }
+      /* Until the game script reports progress, creep toward a third (the script itself is the big download). */
+      #loading.waiting .fill { width: 35%; transition: width 9s cubic-bezier(0.1, 0.6, 0.3, 1); }
+      #loading .tip { max-width: 280px; min-height: 3em; color: #e2c58f; font-size: 12px; }
+      #loading .tip b { color: #f3e2bd; }
     </style>
   </head>
   <body>
+    <div id="loading">
+      <img src="./icons/icon-192.png" alt="" />
+      <div class="title">Idle Gatherer</div>
+      <div class="bar"><div class="fill" id="loading-fill"></div></div>
+      <div class="tip" id="loading-tip"></div>
+    </div>
+    <script>
+      // Loading screen: a random tip now, progress from BootScene (window.__loading.set), gone at game start.
+      (function () {
+        var tips = [
+          'Tap a grown tree to chop it yourself.',
+          'Hire workers: they chop, haul and build while you are away.',
+          'Village orders pay far more than the truck.',
+          'A golden Bonus Bush pays coins for every tap. Be quick!',
+          'Upgrades grow your buildings: watch the street change.',
+          'Workers sleep at night. More beds, more workers.',
+          'The Giant Tree drops rare rewards when it falls.',
+          'Drag the trophy bubble anywhere: it opens your Tasks.',
+        ];
+        var el = document.getElementById('loading');
+        var fill = document.getElementById('loading-fill');
+        document.getElementById('loading-tip').innerHTML = '<b>Tip:</b> ' + tips[Math.floor(Math.random() * tips.length)];
+        requestAnimationFrame(function () { el.className = 'waiting'; });
+        window.__loading = {
+          set: function (p) {
+            el.className = '';
+            fill.style.width = Math.round(35 + Math.max(0, Math.min(1, p)) * 65) + '%';
+          },
+          done: function () {
+            fill.style.width = '100%';
+            el.className = 'done';
+            setTimeout(function () { el.remove(); }, 400);
+          },
+        };
+      })();
+    </script>
     <div id="game"></div>
     <div id="rotate">Turn your phone upright to play</div>
     <script type="module" src="/src/main.ts"></script>

@@ -12,7 +12,8 @@ import { buildingAlerts } from '../core/alerts';
 import { cityBadge, cityOpened, finishTutorial, mapUnlocked } from '../core/city';
 import { onGameEvent } from '../core/events';
 import { dateKey, shopBadge } from '../core/meta';
-import { refreshMissions, tasksBadge } from '../core/missions';
+import { claimable, refreshMissions } from '../core/missions';
+import { TasksBubble } from '../render/ui/TasksBubble';
 import { tutorialActive, TutorialView } from '../core/tutorial';
 import { anchor, anchorFn } from '../render/anchors';
 import { TASK_BY_ID } from '../config/missions';
@@ -102,7 +103,9 @@ export class HudScene extends Phaser.Scene {
   private diamondText!: UIText;
   private shopBadge!: Phaser.GameObjects.Container;
   /** Red dot on the Tasks tab while a mission reward waits. */
-  private tasksBadge!: Phaser.GameObjects.Container;
+  /** Floating Tasks button (the only way into Tasks besides the Shop card). */
+  private tasksBubble!: TasksBubble;
+  private nextClaimCheck = 0;
   private nextMissionCheck = 0;
   /** Golden-bird sales boost: "x5 0:24" chip under the top bar's right end while it runs. */
   private boostChip!: Phaser.GameObjects.Container;
@@ -162,9 +165,10 @@ export class HudScene extends Phaser.Scene {
     this.buildTitleBar();
     this.buildCityBadge();
     this.buildShopBadge();
-    this.buildTasksBadge();
+    this.tasksBubble = new TasksBubble(this, () => this.goTo('tasks'));
     // First-time tutorial (TutorialScene): its tap targets up here, and what's open.
     for (const [id, b] of Object.entries(this.navButtons)) anchor(`nav:${id}`, b.bg);
+    anchor('tasks:bubble', this.tasksBubble.root);
     anchor('top:coins', this.coinText as unknown as Phaser.GameObjects.GameObject);
     anchorFn('sheet', () => (this.sheet ? { x: 0, y: this.sheet.top, w: W, h: SCREEN.nav.y - this.sheet.top } : null));
     this.registry.set('tutorialView', (): TutorialView => ({ screen: this.screenId, sheet: this.sheet?.spec.kind ?? null }));
@@ -176,6 +180,7 @@ export class HudScene extends Phaser.Scene {
     this.registry.set('uiBlocks', (x: number, y: number) => {
       if (this.popup) return true;
       if (y < SCREEN.topBarH || y >= SCREEN.nav.y) return true;
+      if (this.tasksBubble.contains(x, y)) return true;
       if (this.sheet && y >= this.sheet.top) return true;
       if (this.inBuilding() && y < SCREEN.view.y + 32) return true; // title bar
       const b = this.upgradesButton.bg;
@@ -259,7 +264,7 @@ export class HudScene extends Phaser.Scene {
     const tab = this.inBuilding() || this.screenId === 'house' ? 'map' : this.screenId;
     for (const n of NAV) this.navButtons[n.id].setStyle(n.id === tab ? 'active' : 'secondary');
     this.navButtons.workers.setStyle(this.sheet?.spec.kind === 'workers' ? 'active' : 'secondary');
-    for (const id of ['tasks', 'shop']) this.navButtons[id].setStyle(this.screenId === id ? 'active' : 'secondary');
+    this.navButtons.shop.setStyle(this.screenId === 'shop' ? 'active' : 'secondary');
     // Missions: roll new daily / weekly tasks at midnight, report completions (once a second).
     if (this.time.now >= this.nextMissionCheck) {
       this.nextMissionCheck = this.time.now + 1000;
@@ -564,7 +569,8 @@ export class HudScene extends Phaser.Scene {
     const { y, h } = SCREEN.nav;
     panel(this, 0, y, W, h, 'nav');
     // Workers: hire workers, roles and worker upgrades (a sheet, not a screen). Shop: a screen once it exists.
-    const items = [...NAV, { id: 'workers', label: 'Workers' }, { id: 'tasks', label: 'Tasks' }, { id: 'shop', label: 'Shop' }];
+    // Tasks has no tab: the floating TasksBubble is its entry point.
+    const items = [...NAV, { id: 'workers', label: 'Workers' }, { id: 'shop', label: 'Shop' }];
     const bw = W / items.length;
     items.forEach((n, i) => {
       const onPress = n.id === 'workers' ? () => this.toggleSheet({ kind: 'workers' }) : () => this.goTo(n.id);
@@ -596,14 +602,6 @@ export class HudScene extends Phaser.Scene {
     const mark = createText(this, 0, 0, '!', '#ffffff', 8).setOrigin(0.5, 0.5);
     this.shopBadge = this.add.container(b.x + b.displayWidth - 9, b.y + 7, [dot, mark]).setDepth(50).setVisible(false);
     this.tweens.add({ targets: this.shopBadge, scale: { from: 1, to: 1.2 }, duration: 450, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-  }
-
-  /** Red dot on the Tasks tab while a daily / weekly / milestone reward waits. */
-  private buildTasksBadge() {
-    const b = this.navButtons.tasks.bg;
-    const dot = this.add.circle(0, 0, 5, 0xd9452b).setStrokeStyle(1, 0x21101b);
-    this.tasksBadge = this.add.container(b.x + b.displayWidth - 9, b.y + 7, [dot]).setDepth(50).setVisible(false);
-    this.tweens.add({ targets: this.tasksBadge, scale: { from: 1, to: 1.25 }, duration: 450, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
   }
 
   /** Target of a rolled daily / weekly task (for the "Task done" toast). */
@@ -655,7 +653,12 @@ export class HudScene extends Phaser.Scene {
   private updateTutorial(state: GameState) {
     this.cityBadge.setVisible(this.screenId !== 'city' && cityBadge(state));
     this.shopBadge.setVisible(this.screenId !== 'shop' && !!this.scene.get('shop') && shopBadge(state, dateKey(new Date())));
-    this.tasksBadge.setVisible(this.screenId !== 'tasks' && tasksBadge(state));
+    // Tasks bubble: hidden on the Tasks screen and under a sheet; the claimable count twice a second.
+    this.tasksBubble.setVisible(this.screenId !== 'tasks' && !this.sheet && !this.popup);
+    if (this.time.now >= this.nextClaimCheck) {
+      this.nextClaimCheck = this.time.now + 500;
+      this.tasksBubble.setCount(Object.values(claimable(state)).reduce((a, n) => a + n, 0));
+    }
     // The first-time tutorial (TutorialScene) points the way itself while it runs.
     const guided = tutorialActive(state);
     this.tutorialArrow.setVisible(!guided && state.tutorial.step === 'openCity' && this.screenId !== 'city' && !this.popup);
