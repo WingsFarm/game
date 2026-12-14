@@ -1,3 +1,4 @@
+import { anchor } from '../render/anchors';
 import Phaser from 'phaser';
 import { BALANCE } from '../config/balance';
 import { TUTORIAL_TEMPLATE } from '../config/orders';
@@ -316,6 +317,7 @@ export class CityScene extends ScreenScene {
       objects.push(createText(this, gx + 9, y + 49, `+${o.diamonds}`, ink.highlight, 8).setOrigin(0, 0.5));
     }
     const deliver = makeButton(this, CARD_X + CARD_W - 86, y + 28, 78, 24, 'Deliver', () => this.deliver(o.id), { style: 'primary' });
+    if (o.template === TUTORIAL_TEMPLATE) anchor('city:deliver', deliver.bg);
     objects.push(...deliver.objects);
     if (o.template !== TUTORIAL_TEMPLATE) {
       const decline = this.art

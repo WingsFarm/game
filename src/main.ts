@@ -18,6 +18,7 @@ import { ProcessorScene } from './scenes/ProcessorScene';
 import { WarehouseScene } from './scenes/WarehouseScene';
 import { ShopScene } from './scenes/ShopScene';
 import { TasksScene } from './scenes/TasksScene';
+import { TutorialScene } from './scenes/TutorialScene';
 import { HouseScene } from './scenes/HouseScene';
 import { GiantScene } from './scenes/GiantScene';
 import { FxScene } from './scenes/FxScene';
@@ -78,8 +79,8 @@ const game = new Phaser.Game({
   callbacks: {
     preBoot: (g) => g.registry.set('saves', saves),
   },
-  // Hud is last so it draws above whichever screen scene is running.
-  scene: [BootScene, new MapScene(), new CityScene(), new RegionScene(), ...buildingScenes, new ShopScene(), new TasksScene(), new HouseScene(), new GiantScene(), HudScene, NightScene, FxScene, SettingsScene],
+  // Hud draws above whichever screen scene is running; the first-time tutorial overlay is above everything.
+  scene: [BootScene, new MapScene(), new CityScene(), new RegionScene(), ...buildingScenes, new ShopScene(), new TasksScene(), new HouseScene(), new GiantScene(), HudScene, NightScene, FxScene, SettingsScene, new TutorialScene()],
 });
 
 const rezoom = () => game.scale.setZoom(zoomForWindow());

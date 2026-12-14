@@ -1,3 +1,4 @@
+import { anchor } from '../anchors';
 import Phaser from 'phaser';
 import { INSIDE_SCALE, PLOT_SLOTS, TREE_SCALE } from '../../config/layout';
 import { GROWN, STUMP, TREE_LIST, TREE_STAGES, TREES } from '../../config/trees';
@@ -93,7 +94,7 @@ export class PlotView {
     }
     this.logCount = createText(scene, this.x + PLOT_LOGS_DX, 0, '', undefined, 8).setOrigin(0.5, 1).setDepth(this.depth + 0.3);
     this.bar = new ProgressBar(scene, 36, 3);
-    this.hit = scene.add.zone(this.x, this.y - 46, 76, 104).setDepth(this.depth);
+    this.hit = anchor(`plot:${plot.id}`, scene.add.zone(this.x, this.y - 46, 76, 104).setDepth(this.depth));
     onTap(this.hit, () => {
       const result = hooks.tap(plot.id);
       if (result === 'chop') playSfx('chop');

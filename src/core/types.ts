@@ -159,6 +159,8 @@ export interface MetaState {
   /** Lifetime activity counters (core/counters.ts) that daily / weekly missions measure. */
   counters: Record<string, number>;
   missions: MissionsState;
+  /** First-time tutorial (core/tutorial.ts): step index, done (finished or skipped), one-time hints seen. */
+  tutorial: { step: number; done: boolean; skipped?: boolean; started: number; stepAt: number; startAt: number; hints: string[] };
   /** Daily login reward: last claim (local YYYY-MM-DD) and streak day (1..7). */
   daily: { lastDate: string; streak: number };
   /** Giant Trees felled over every run. */

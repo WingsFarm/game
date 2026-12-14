@@ -89,6 +89,8 @@ function migrate(saved: Partial<GameState>): GameState {
       gifts: { ...fresh.meta.gifts, ...saved.meta?.gifts },
       counters: { ...saved.meta?.counters },
       missions: { ...fresh.meta.missions, ...saved.meta?.missions },
+      // Saves from before the tutorial belong to players who know the game: no tutorial for them.
+      tutorial: saved.meta?.tutorial ? { ...fresh.meta.tutorial, ...saved.meta.tutorial } : { ...fresh.meta.tutorial, done: true },
     },
     house: { ...fresh.house, ...saved.house },
     giant: { ...fresh.giant, ...saved.giant, dealt: { ...fresh.giant.dealt, ...saved.giant?.dealt } },

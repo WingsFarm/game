@@ -1,3 +1,4 @@
+import { anchor } from '../anchors';
 import Phaser from 'phaser';
 import { RECIPE_BY_ID } from '../../config/recipes';
 import { RESOURCE_BY_ID } from '../../config/resources';
@@ -83,7 +84,7 @@ export class StationView {
     const chipY = floorY - 112;
     if (this.auto) {
       // The whole station (label, bar, machine) is one tap target.
-      onTap(scene.add.zone(x, floorY - 62, 86, 124).setDepth(2), onOpen);
+      onTap(anchor(`station:${station.id}`, scene.add.zone(x, floorY - 62, 86, 124).setDepth(2)), onOpen);
       this.chipText = createText(scene, x, chipY, '').setOrigin(0.5, 0.5).setDepth(4);
     } else {
       onTap(scene.add.zone(x, floorY - 22, 72, 44).setDepth(2), () => onWork() && this.shake());

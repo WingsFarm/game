@@ -25,6 +25,7 @@ import { ScreenScene } from './ScreenScene';
 import { BushView } from '../render/views/BonusBush';
 import { crispScale } from '../render/resolution';
 import { currentGiant, giantPlayable } from '../core/giant';
+import { anchor } from '../render/anchors';
 
 interface MapIcons {
   idle: Phaser.GameObjects.Container;
@@ -310,7 +311,7 @@ export class MapScene extends ScreenScene {
       this.add.nineslice(x + w / 2, G + 24, PROPS_ATLAS.key, 'prop_sign', signW, 12, 4, 4, 4, 4).setScale(S).setDepth(3);
     }
     const target = id === HOME_ID ? 'house' : id;
-    onTap(this.add.zone(x + w / 2, G - h / 2 + 6, w + 6, h + 24).setDepth(4), () => this.goTo(target));
+    onTap(anchor(`map:${target}`, this.add.zone(x + w / 2, G - h / 2 + 6, w + 6, h + 24).setDepth(4)), () => this.goTo(target));
     if (id !== HOME_ID) this.icons[id] = this.makeIcons(x + w / 2, G - h - 6);
   }
 

@@ -1,3 +1,4 @@
+import { anchor } from '../anchors';
 import Phaser from 'phaser';
 import { FOREST, INSIDE_SCALE } from '../../config/layout';
 import { TreeDef } from '../../config/trees';
@@ -28,7 +29,7 @@ export class LogPileView {
     const { pileX, pileY, cartX, signX } = FOREST;
     const props = useProps(scene);
     if (props) {
-      scene.add.image(cartX, pileY + 1, PROPS_ATLAS.key, FOREST_ART.cart).setOrigin(0.5, 1).setScale(S).setDepth(2.4);
+      anchor('forest:cart', scene.add.image(cartX, pileY + 1, PROPS_ATLAS.key, FOREST_ART.cart).setOrigin(0.5, 1).setScale(S).setDepth(2.4));
       scene.add.image(signX, pileY + 1, PROPS_ATLAS.key, FOREST_ART.sign).setOrigin(0.5, 1).setScale(S).setDepth(2.4);
     } else scene.add.rectangle(signX, pileY - 10, 36, 18, 0xa8703c).setOrigin(0.5, 1).setDepth(2.4);
     this.signText = createText(scene, signX, pileY - 18, '', undefined, 8).setOrigin(0.5, 0.5).setDepth(2.5);

@@ -1,3 +1,5 @@
+import { tutorialActive } from '../../core/tutorial';
+import { emitGameEvent } from '../../core/events';
 import Phaser from 'phaser';
 import { BALANCE } from '../../config/balance';
 import { SCREEN } from '../../config/screens';
@@ -125,8 +127,8 @@ export class BirdFlyby {
    * A golden bird flies faster, glows and sheds a thicker trail.
    */
   private spawn(kind: BirdKind = rollBirdKind(Math.random, modMult(this.ctx.state, 'rareBird'))) {
-    // Birds sleep at night: skip this turn.
-    if (isNight(this.ctx.state) || this.active) {
+    // Birds sleep at night, and wait until the first-time tutorial is over: skip this turn.
+    if (isNight(this.ctx.state) || this.active || tutorialActive(this.ctx.state)) {
       this.schedule();
       return;
     }
@@ -146,6 +148,8 @@ export class BirdFlyby {
     const string = scene.add.rectangle(0, (BIRD_H / 2) * S - 2 * S, S, 2 * S, 0x21101b).setOrigin(0.5, 0);
     const pouch = scene.add.image(0, (BIRD_H / 2) * S - S, 'bird_pouch').setOrigin(0.5, 0).setScale(S);
     const group = scene.add.container(from, y0, [string, pouch, bird]).setDepth(DEPTH);
+    // First bird ever: a one-time tip (TutorialScene), a little in from the side it enters.
+    emitGameEvent('bird_shown', { x: dir > 0 ? 70 : W - 70, y: y0 });
     let glow: Phaser.Tweens.Tween | null = null;
     if (golden) {
       // Soft pulsing halo so a golden bird catches the eye from across the screen.

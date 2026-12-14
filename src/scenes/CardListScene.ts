@@ -1,3 +1,4 @@
+import { anchor } from '../render/anchors';
 import Phaser from 'phaser';
 import { SCREEN } from '../config/screens';
 import { WorkerState } from '../core/types';
@@ -42,6 +43,7 @@ export abstract class CardListScene<Tab extends string> extends ScreenScene {
   private toTop = true;
   /** Scroll position held while the confirm dialog is open. */
   private modalScroll: number | null = null;
+  private claimTagged = false;
 
   protected abstract defaultTab(): Tab;
   /** Changes whenever anything the list shows changes. */
@@ -73,6 +75,7 @@ export abstract class CardListScene<Tab extends string> extends ScreenScene {
     // Never rebuild under a finger: a tap must land on the button it started on.
     if (key === this.key || this.input.activePointer.isDown) return;
     this.key = key;
+    this.claimTagged = false;
     this.content.forEach((o) => o.destroy());
     this.content = [];
     const y = this.rebuild(this.header());
@@ -139,6 +142,11 @@ export abstract class CardListScene<Tab extends string> extends ScreenScene {
         style: btn.style ?? 'primary', icon: btn.gem ? 'icon_diamond' : undefined, iconPos: 'left', textSize: 8, tapOnRelease: true,
       });
       b.setEnabled(btn.enabled);
+      // The tutorial points at the first reward that can be claimed.
+      if (btn.enabled && btn.gem && !this.claimTagged) {
+        this.claimTagged = true;
+        anchor(`${this.scene.key}:claim`, b.bg);
+      }
       b.objects.forEach((o) => this.add2(o));
     }
     if (progress) {

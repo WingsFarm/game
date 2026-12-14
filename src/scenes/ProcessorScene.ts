@@ -1,3 +1,4 @@
+import { anchor } from '../render/anchors';
 import Phaser from 'phaser';
 import { BUILDINGS, stationSlots } from '../config/buildings';
 import { FLOOR_HEIGHT, INSIDE_SCALE, INTERIOR } from '../config/layout';
@@ -112,6 +113,7 @@ export class ProcessorScene extends ScreenScene {
           const title = createText(this, x, top, `New ${STATION_TYPES[s.type].name}`).setOrigin(0.5, 0.5).setDepth(3);
           const button = makeButton(this, x - 36, top + 10, 72, 24, ' ', () => this.buySlot(buy.id), { icon: 'icon_coins', iconPos: 'left', tapOnRelease: true });
           button.objects.forEach((o) => (o as unknown as Phaser.GameObjects.Components.Depth).setDepth(3));
+          if (!this.slotBuy.some(Boolean)) anchor(`slot:${this.building}`, button.bg);
           this.slotBuy[i] = { title, button };
         }
       });
@@ -125,7 +127,7 @@ export class ProcessorScene extends ScreenScene {
     if (this.art?.dockDecor) this.add.image(this.dockX(), this.groundY - this.floorH + 74, PROPS_ATLAS.key, this.art.dockDecor).setScale(INSIDE_SCALE).setDepth(1);
     createText(this, this.dockX(), this.groundY - 74, 'Dock', COLORS.muted, 8).setOrigin(0.5, 1);
     this.dock = new PileView(this, this.dockX(), this.groundY - SLAB, INSIDE_SCALE);
-    onTap(this.add.zone(this.dockX(), this.groundY - 40, dockW, 70), () => tapDock(this.ctx.state, this.building));
+    onTap(anchor(`dock:${this.building}`, this.add.zone(this.dockX(), this.groundY - 40, dockW, 70)), () => tapDock(this.ctx.state, this.building));
   }
 
   // --- Pixel-art shell (BUILDING_ART) ----------------------------------------------------------

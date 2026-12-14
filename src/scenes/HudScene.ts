@@ -13,6 +13,8 @@ import { cityBadge, cityOpened, finishTutorial, mapUnlocked } from '../core/city
 import { onGameEvent } from '../core/events';
 import { dateKey, shopBadge } from '../core/meta';
 import { refreshMissions, tasksBadge } from '../core/missions';
+import { tutorialActive, TutorialView } from '../core/tutorial';
+import { anchor, anchorFn } from '../render/anchors';
 import { TASK_BY_ID } from '../config/missions';
 import { changeRole, findStation, rolesUnlocked } from '../core/GameState';
 import { applyOfflineProgress, OfflineReport } from '../core/offline';
@@ -151,6 +153,15 @@ export class HudScene extends Phaser.Scene {
     this.buildCityBadge();
     this.buildShopBadge();
     this.buildTasksBadge();
+    // First-time tutorial (TutorialScene): its tap targets up here, and what's open.
+    for (const [id, b] of Object.entries(this.navButtons)) anchor(`nav:${id}`, b.bg);
+    anchor('top:coins', this.coinText as unknown as Phaser.GameObjects.GameObject);
+    anchorFn('sheet', () => (this.sheet ? { x: 0, y: this.sheet.top, w: W, h: SCREEN.nav.y - this.sheet.top } : null));
+    this.registry.set('tutorialView', (): TutorialView => ({ screen: this.screenId, sheet: this.sheet?.spec.kind ?? null }));
+    const onCloseSheet = () => this.closeSheet();
+    this.game.events.on('ui:closeSheet', onCloseSheet);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.game.events.off('ui:closeSheet', onCloseSheet));
+    this.scene.launch('Tutorial');
 
     this.registry.set('uiBlocks', (x: number, y: number) => {
       if (this.popup) return true;
@@ -251,7 +262,8 @@ export class HudScene extends Phaser.Scene {
       this.sheet?.rows.forEach((r) => r.update(state));
       this.layoutScroll();
     }
-    this.bush.update(deltaMs / 1000, this.screenId, !!this.sheet || !!this.popup);
+    // No Bonus Bush during the first-time tutorial.
+    if (!tutorialActive(state)) this.bush.update(deltaMs / 1000, this.screenId, !!this.sheet || !!this.popup);
     this.coinPop(state);
   }
 
@@ -618,8 +630,10 @@ export class HudScene extends Phaser.Scene {
     this.cityBadge.setVisible(this.screenId !== 'city' && cityBadge(state));
     this.shopBadge.setVisible(this.screenId !== 'shop' && !!this.scene.get('shop') && shopBadge(state, dateKey(new Date())));
     this.tasksBadge.setVisible(this.screenId !== 'tasks' && tasksBadge(state));
-    this.tutorialArrow.setVisible(state.tutorial.step === 'openCity' && this.screenId !== 'city' && !this.popup);
-    if (state.tutorial.step === 'explain' && !this.popup && !this.explainShown) {
+    // The first-time tutorial (TutorialScene) points the way itself while it runs.
+    const guided = tutorialActive(state);
+    this.tutorialArrow.setVisible(!guided && state.tutorial.step === 'openCity' && this.screenId !== 'city' && !this.popup);
+    if (!guided && state.tutorial.step === 'explain' && !this.popup && !this.explainShown) {
       this.explainShown = true;
       this.showMessage('First order delivered!', [
         'Village orders pay more than the truck,',
