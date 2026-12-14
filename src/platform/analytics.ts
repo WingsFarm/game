@@ -10,7 +10,26 @@ const TRACKED = new Set(['order_offered', 'order_delivered', 'order_expired', 'o
   'bush_spawned', 'bush_frenzy', 'bush_missed', 'bush_frenzy_doubled', 'sell_manual']);
 const log: { t: number; name: string; data: GameEventData }[] = [];
 
-function send(name: string, data: GameEventData) {
+/**
+ * ADMIN (src/admin): `admin` = this device has balance overrides or unlocked the admin panel, so every
+ * event carries admin: 1 (filter it out of dashboards). `muted` > 0 while an admin cheat runs: its
+ * events (coins, diamonds, offline time, giant felled...) are not sent at all.
+ */
+export const analyticsFlags = { admin: false, muted: 0 };
+
+/** Run an admin cheat without sending any analytics for what it causes. */
+export function withoutAnalytics<T>(fn: () => T): T {
+  analyticsFlags.muted++;
+  try {
+    return fn();
+  } finally {
+    analyticsFlags.muted--;
+  }
+}
+
+function send(name: string, raw: GameEventData) {
+  if (analyticsFlags.muted > 0) return;
+  const data = analyticsFlags.admin ? { ...raw, admin: 1 } : raw;
   log.push({ t: Date.now(), name, data });
   if (log.length > 200) log.shift();
   console.debug(`[analytics] ${name}`, data);

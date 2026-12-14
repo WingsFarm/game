@@ -15,6 +15,7 @@ import { dateKey, shopBadge } from '../core/meta';
 import { claimable, refreshMissions } from '../core/missions';
 import { TasksBubble } from '../render/ui/TasksBubble';
 import { tutorialActive, TutorialView } from '../core/tutorial';
+import { adminGestureTap } from '../admin/access';
 import { anchor, anchorFn } from '../render/anchors';
 import { TASK_BY_ID } from '../config/missions';
 import { changeRole, findStation, rolesUnlocked } from '../core/GameState';
@@ -193,6 +194,9 @@ export class HudScene extends Phaser.Scene {
     this.time.addEvent({ delay: BALANCE.autosaveInterval * 1000, loop: true, callback: () => this.ctx.save() });
     // Back from the background (tab hidden / app paused): catch up like an offline session.
     // Phaser's RESUME passes only the paused time (ms); 0 when resumed by code (game.resume()).
+    // ADMIN time skip: its offline report shows like a real one.
+    this.game.events.on('admin:offlineReport', (report: OfflineReport) => this.showPopup(report));
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.game.events.off('admin:offlineReport'));
     const onResume = (pausedMs: number) => {
       const report = applyOfflineProgress(this.ctx.state, pausedMs / 1000);
       if (report) this.showPopup(report);
@@ -509,7 +513,9 @@ export class HudScene extends Phaser.Scene {
     this.diamondIcon = this.art ? icon(this, 0, cy, 'icon_diamond') : this.add.rectangle(0, cy, 6, 6, 0x4f9de0).setAngle(45);
     this.diamondText = createText(this, 0, cy, '').setOrigin(0, 0.5);
     // Which build this is (commit + build time), small in the right corner: handy when testing on a phone.
-    createText(this, W - 30, cy, __BUILD__, COLORS.muted, 8).setOrigin(1, 0.5).setAlpha(0.7);
+    // ADMIN: 5 quick taps on it ask for the admin PIN (admin/access.ts).
+    const build = createText(this, W - 30, cy, __BUILD__, COLORS.muted, 8).setOrigin(1, 0.5).setAlpha(0.7);
+    (build as unknown as Phaser.GameObjects.GameObject).setInteractive().on('pointerdown', () => adminGestureTap());
     // Settings (sound): a gear in the top-right corner.
     makeButton(this, W - 26, cy - 9, 22, 18, '', () => this.scene.launch('Settings'), { style: 'secondary', icon: 'icon_settings' });
     this.buildBoostChip();

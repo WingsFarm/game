@@ -24,6 +24,8 @@ import { HouseScene } from './scenes/HouseScene';
 import { GiantScene } from './scenes/GiantScene';
 import { FxScene } from './scenes/FxScene';
 import { SettingsScene } from './scenes/SettingsScene';
+import { applyStoredOverrides } from './admin/overrides';
+import { initAdminAccess } from './admin/access';
 
 setupMobile();
 // Offline play + home-screen app (production builds only; vite-plugin-pwa). Registered once the game
@@ -50,6 +52,9 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 
 // Taller phones get a taller layout instead of black bars (before any scene is created). Sized to the
 // #game box, which leaves out the notch and home-indicator areas.
+// ADMIN: this device's balance overrides (admin panel), before anything reads the balance.
+applyStoredOverrides();
+
 const box0 = gameBox();
 fitScreenHeight(layoutHeightFor(SCREEN.width, RES, box0.w, box0.h, window.devicePixelRatio || 1));
 
@@ -109,3 +114,6 @@ window.addEventListener('resize', rezoom);
 window.visualViewport?.addEventListener('resize', rezoom);
 
 if (import.meta.env.DEV) (window as unknown as { __phaser: Phaser.Game }).__phaser = game;
+
+// ADMIN panel: ?admin (or 5 taps on the build label) + PIN.
+initAdminAccess(game, params.has('admin'));
