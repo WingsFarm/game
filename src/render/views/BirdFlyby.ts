@@ -13,6 +13,7 @@ import { crispScale } from '../resolution';
 import { createText } from '../text';
 import { icon, useArt } from '../ui/skin';
 import { COLORS } from '../visuals';
+import { anchor } from '../anchors';
 
 // --- Pixel art (drawn to canvas textures; game palette, assets/palette.gpl) ----------------------
 
@@ -148,6 +149,7 @@ export class BirdFlyby {
     const string = scene.add.rectangle(0, (BIRD_H / 2) * S - 2 * S, S, 2 * S, 0x21101b).setOrigin(0.5, 0);
     const pouch = scene.add.image(0, (BIRD_H / 2) * S - S, 'bird_pouch').setOrigin(0.5, 0).setScale(S);
     const group = scene.add.container(from, y0, [string, pouch, bird]).setDepth(DEPTH);
+    anchor('bird', bird);
     // First bird ever: a one-time tip (TutorialScene), a little in from the side it enters.
     emitGameEvent('bird_shown', { x: dir > 0 ? 70 : W - 70, y: y0 });
     let glow: Phaser.Tweens.Tween | null = null;

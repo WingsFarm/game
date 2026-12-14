@@ -85,7 +85,7 @@ export class CartSprite {
 
 /**
  * The Forest cart at home on the path: logs stacked in it, a "1/2" tag above (gold and bouncing when
- * full), and a "Send now" button while it holds some logs but isn't full. Gone while it's away.
+ * full), and a "Send now" button while it holds some logs but isn't full (or is held: tutorial). Gone while it's away.
  */
 export class HomeCartView {
   private cart: CartSprite;
@@ -100,6 +100,7 @@ export class HomeCartView {
     this.tag = createText(scene, cartX - TAG_DX, cartY - 10, '', '#ffffff', 8).setOrigin(1, 0.5).setDepth(9);
     this.send = makeButton(scene, cartX - 30, cartY + 6, 60, 18, 'Send now', () => sendCart(this.ctxState()), { style: 'secondary', textSize: 8, tapOnRelease: true });
     this.send.objects.forEach((o) => (o as unknown as Phaser.GameObjects.Components.Depth).setDepth(9));
+    anchor('forest:send', this.send.bg);
   }
 
   private state!: GameState;
@@ -119,7 +120,8 @@ export class HomeCartView {
     const full = cartFull(state);
     this.cart.setVisible(home);
     this.tag.setVisible(home);
-    const canSend = home && n > 0 && !full && !c.sendNow;
+    // Full carts leave on their own, unless held (tutorial: the player sends it).
+    const canSend = home && n > 0 && (!full || !!c.hold) && !c.sendNow;
     this.send.objects.forEach((o) => (o as unknown as Phaser.GameObjects.Components.Visible).setVisible(canSend));
     this.send.setEnabled(canSend);
     if (!home) {

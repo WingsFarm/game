@@ -1,13 +1,17 @@
 import Phaser from 'phaser';
 import { BUILDINGS } from '../config/buildings';
 import { SCREEN } from '../config/screens';
+import { UPGRADE_BY_ID } from '../config/upgrades';
+import { GROWN } from '../config/trees';
 import { onGameEvent } from '../core/events';
+import { goalText } from '../core/goals';
+import { sellableNow } from '../core/systems/truckSystem';
+import { sellPrice } from '../core/prices';
 import {
-  chairBench, currentTutorialStep, finalTutorialStep, inStock, skipTutorial, takeHint, TUTORIAL_STEPS, tutorialActive, TutorialView, updateTutorial,
+  cartHasLogs, currentTutorialStep, finalTutorialStep, skipTutorial, takeHint, TUTORIAL_STEPS, TUTORIAL_TIPS, tutorialActive, tutorialPrice, TutorialView, updateTutorial,
 } from '../core/tutorial';
-import { stationsIn } from '../core/GameState';
 import { GameContext, getContext } from '../GameContext';
-import { anchorRect, Rect } from '../render/anchors';
+import { anchor, anchorRect, Rect } from '../render/anchors';
 import { CHAR_ORIGIN_Y, charTexture, OWNER_SPEC, useChars } from '../render/characters';
 import { layoutCamera } from '../render/resolution';
 import { createText, UIText } from '../render/text';
@@ -17,21 +21,27 @@ import { COLORS } from '../render/visuals';
 
 const W = SCREEN.width;
 const DIM = 0x0b0710;
-const DIM_ALPHA = 0.62;
+const DIM_ALPHA = 0.7;
 const PAD = 4;
-/** The Settings gear in the HUD top bar (HudScene.buildTopBar). */
+/** The Settings gear in the HUD top bar (HudScene.buildTopBar): stays tappable under the overlay. */
 const GEAR = { x: W - 28, y: 0, h: 30 };
+const BUBBLE_W = 210;
+/** Room left of the bubble for the owner standing beside it. */
+const OWNER_W = 30;
+const GOLD = 0xffd54a;
+/** Saving up: sell every this many logs. */
+const SELL_BATCH = 6;
 
 /**
- * What the overlay shows for a step: the target to highlight (an anchor id, 'view' = the whole screen
- * area, null = nothing), the owner's line, whether the player may tap the target (passive = just look),
- * and an OK button (last step).
+ * What the overlay shows: the target to spotlight (an anchor id, 'view' = the whole screen area,
+ * 'sheet' = the open sheet, null = nothing), the owner's line, whether the player may tap the
+ * target (passive = just look), and an OK button (the last step's card, tips).
  */
 interface Guide {
   target: string | null;
   text: string;
   passive?: boolean;
-  ok?: boolean;
+  ok?: string;
   /** A sheet belongs to this step (don't close it). */
   sheet?: boolean;
 }
@@ -39,64 +49,156 @@ interface Guide {
 const SCREEN_NAMES: Record<string, string> = { city: 'Village', tasks: 'Tasks' };
 
 /** Getting to a screen first: Base street buildings, or a nav tab. Null when already there. */
-function hop(screen: string, v: TutorialView): Guide | null {
+function hop(screen: string, v: TutorialView, why?: string): Guide | null {
   if (v.screen === screen) return null;
   if (SCREEN_NAMES[screen]) return { target: `nav:${screen}`, text: `Tap ${SCREEN_NAMES[screen]}.` };
-  if (v.screen === 'map') return { target: `map:${screen}`, text: `Tap the ${BUILDINGS[screen]?.name ?? screen}.` };
+  if (v.screen === 'map') return { target: `map:${screen}`, text: why ?? `Tap the ${BUILDINGS[screen]?.name ?? screen}.` };
   return { target: 'nav:map', text: 'Back to Base first.' };
+}
+
+/** Warehouse > Sell > SELL on Pine Logs. */
+function sellLogs(v: TutorialView, s: GameContext['state'], line: string): Guide {
+  const go = hop('warehouse', v, 'Your logs are in the Warehouse. Tap it!');
+  if (go) return go;
+  if (v.sheet !== 'truck') return { target: 'warehouse:sell', text: 'Tap Sell.' };
+  if (sellableNow(s, 'pineLog') <= 0) return { target: 'sheet', text: 'Your logs are on their way...', passive: true, sheet: true };
+  return { target: 'sell:pineLog', text: line, sheet: true };
+}
+
+/**
+ * Short of coins: the next thing that turns trees into coins. Work the Forest (chop, send the cart,
+ * water) until the logs on hand pay for it (or make a batch), then sell; sell early only when the
+ * Forest has nothing to do.
+ */
+function earn(s: GameContext['state'], v: TutorialView, short: number, what: string): Guide {
+  const need = `${short}c more ${what}.`;
+  const logs = sellableNow(s, 'pineLog');
+  // Sell once the logs pay for it, or in batches on the way (the coins visibly add up).
+  if (logs > 0 && (logs * sellPrice(s, 'pineLog') >= short || logs >= SELL_BATCH)) return sellLogs(v, s, `Sell your logs: ${need}`);
+  const grown = s.plots.find((p) => p.stage === GROWN && p.logs === 0);
+  const young = s.plots.find((p) => p.stage < GROWN);
+  const forest = grown || cartHasLogs(s) || young;
+  if (!forest && logs > 0) return sellLogs(v, s, `Sell your logs: ${need}`);
+  const go = hop('forest', v);
+  if (go) return { ...go, text: go.target === 'map:forest' ? `Chop more trees: ${need}` : go.text };
+  if (grown) return { target: `plot:${grown.id}`, text: `Chop! ${need}` };
+  if (cartHasLogs(s)) return { target: 'forest:send', text: 'Tap Send now: the cart takes the logs to the Warehouse.' };
+  if (young) return { target: `plot:${young.id}`, text: 'Tap to water it: trees grow back faster.' };
+  return { target: 'view', text: 'The cart is on its way. Chop when a tree is ready!', passive: true };
 }
 
 function guideFor(id: string, ctx: GameContext, v: TutorialView): Guide {
   const s = ctx.state;
-  const grown = s.plots.find((p) => p.stage === 2);
+  const grown = s.plots.find((p) => p.stage === GROWN);
   switch (id) {
     case 'forest':
-      return hop('forest', v) ?? { target: null, text: '' };
-    case 'chop':
-      return hop('forest', v) ?? { target: grown ? `plot:${grown.id}` : 'view', text: 'Tap the tree a few times to chop it down!' };
-    case 'logs':
-      return hop('forest', v) ?? { target: 'forest:cart', text: 'The logs roll into the cart by themselves.', passive: true };
+      return hop('forest', v, 'Your trees grow in the Forest. Tap it!') ?? { target: null, text: '' };
+    case 'chop': {
+      const go = hop('forest', v);
+      if (go) return go;
+      if (grown) return { target: `plot:${grown.id}`, text: 'Tap the tree: one swing per tap. A few swings fell it!' };
+      return { target: `plot:${s.plots[0]?.id}`, text: 'Tap to water it: it grows back faster.' };
+    }
+    case 'cart': {
+      const go = hop('forest', v);
+      if (go) return go;
+      if (cartHasLogs(s)) return { target: 'forest:send', text: 'Logs roll into the cart. Tap Send now: it takes them to the Warehouse.' };
+      return { target: 'forest:cart', text: 'The logs roll into your cart...', passive: true };
+    }
     case 'sell':
-      return { target: 'top:coins', text: 'The truck sells your logs. Your first coins!', passive: true };
-    case 'hire':
+      return sellLogs(v, s, 'Tap SELL: the truck buys your logs. Your first coins!');
+    case 'plot': {
+      const cost = tutorialPrice(s, 'plot') ?? 0;
+      if (s.coins < cost) return earn(s, v, cost - s.coins, 'for a 2nd tree');
+      return hop('forest', v) ?? { target: 'forest:bed', text: `${cost}c! Buy a 2nd tree plot: more trees, more logs.` };
+    }
+    case 'hire': {
+      const cost = tutorialPrice(s, 'hire') ?? 0;
+      if (s.coins < cost) return earn(s, v, cost - s.coins, 'to hire a helper');
       return v.sheet === 'workers'
-        ? { target: 'sheet', text: 'Tap Hire Worker.', sheet: true }
-        : { target: 'nav:workers', text: 'Here are a few coins. Hire a helper!' };
+        ? { target: `buy:${UPGRADE_BY_ID.hireWorker.id}`, text: 'Tap BUY to hire your first worker.', sheet: true }
+        : { target: 'nav:workers', text: `${cost}c: enough for a helper. Tap Workers.` };
+    }
     case 'watch':
-      return hop('forest', v) ?? { target: 'view', text: 'Your helper chops and hauls for you now. Watch!', passive: true };
-    case 'sawmill':
-      return hop('sawmill', v) ?? { target: 'slot:sawmill', text: 'Build a saw: it cuts logs into planks.' };
-    case 'planks':
-      return hop('sawmill', v) ?? { target: `station:${stationsIn(s, 'sawmill')[0]?.id}`, text: 'The saw cuts planks by itself. Watch!', passive: true };
-    case 'legs': {
-      const bench = stationsIn(s, 'workshop')[0];
-      if (v.sheet === 'station') return { target: 'sheet', text: 'Pick Legs.', sheet: true };
-      return hop('workshop', v) ?? { target: `station:${bench?.id}`, text: 'This Workbench is idle. Tap it and pick Legs.' };
+      return hop('forest', v) ?? { target: 'view', text: 'Your worker walks over and chops for you. Watch!', passive: true };
+    case 'autosell': {
+      const go = hop('warehouse', v);
+      if (go) return go;
+      if (v.sheet !== 'truck') return { target: 'warehouse:sell', text: 'One more thing: tap Sell.' };
+      return { target: 'auto:pineLog', text: 'Turn AUTO on: the truck sells your logs by itself, even while you are away.', sheet: true };
     }
-    case 'parts':
-      return hop('workshop', v) ?? { target: 'view', text: 'Benches make legs, a seat and a backrest: a chair!' };
-    case 'chair': {
-      if (chairBench(s)) return hop('workshop', v) ?? { target: 'view', text: 'Your first chair is on its way!' };
-      if (v.sheet === 'station') return { target: 'sheet', text: 'Pick Chair.', sheet: true };
-      const bench = stationsIn(s, 'workshop')[0];
-      return hop('workshop', v) ?? { target: `station:${bench?.id}`, text: 'Parts ready! Tap a bench and pick Chair.' };
-    }
-    case 'village':
-      if (!inStock(s, 'chair')) return hop('workshop', v) ?? { target: 'dock:workshop', text: 'Tap the dock: the chair goes to the Warehouse.' };
-      return hop('city', v) ?? { target: 'city:deliver', text: 'The Mayor wants a chair. Deliver it!' };
-    case 'tasks':
-      return hop('tasks', v) ?? { target: 'tasks:claim', text: 'You earned diamonds. Claim them!' };
     default:
-      return { target: null, text: "You're on your own now. Next goal: fell the Giant Oak!", ok: true };
+      return { target: null, text: `Well done! Next goal: ${goalText(s) ?? 'grow your forest'}.`, ok: "Let's go" };
   }
 }
 
+/** Later features, the first time they matter: where to point and what the owner says. */
+function tipGuide(id: string, v: TutorialView): Guide | null {
+  const tip = (target: string, text: string): Guide => ({ target, text, ok: 'Got it' });
+  switch (id) {
+    case 'sawmill':
+      return v.screen === 'sawmill' ? tip('slot:sawmill', 'The Sawmill cuts logs into boards: they sell for more.') : tip('map:sawmill', 'You can afford a saw! The Sawmill turns logs into boards.');
+    case 'workshop':
+      return v.screen === 'workshop' ? tip('slot:workshop', 'Workbenches turn boards into furniture parts, then chairs.') : tip('map:workshop', 'Boards are ready: the Workshop makes furniture from them.');
+    case 'village':
+      return tip('view', 'The Village orders furniture. Deliveries pay well and grow the village.');
+    case 'giant':
+      return tip('view', 'A Giant Tree! Your crew chops it over time: felling it unlocks new trees.');
+    case 'tasks':
+      return tip('nav:tasks', 'A task is done! Claim its diamonds in Tasks.');
+    default:
+      return null;
+  }
+}
+
+/** Pixel hand, pointing up (fingertip at the top of the index finger). */
+const HAND = [
+  '...XX.......',
+  '..XWWX......',
+  '..XWWX......',
+  '..XWWXXX....',
+  '..XWWXWWXX..',
+  'XXXWWXWWXWX.',
+  'XWWXWWWWWXWX',
+  'XWWWWWWWWWWX',
+  '.XWWWWWWWWWX',
+  '..XWWWWWWWX.',
+  '...XWWWWWX..',
+  '...XWWWWWX..',
+  '...XXXXXXX..',
+];
+const HAND_KEY = 'tutorial_hand';
+
+function makeHandTexture(scene: Phaser.Scene) {
+  if (scene.textures.exists(HAND_KEY)) return;
+  const g = scene.make.graphics({}, false);
+  HAND.forEach((row, y) =>
+    [...row].forEach((c, x) => {
+      if (c === '.') return;
+      g.fillStyle(c === 'X' ? 0x21101b : 0xffffff, 1).fillRect(x, y, 1, 1);
+    }),
+  );
+  g.generateTexture(HAND_KEY, HAND[0].length, HAND.length);
+  g.destroy();
+}
+
+/** A one-time tip on screen: its guide, and for a bird / bush the spot it popped up at. */
+interface Tip {
+  id: string;
+  guide: Guide;
+  rect?: Rect;
+  /** Shown (or, waiting, arrived) at this scene time. */
+  since?: number;
+  until?: number;
+}
+
 /**
- * First-time tutorial overlay, above every scene. Dims all but the step's target (four dim panels
- * around a hole; they swallow taps, so only the target can be tapped), points at it, and shows one
- * line from the owner in a speech bubble. Skip (with confirm) in the corner. Steps and their state
- * live in core/tutorial.ts; this scene owns texts and targets. After the tutorial it shows the
- * one-time tooltips (first bird, first Bonus Bush).
+ * First-time tutorial overlay, above every scene. A strong dim over everything but the step's
+ * target (four dim panels around a hole; they swallow taps, so only the target can be tapped), a
+ * pulsing gold frame and a tapping hand on the target, and the owner's speech bubble right next to
+ * it. Skip (with confirm) in the corner. Steps and their state live in core/tutorial.ts; this scene
+ * owns texts and targets. After the tutorial it shows the one-time tips for later features in the
+ * same style (core/tutorial.ts TUTORIAL_TIPS, plus the first bird and Bonus Bush).
  */
 export class TutorialScene extends Phaser.Scene {
   private ctx!: GameContext;
@@ -105,16 +207,19 @@ export class TutorialScene extends Phaser.Scene {
   /** Covers the hole on look-only steps. */
   private lid!: Phaser.GameObjects.Rectangle;
   private ring!: Phaser.GameObjects.Graphics;
-  private pointer!: Phaser.GameObjects.Triangle;
-  private bubble!: Phaser.GameObjects.Container;
-  private bubbleBg!: Phaser.GameObjects.NineSlice | Phaser.GameObjects.Rectangle;
-  private bubbleText!: UIText;
-  private owner: Phaser.GameObjects.Sprite | null = null;
-  private okBtn!: Button;
+  private hand!: Phaser.GameObjects.Image;
+  private bubble: Phaser.GameObjects.Container | null = null;
+  private bubbleKey = '';
+  private bubbleH = 0;
+  private tail!: Phaser.GameObjects.Triangle;
   private skipBtn!: Button;
   private confirmObjs: Phaser.GameObjects.GameObject[] = [];
-  private shownText = '';
   private lastStep = -1;
+  private tip: Tip | null = null;
+  /** Bird / bush tips waiting for the overlay (they come as events). */
+  private pendingTips: Tip[] = [];
+  /** No new tip before this (scene time). */
+  private tipFree = 0;
   /** What it shows right now (dev tools and the test bot read this). */
   current: { step: string; target: string | null; rect: Rect | null; text: string; passive: boolean } | null = null;
 
@@ -122,13 +227,22 @@ export class TutorialScene extends Phaser.Scene {
     super('Tutorial');
   }
 
+  /** The bubble's OK button, in layout px (the test bot taps it). */
+  okRect(): Rect | null {
+    return anchorRect('tutorial:ok');
+  }
+
   create() {
     layoutCamera(this.cameras.main);
     this.ctx = getContext(this);
     this.art = useArt(this);
     this.confirmObjs = [];
-    this.shownText = '';
     this.lastStep = -1;
+    this.bubble = null;
+    this.bubbleKey = '';
+    this.tip = null;
+    this.pendingTips = [];
+    makeHandTexture(this);
     // Four panels around the hole: they catch every tap outside the target.
     // The Settings gear (top bar, right) stays tappable: the panels let taps there through.
     this.dims = [0, 1, 2, 3].map(() => {
@@ -138,44 +252,37 @@ export class TutorialScene extends Phaser.Scene {
     });
     this.lid = this.add.rectangle(0, 0, 1, 1, 0x000000, 0.001).setOrigin(0, 0).setInteractive().setDepth(11);
     this.ring = this.add.graphics().setDepth(12);
-    this.pointer = this.add.triangle(0, 0, 0, 0, 16, 0, 8, 12, 0xffd54a).setStrokeStyle(1.5, 0x21101b).setDepth(13);
-    this.tweens.add({ targets: this.pointer, scale: { from: 1, to: 1.2 }, duration: 380, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    this.buildBubble();
+    this.hand = this.add.image(0, 0, HAND_KEY).setOrigin(0.3, 0).setScale(2).setDepth(14);
+    this.tweens.add({ targets: this.hand, scale: { from: 2, to: 2.3 }, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    this.tail = this.add.triangle(0, 0, 0, 0, 14, 0, 7, 9, this.art ? 0xf3e2bd : COLORS.uiChip).setDepth(15);
     this.skipBtn = makeButton(this, W - 80, 4, 48, 18, 'Skip', () => this.confirmSkip(), { style: 'secondary', textSize: 8 });
     this.skipBtn.objects.forEach((o) => (o as unknown as Phaser.GameObjects.Components.Depth).setDepth(20));
+    // A tap inside a tip's hole goes to the target underneath and closes the tip.
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      const r = this.current?.rect;
+      if (this.tip && r && p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h) this.closeTip();
+    });
 
     const off = onGameEvent((name, data) => {
-      if (name === 'bird_shown') this.hint('bird', Number(data.x), Number(data.y), 'A bird! Tap it for a reward.');
-      if (name === 'bush_shown') this.hint('bush', Number(data.x), Number(data.y), 'A Bonus Bush! Tap it fast for coins.');
+      const x = Number(data.x);
+      const y = Number(data.y);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+      const spot = { x: x - 22, y: y - 22, w: 44, h: 44 };
+      if (name === 'bird_shown') this.pendingTips.push({ id: 'bird', since: this.time.now, guide: { target: 'bird', text: 'A bird! Tap it for a reward.', ok: 'Got it' } });
+      if (name === 'bush_shown') this.pendingTips.push({ id: 'bush', rect: spot, since: this.time.now, guide: { target: 'spot', text: 'A Bonus Bush! Tap it for a coin frenzy.', ok: 'Got it' } });
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, off);
-  }
-
-  private buildBubble() {
-    const w = 270;
-    const h = 44;
-    this.bubbleBg = this.art ? nine(this, 0, 0, w, h, 'ui_panel_popup') : this.add.rectangle(0, 0, w, h, COLORS.uiChip).setOrigin(0, 0);
-    this.bubbleText = createText(this, 12, h / 2, '', this.art ? PAPER_TEXT.title : '#ffffff', 8).setOrigin(0, 0.5);
-    (this.bubbleText as unknown as { setWordWrapWidth(w: number): void }).setWordWrapWidth(w - 24);
-    this.okBtn = makeButton(this, w - 58, h - 4, 52, 20, 'OK', () => {
-      finalTutorialStep(this.ctx.state, Date.now());
-      this.ctx.save();
-    });
-    const parts: Phaser.GameObjects.GameObject[] = [this.bubbleBg, this.bubbleText, ...this.okBtn.objects];
-    if (useChars(this)) {
-      this.owner = this.add.sprite(-22, h + 6, charTexture(this, OWNER_SPEC), 0).setOrigin(0.5, CHAR_ORIGIN_Y).setScale(2);
-      parts.unshift(this.owner);
-    }
-    // Speech tail toward the owner.
-    parts.push(this.add.triangle(2, h - 12, 0, 0, 0, 10, -8, 8, this.art ? 0xf3e2bd : COLORS.uiChip));
-    this.bubble = this.add.container(0, 0, parts).setDepth(15);
   }
 
   update() {
     const s = this.ctx.state;
     const getView = this.registry.get('tutorialView') as (() => TutorialView) | undefined;
-    if (!getView || !tutorialActive(s) || this.scene.isActive('Settings')) return this.hideAll();
+    if (!getView || this.scene.isActive('Settings')) return this.hideAll();
     const v = getView();
+    if (!tutorialActive(s)) return this.updateTips(v);
+    this.tip = null;
+    this.tipFree = this.time.now + 4000;
+    this.pendingTips = [];
     updateTutorial(s, v, Date.now());
     const step = currentTutorialStep(s);
     if (!step) return this.hideAll();
@@ -186,55 +293,174 @@ export class TutorialScene extends Phaser.Scene {
     const g = guideFor(step.id, this.ctx, v);
     // A sheet left open by the player hides the next target: close it (unless the step uses it).
     if (v.sheet && !g.sheet && g.target !== 'view' && v.screen !== 'tasks') this.game.events.emit('ui:closeSheet');
-    const rect = g.target === 'view' ? { x: 0, y: SCREEN.view.y, w: W, h: SCREEN.view.h } : g.target ? anchorRect(g.target) : null;
-    this.current = { step: step.id, target: g.target, rect, text: g.text, passive: !!g.passive };
-    this.layout(rect, g);
+    this.show(step.id, g, this.rectOf(g.target));
   }
+
+  private rectOf(target: string | null): Rect | null {
+    if (target === 'view') return { x: 0, y: SCREEN.view.y, w: W, h: SCREEN.view.h };
+    if (target === 'spot') return this.tip?.rect ?? null;
+    return target ? anchorRect(target) : null;
+  }
+
+  // --- One-time tips -----------------------------------------------------------------------------
+
+  private updateTips(v: TutorialView) {
+    const s = this.ctx.state;
+    const now = this.time.now;
+    // A breather after the tutorial and between tips.
+    if (!this.tip && now < this.tipFree) return this.hideAll();
+    if (this.tip) {
+      const rect = this.rectOf(this.tip.guide.target);
+      // Gone (left the screen, bird flew off) or timed out: close.
+      // (A bird enters from off screen: give it a moment to show up.)
+      const missing = !rect && now - (this.tip.since ?? 0) > 1500;
+      if (missing || (this.tip.until !== undefined && now > this.tip.until)) this.closeTip();
+      else if (!rect) return this.hideAll();
+      else return this.show(`tip:${this.tip.id}`, this.tip.guide, rect);
+    }
+    // Only over a quiet screen: no sheet, no HUD popup.
+    const quiet = !v.sheet && !this.registry.get('hudPopup');
+    if (quiet) {
+      // A bird / bush that showed up while something else was on: only if it's still fresh.
+      const event = this.pendingTips.shift();
+      if (event && now - (event.since ?? 0) < 1500 && takeHint(s, event.id)) {
+        this.tip = { ...event, since: now, until: now + 6000 };
+        this.ctx.save();
+        return this.hideAll();
+      }
+      for (const def of TUTORIAL_TIPS) {
+        if (s.meta.tutorial.hints.includes(def.id) || !def.when(s, v)) continue;
+        const guide = tipGuide(def.id, v);
+        if (!guide || !this.rectOf(guide.target) || !takeHint(s, def.id)) continue;
+        this.tip = { id: def.id, guide, since: now };
+        this.ctx.save();
+        return this.show(`tip:${def.id}`, guide, this.rectOf(guide.target));
+      }
+    }
+    this.pendingTips = this.pendingTips.filter((t) => !s.meta.tutorial.hints.includes(t.id)).slice(-2);
+    this.hideAll();
+  }
+
+  private closeTip() {
+    this.tip = null;
+    this.tipFree = this.time.now + 4000;
+    this.hideAll();
+  }
+
+  // --- Drawing -----------------------------------------------------------------------------------
 
   private hideAll() {
     this.current = null;
     for (const d of this.dims) d.setVisible(false);
     this.lid.setVisible(false);
     this.ring.clear();
-    this.pointer.setVisible(false);
-    this.bubble.setVisible(false);
+    this.hand.setVisible(false);
+    this.tail.setVisible(false);
+    this.bubble?.setVisible(false);
     this.skipBtn.setVisible(false);
   }
 
-  private layout(target: Rect | null, g: Guide) {
+  private show(id: string, g: Guide, target: Rect | null) {
+    this.current = { step: id, target: g.target, rect: target, text: g.text, passive: !!g.passive };
     const H = SCREEN.height;
     const modal = this.confirmObjs.length > 0;
+    const big = g.target === 'view' || g.target === 'sheet';
     // The hole (padded), or none: everything dims.
     const r = target ? { x: target.x - PAD, y: target.y - PAD, w: target.w + 2 * PAD, h: target.h + 2 * PAD } : { x: W / 2, y: H / 2, w: 0, h: 0 };
     const [top, bottom, left, right] = this.dims;
+    // Big targets (a whole screen to watch) dim lightly, so the action shows.
+    const alpha = big ? 0.25 : DIM_ALPHA;
     top.setPosition(0, 0).setSize(W, Math.max(0, r.y)).setVisible(true);
     bottom.setPosition(0, r.y + r.h).setSize(W, Math.max(0, H - r.y - r.h)).setVisible(true);
     left.setPosition(0, r.y).setSize(Math.max(0, r.x), r.h).setVisible(true);
     right.setPosition(r.x + r.w, r.y).setSize(Math.max(0, W - r.x - r.w), r.h).setVisible(true);
-    for (const d of this.dims) d.input && (d.input.hitArea as Phaser.Geom.Rectangle).setSize(d.width, d.height);
-    this.lid.setPosition(r.x, r.y).setSize(r.w, r.h).setVisible(!!g.passive || modal || !target);
+    for (const d of this.dims) {
+      d.setFillStyle(DIM, alpha);
+      if (d.input) (d.input.hitArea as Phaser.Geom.Rectangle).setSize(d.width, d.height);
+    }
+    // Tips let the target take its tap; tutorial steps cover it on look-only steps.
+    this.lid.setPosition(r.x, r.y).setSize(r.w, r.h).setVisible(!this.tip && (!!g.passive || modal || !target));
     (this.lid.input!.hitArea as Phaser.Geom.Rectangle).setSize(r.w, r.h);
 
     this.ring.clear();
-    this.pointer.setVisible(!!target && g.target !== 'view' && g.target !== 'sheet');
-    if (target) {
-      const pulse = 0.6 + 0.4 * Math.sin(this.time.now / 180);
-      this.ring.lineStyle(2, 0xffd54a, pulse).strokeRoundedRect(r.x, r.y, r.w, r.h, 4);
-      // Point down at it from above, or up from below when it's near the top.
-      const above = r.y > 70;
-      this.pointer.setPosition(r.x + r.w / 2, above ? r.y - 12 : r.y + r.h + 12).setAngle(above ? 0 : 180);
+    const point = !!target && !big && !g.passive;
+    this.hand.setVisible(point);
+    if (target && !big) {
+      const pulse = 0.55 + 0.45 * Math.sin(this.time.now / 160);
+      this.ring.lineStyle(6, GOLD, pulse * 0.35).strokeRoundedRect(r.x - 2, r.y - 2, r.w + 4, r.h + 4, 6);
+      this.ring.lineStyle(2, GOLD, pulse).strokeRoundedRect(r.x, r.y, r.w, r.h, 4);
+    }
+    if (point) {
+      // Fingertip on the target's center, tapping (the scale tween), hand below-right of it.
+      const tap = Math.max(0, Math.sin(this.time.now / 210)) * 4;
+      this.hand.setPosition(r.x + r.w / 2, r.y + r.h / 2 + tap);
     }
 
-    // Owner's bubble: away from the target (top or bottom of the view).
-    if (g.text !== this.shownText) {
-      this.shownText = g.text;
-      this.bubbleText.setText(g.text);
+    this.placeBubble(g, target && !big ? r : null, big ? target : null);
+    this.skipBtn.setVisible(!g.ok && !this.tip);
+  }
+
+  /** Rebuild the bubble when its text changes (it sizes to the text). */
+  private buildBubble(g: Guide) {
+    const key = `${g.text}|${g.ok ?? ''}`;
+    if (key === this.bubbleKey && this.bubble) return;
+    this.bubbleKey = key;
+    this.bubble?.destroy();
+    const text = createText(this, 12, 10, g.text, this.art ? PAPER_TEXT.title : '#ffffff', 8).setOrigin(0, 0) as UIText;
+    (text as unknown as { setWordWrapWidth(w: number): void }).setWordWrapWidth(BUBBLE_W - 24);
+    const okH = g.ok ? 26 : 0;
+    const h = Math.max(36, Math.ceil(text.height) + 20 + okH);
+    this.bubbleH = h;
+    const bg = this.art ? nine(this, 0, 0, BUBBLE_W, h, 'ui_panel_popup') : this.add.rectangle(0, 0, BUBBLE_W, h, COLORS.uiChip).setOrigin(0, 0);
+    const parts: Phaser.GameObjects.GameObject[] = [bg, text];
+    if (g.ok) {
+      const ok = makeButton(this, BUBBLE_W - 84, h - 30, 74, 22, g.ok, () => this.onOk());
+      parts.push(...ok.objects);
+      anchor('tutorial:ok', ok.bg);
     }
-    this.okBtn.setVisible(!!g.ok);
-    const lower = !target || target.y + target.h / 2 < SCREEN.view.y + SCREEN.view.h * 0.55;
-    const by = lower ? SCREEN.nav.y - 64 : SCREEN.view.y + 30;
-    this.bubble.setPosition(58, by).setVisible(g.text !== '');
-    this.skipBtn.setVisible(!g.ok);
+    if (useChars(this)) parts.unshift(this.add.sprite(-OWNER_W / 2, h, charTexture(this, OWNER_SPEC), 0).setOrigin(0.5, CHAR_ORIGIN_Y).setScale(2));
+    this.bubble = this.add.container(0, 0, parts).setDepth(15);
+  }
+
+  private onOk() {
+    if (this.tip) return this.closeTip();
+    finalTutorialStep(this.ctx.state, Date.now());
+    this.ctx.save();
+  }
+
+  /**
+   * The bubble right next to the target: below it when it's in the upper part of the screen, else
+   * above, with a tail pointing at it. Over a big target (a screen to watch) it sits at its bottom;
+   * with no target, in the middle (the last step's card).
+   */
+  private placeBubble(g: Guide, hole: Rect | null, area: Rect | null) {
+    if (!g.text) {
+      this.bubble?.setVisible(false);
+      this.tail.setVisible(false);
+      return;
+    }
+    this.buildBubble(g);
+    const h = this.bubbleH;
+    const minY = SCREEN.view.y + 26;
+    const maxY = SCREEN.nav.y - h - 6;
+    const clampX = (cx: number) => Phaser.Math.Clamp(cx - BUBBLE_W / 2 + OWNER_W / 2, OWNER_W + 6, W - BUBBLE_W - 6);
+    let x = (W - BUBBLE_W + OWNER_W) / 2;
+    let y = (SCREEN.height - h) / 2;
+    this.tail.setVisible(false);
+    if (hole) {
+      const cx = hole.x + hole.w / 2;
+      const below = hole.y + hole.h / 2 < SCREEN.view.y + SCREEN.view.h * 0.5;
+      // The hand hangs below the target's center: leave it room.
+      y = below ? hole.y + hole.h + 30 : hole.y - h - 12;
+      y = Phaser.Math.Clamp(y, minY, maxY);
+      x = clampX(cx);
+      const tx = Phaser.Math.Clamp(cx, x + 12, x + BUBBLE_W - 12);
+      if (below && y >= hole.y + hole.h) this.tail.setPosition(tx, y - 4).setAngle(180).setVisible(true);
+      if (!below && y + h <= hole.y) this.tail.setPosition(tx, y + h + 4).setAngle(0).setVisible(true);
+    } else if (area) {
+      y = Phaser.Math.Clamp(area.y + area.h - h - 16, minY, maxY);
+    }
+    this.bubble!.setPosition(Math.round(x), Math.round(y)).setVisible(true);
   }
 
   // --- Skip -------------------------------------------------------------------------------------
@@ -247,7 +473,7 @@ export class TutorialScene extends Phaser.Scene {
     const cy = SCREEN.height / 2 - ch / 2;
     const bg = this.art ? nine(this, cx, cy, cw, ch, 'ui_panel_popup') : this.add.rectangle(cx, cy, cw, ch, COLORS.uiChip).setOrigin(0, 0);
     const title = createText(this, W / 2, cy + 18, 'Skip the tutorial?', this.art ? PAPER_TEXT.title : '#ffffff').setOrigin(0.5, 0.5);
-    const sub = createText(this, W / 2, cy + 34, 'You can play on from here.', this.art ? PAPER_TEXT.body : COLORS.muted, 8).setOrigin(0.5, 0.5);
+    const sub = createText(this, W / 2, cy + 34, 'Restart it any time in Settings.', this.art ? PAPER_TEXT.body : COLORS.muted, 8).setOrigin(0.5, 0.5);
     const no = makeButton(this, cx + 14, cy + ch - 30, 104, 22, 'Keep going', () => this.closeConfirm(), { style: 'secondary' });
     const yes = makeButton(this, cx + cw - 118, cy + ch - 30, 104, 22, 'Skip', () => {
       this.closeConfirm();
@@ -261,23 +487,6 @@ export class TutorialScene extends Phaser.Scene {
   private closeConfirm() {
     this.confirmObjs.forEach((o) => o.destroy());
     this.confirmObjs = [];
-  }
-
-  // --- One-time tooltips -------------------------------------------------------------------------
-
-  /** A short tip next to something that just appeared, once per save, never during the tutorial. */
-  private hint(id: string, x: number, y: number, text: string) {
-    const s = this.ctx.state;
-    if (tutorialActive(s) || !Number.isFinite(x) || !Number.isFinite(y) || !takeHint(s, id)) return;
-    this.ctx.save();
-    const t = createText(this, 0, 0, text, this.art ? PAPER_TEXT.title : '#ffffff', 8).setOrigin(0.5, 0.5);
-    const w = t.width + 16;
-    const bx = Phaser.Math.Clamp(x, w / 2 + 4, W - w / 2 - 4);
-    const by = Phaser.Math.Clamp(y + 26, SCREEN.view.y + 12, SCREEN.nav.y - 16);
-    const bg = this.art ? nine(this, -w / 2, -10, w, 20, 'ui_panel_popup') : this.add.rectangle(-w / 2, -10, w, 20, COLORS.uiChip).setOrigin(0, 0);
-    const c = this.add.container(bx, by, [bg, t]).setDepth(25).setAlpha(0);
-    this.tweens.add({ targets: c, alpha: 1, duration: 200 });
-    this.tweens.add({ targets: c, alpha: 0, delay: 4000, duration: 400, onComplete: () => c.destroy() });
   }
 }
 

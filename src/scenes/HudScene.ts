@@ -107,6 +107,9 @@ export class HudScene extends Phaser.Scene {
   private boostChip!: Phaser.GameObjects.Container;
   /** Warehouse only: [Storage | Sell] switch; Sell = the truck's sell list as a full-height page under it. */
   private sellSwitch!: { storage: Button; sell: Button };
+  /** Toasts that came during the tutorial, shown once it ends. */
+  private heldToasts: string[] = [];
+  private nextHeldToast = 0;
   private boostText!: UIText;
   private art = false;
   private navButtons: Record<string, Button> = {};
@@ -231,6 +234,11 @@ export class HudScene extends Phaser.Scene {
   update(_time: number, deltaMs: number) {
     const { state, sim } = this.ctx;
     sim.update(deltaMs / 1000);
+    this.registry.set('hudPopup', !!this.popup);
+    if (this.heldToasts.length && !tutorialActive(state) && this.time.now >= this.nextHeldToast) {
+      this.nextHeldToast = this.time.now + 2200;
+      this.toast(this.heldToasts.shift()!);
+    }
     if (sim.time >= this.nextSample) {
       this.sampler.push(sim.time, state.stock);
       this.income.push(sim.time, state.stats.earned);
@@ -668,6 +676,11 @@ export class HudScene extends Phaser.Scene {
 
   /** Short message above the nav that fades out. */
   private toast(text: string) {
+    // Nothing pops up over the tutorial: held until it ends (update), the latest few only.
+    if (tutorialActive(this.ctx.state)) {
+      this.heldToasts = [...this.heldToasts.filter((t) => t !== text), text].slice(-2);
+      return;
+    }
     const t = createText(this, W / 2, SCREEN.nav.y - 18, text, '#ffffff', 8).setOrigin(0.5, 0.5).setDepth(1001);
     const bg = this.add.rectangle(W / 2, SCREEN.nav.y - 18, t.width + 14, 16, 0x21101b, 0.9).setDepth(1000);
     this.tweens.add({ targets: [t, bg], alpha: 0, delay: 1600, duration: 400, onComplete: () => (t.destroy(), bg.destroy()) });
@@ -968,6 +981,8 @@ export class HudScene extends Phaser.Scene {
   }
 
   private showPopup(report: OfflineReport) {
+    // A short absence during the tutorial: no report card over it.
+    if (tutorialActive(this.ctx.state)) return;
     this.popup?.destroy();
     this.destroySheet();
     this.sampler = new StockSampler(); // the jump in stock isn't a real rate

@@ -25,6 +25,7 @@ import { canFell } from '../core/systems/treeSystem';
 import { cartRoom } from '../core/systems/cartSystem';
 import { productionBlocked } from '../core/storage';
 import { PlotTap } from '../core/actions';
+import { anchor } from '../render/anchors';
 import { EarningsSampler } from '../core/birds';
 import { formatBig } from '../core/giant';
 import { createText, UIText } from '../render/text';
@@ -353,6 +354,7 @@ export class PlotsScene extends ScreenScene {
       this.bedEta[i]?.setText(affordLabel(cost - state.coins, (this.registry.get('income') as EarningsSampler | undefined)?.rate() ?? 0));
       ahead++;
       const isNext = i === next;
+      if (isNext) anchor('forest:bed', b.bg);
       b.label.setText(`${formatBig(cost)}c`);
       b.icon?.setFrame(isNext ? 'icon_coins' : 'icon_lock');
       b.setEnabled(isNext && canBuy(state, buy));

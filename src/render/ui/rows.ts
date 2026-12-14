@@ -59,6 +59,7 @@ export function upgradeRow(scene: Phaser.Scene, y: number, w: number, def: Upgra
   const change = createText(scene, PAD + 2, y + 16, '', '#f2c94c', 9);
   const cost = createText(scene, PAD + 2, y + 29, '', undefined, 9);
   const button = makeButton(scene, w - PAD - bw, y + (H - bh) / 2, bw, bh, 'BUY', onBuy, { tapOnRelease: true });
+  anchor(`buy:${def.id}`, button.bg);
   return {
     height: H,
     objects: flat(line, title, tagBg, tagText, change, cost, button),
@@ -418,6 +419,7 @@ export function truckSellRow(scene: Phaser.Scene, y: number, w: number, res: str
   const sw = 48;
   const sellBtn = makeButton(scene, w - PAD - AUTO_TOGGLE.w - sw - 6, y + (H - SCREEN.button.h) / 2, sw, SCREEN.button.h, 'SELL', onSell, { tapOnRelease: true, textSize: 9 });
   anchor(`sell:${res}`, sellBtn.bg);
+  anchor(`auto:${res}`, toggle.root);
   return {
     height: H,
     objects: flat(line, ...extra, name, have, price, sellBtn, toggle.root),

@@ -65,6 +65,8 @@ export interface CartState {
   timer: number;
   /** Trips made (renderer animates departures). */
   trips: number;
+  /** Tutorial: stays home when full, until "Send now". */
+  hold?: boolean;
 }
 
 export interface PlotState {
@@ -188,7 +190,19 @@ export interface MetaState {
   counters: Record<string, number>;
   missions: MissionsState;
   /** First-time tutorial (core/tutorial.ts): step index, done (finished or skipped), one-time hints seen. */
-  tutorial: { step: number; done: boolean; skipped?: boolean; started: number; stepAt: number; startAt: number; hints: string[] };
+  tutorial: {
+    step: number;
+    done: boolean;
+    skipped?: boolean;
+    started: number;
+    stepAt: number;
+    startAt: number;
+    hints: string[];
+    /** Step-list version (TUTORIAL_VERSION); an older one starts over. */
+    v?: number;
+    /** Counts when the tutorial started: steps ask for one more (TutorialBase). */
+    base?: { fells: number; trips: number; earned: number; plots: number; workers: number };
+  };
   /** Daily login reward: last claim (local YYYY-MM-DD) and streak day (1..7). */
   daily: { lastDate: string; streak: number };
   /** Giant Trees felled over every run. */

@@ -30,17 +30,32 @@ export function anchorFn(id: string, fn: () => Rect | null) {
   anchors.set(id, { fn });
 }
 
-/** World bounds of an object -> screen layout px through its scene's main camera. */
+/**
+ * The camera that draws an object: the first one it (or a parent container) doesn't ignore. Scrolling
+ * sheet lists live off to the side under their own camera (HudScene), not the main one.
+ */
+function cameraFor(obj: Bounded): Phaser.Cameras.Scene2D.Camera {
+  const cams = obj.scene.cameras;
+  let filter = 0;
+  for (let o: Phaser.GameObjects.GameObject | null = obj; o; o = (o as unknown as { parentContainer: Phaser.GameObjects.GameObject | null }).parentContainer)
+    filter |= (o as unknown as { cameraFilter: number }).cameraFilter ?? 0;
+  return cams.cameras.find((c) => c.visible && (filter & c.id) === 0) ?? cams.main;
+}
+
+/** World bounds of an object -> screen layout px through the camera that draws it (clipped to its viewport). */
 function screenRect(obj: Bounded): Rect | null {
   const scene = obj.scene;
   if (typeof obj.getBounds !== 'function' || !obj.active || !scene || !scene.sys.isActive() || (obj as unknown as { visible?: boolean }).visible === false) return null;
-  const cam = scene.cameras.main;
+  const cam = cameraFor(obj);
   const b = obj.getBounds();
   const z = cam.zoom;
   const wv = cam.worldView;
-  const x = (cam.x + (b.x - wv.x) * z) / RES;
-  const y = (cam.y + (b.y - wv.y) * z) / RES;
-  return { x, y, w: (b.width * z) / RES, h: (b.height * z) / RES };
+  const x0 = Math.max(cam.x, cam.x + (b.x - wv.x) * z);
+  const y0 = Math.max(cam.y, cam.y + (b.y - wv.y) * z);
+  const x1 = Math.min(cam.x + cam.width, cam.x + (b.right - wv.x) * z);
+  const y1 = Math.min(cam.y + cam.height, cam.y + (b.bottom - wv.y) * z);
+  if (x1 <= x0 || y1 <= y0) return null; // scrolled out of view
+  return { x: x0 / RES, y: y0 / RES, w: (x1 - x0) / RES, h: (y1 - y0) / RES };
 }
 
 export function anchorRect(id: string): Rect | null {

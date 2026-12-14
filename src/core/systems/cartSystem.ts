@@ -31,7 +31,7 @@ export const cartRoom = (s: GameState) => (s.cart.where === 'home' && s.cart.pus
 export const cartFull = (s: GameState) => cartLoad(s) >= cartCapacity(s);
 
 /** Waiting at home for someone to push it out. */
-export const cartReady = (s: GameState) => s.cart.where === 'home' && s.cart.pusher === null && cartLoad(s) > 0 && (cartFull(s) || s.cart.sendNow);
+export const cartReady = (s: GameState) => s.cart.where === 'home' && s.cart.pusher === null && cartLoad(s) > 0 && ((cartFull(s) && !s.cart.hold) || s.cart.sendNow);
 
 /** Move up to `max` logs lying at a plot into the cart (only what the saws / warehouse can take). Returns logs moved. */
 export function loadCart(s: GameState, plot: PlotState, max = Infinity): number {

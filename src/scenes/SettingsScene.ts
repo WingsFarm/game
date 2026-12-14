@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { SCREEN } from '../config/screens';
+import { restartTutorial } from '../core/tutorial';
 import { GameContext, getContext } from '../GameContext';
 import { audio, AudioSettings, readAudioSettings } from '../platform/audio/AudioService';
 import { playSfx } from '../platform/sound';
@@ -14,7 +15,8 @@ const STEPS = 10;
 
 /**
  * Settings popup over everything (opened from the gear in the top bar): Music and Sound effects, each
- * with a volume in 10% steps and an on/off switch. Saved in GameState.meta.settings with the game.
+ * with a volume in 10% steps and an on/off switch (saved in GameState.meta.settings with the game),
+ * and Restart tutorial.
  */
 export class SettingsScene extends Phaser.Scene {
   private ctx!: GameContext;
@@ -45,7 +47,7 @@ export class SettingsScene extends Phaser.Scene {
         downHere = false;
       });
     const pw = 300;
-    const ph = 212;
+    const ph = 240;
     const x = (W - pw) / 2;
     const y = Math.round((H - ph) / 2);
     const card = this.art ? nine(this, x, y, pw, ph, 'ui_panel_popup') : this.add.rectangle(x, y, pw, ph, COLORS.uiChip).setOrigin(0, 0);
@@ -54,6 +56,11 @@ export class SettingsScene extends Phaser.Scene {
     createText(this, W / 2, y + 20, 'Settings', ink.title).setOrigin(0.5, 0.5);
     this.row(x, y + 44, 'Music', 'music');
     this.row(x, y + 98, 'Sound effects', 'sfx');
+    makeButton(this, W / 2 - 70, y + 152, 140, 22, 'Restart tutorial', () => {
+      restartTutorial(this.ctx.state, Date.now());
+      this.ctx.save();
+      this.close();
+    }, { style: 'secondary', textSize: 8 });
     createText(this, W / 2, y + ph - 50, 'Sound follows your device: silent mode mutes it', ink.body, 8).setOrigin(0.5, 0.5);
     makeButton(this, W / 2 - 50, y + ph - 36, 100, 22, 'Close', () => this.close(), { style: 'secondary', textSize: 8 });
     this.refresh();
