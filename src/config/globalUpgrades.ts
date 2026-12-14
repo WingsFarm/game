@@ -54,7 +54,7 @@ export const GLOBAL_UPGRADES: GlobalUpgradeDef[] = [
   // Bonus Bush premium levels (core/bush.ts); the basic levels are coin upgrades in the Forest.
   { id: 'g_bushYield', name: 'Berry Baskets', desc: 'Frenzy coins', info: '+10% coins per frenzy tap', group: 'bushes', modifier: 'bushYield', unit: 'pct', ...S.bushYield },
   { id: 'g_bushGrowth', name: 'Rich Soil', desc: 'Bush frequency', info: 'Golden bushes come 10% more often', group: 'bushes', modifier: 'bushGrowth', unit: 'pct', ...S.bushGrowth },
-  { id: 'g_bushTime', name: 'Second Wind', desc: 'Frenzy time', info: 'Frenzies last 2s longer', group: 'bushes', modifier: 'bushTime', unit: 'seconds', ...S.bushTime },
+  { id: 'g_bushTime', name: 'Second Wind', desc: 'Frenzy time', info: 'Frenzies last 1s longer (20s at most)', group: 'bushes', modifier: 'bushTime', unit: 'seconds', ...S.bushTime },
   { id: 'g_bushLuck', name: 'Four-Leaf Clover', desc: 'Frenzy diamonds', info: '+0.1% diamond chance per frenzy tap (max 1%, 2 a frenzy)', group: 'bushes', modifier: 'bushLuck', unit: 'chance', ...S.bushLuck },
 ];
 

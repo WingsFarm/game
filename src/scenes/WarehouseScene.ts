@@ -1,3 +1,4 @@
+import { WorldSky } from '../render/views/WorldSky';
 import Phaser from 'phaser';
 import { BALANCE } from '../config/balance';
 import { BUILDINGS } from '../config/buildings';
@@ -96,7 +97,10 @@ export class WarehouseScene extends ScreenScene {
     const top = bayTop - SLAB - hallH;
 
     // Outside: sky, ground, frame, roof.
-    if (this.props) buildingSky(this, art, top);
+    if (this.props) {
+      // Weather and light outside (global day / weather, same as Base): over the sky and hills only.
+      this.worldSky = new WorldSky(this, this.ctx, { top: this.viewTop(), horizon: top - 10, landBottom: top + 60, rainBottom: top, lightDepth: 0, rainDepth: 0, clouds: buildingSky(this, art, top) });
+    }
     this.add.rectangle(0, this.groundY, W, 5, COLORS.grass).setOrigin(0, 0);
     this.add.rectangle(0, this.groundY + 5, W, groundH, COLORS.dirt).setOrigin(0, 0);
     this.add.rectangle(margin - 4, top - 4, W - 2 * margin + 8, this.groundY - top + 4, INTERIOR_COLORS.frame).setOrigin(0, 0);

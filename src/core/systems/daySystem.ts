@@ -1,6 +1,5 @@
 import { BALANCE } from '../../config/balance';
 import { GameState, Phase } from '../types';
-import { rollTomorrow, startDayWeather } from './weatherSystem';
 
 const D = BALANCE.day;
 
@@ -14,14 +13,12 @@ export function updateDay(state: GameState, dt: number) {
   if (day.phase === 'day') {
     if (day.time >= D.length) {
       setPhase(state, 'night');
-      rollTomorrow(state);
     }
   } else if (day.phase === 'night') {
     if (day.time >= D.nightMax || state.workers.every((w) => w.phase === Phase.SLEEPING)) setPhase(state, 'sleep');
   } else if (day.time >= D.sleepTime) {
     setPhase(state, 'day');
     day.count++;
-    startDayWeather(state);
     // Wake up: sleepers (and anyone still on the way home) start the day from where they are.
     for (const w of state.workers) if (w.phase === Phase.SLEEPING || w.phase === Phase.HOMEWARD) w.phase = Phase.IDLE;
   }

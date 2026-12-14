@@ -247,14 +247,16 @@ export interface GiantState {
 export type WeatherKind = 'sunny' | 'cloudy' | 'rain' | 'hail' | 'snow';
 
 /**
- * Today's weather (rolled at dawn) and tomorrow's (rolled at dusk, shown while sleeping).
- * start / end = fraction of the day when it sets in / clears up. snow / wet = 0..1 cover that
- * builds while it snows / rains and fades afterwards (looks only).
+ * Global weather (core/systems/weatherSystem.ts): spells of a few in-game hours. kind = the current
+ * spell, fading in from prev over BALANCE.weather.fade seconds; t = seconds into it, len = its length;
+ * next = the spell after it (the sleep card's forecast). snow / wet = 0..1 cover that builds while it
+ * snows / rains and fades afterwards (looks only).
  */
 export interface WeatherState {
   kind: WeatherKind;
-  start: number;
-  end: number;
+  prev: WeatherKind;
+  t: number;
+  len: number;
   next: WeatherKind;
   snow: number;
   wet: number;

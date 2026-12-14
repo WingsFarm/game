@@ -5,6 +5,8 @@ import { buyStationUpgrade, buyUpgrade } from './core/systems/upgradeSystem';
 import { setRecipe, stationStatus } from './core/systems/stationSystem';
 import { changeRole } from './core/GameState';
 import { storageCap } from './core/storage';
+import { weatherNow } from './core/systems/weatherSystem';
+import { WeatherKind } from './core/types';
 
 /** Dev-build-only console helpers: window.__game.give(100), .fast(10), .step(60), .buy('hireWorker'), .reset() */
 export function installDevTools(ctx: GameContext) {
@@ -31,6 +33,16 @@ export function installDevTools(ctx: GameContext) {
     cap: (res: string) => storageCap(ctx.state, res),
     act: actions,
     save: () => ctx.save(),
+    /** Weather now (weatherNow), or start a spell of `kind` (fading in from the current one). */
+    weather(kind?: WeatherKind) {
+      const w = ctx.state.weather;
+      if (kind) {
+        w.prev = w.kind;
+        w.kind = kind;
+        w.t = 0;
+      }
+      return weatherNow(ctx.state);
+    },
     async reset() {
       await ctx.saves.clear();
       location.reload();

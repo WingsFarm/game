@@ -1,25 +1,21 @@
 import Phaser from 'phaser';
-import { BALANCE } from '../../config/balance';
 import { BUILDING_ORDER, SCREEN, WORLD_LABELS, WORLDS } from '../../config/screens';
 import { EarningsSampler } from '../../core/birds';
-import { bushOf, BushSpot, doubleFrenzyCoins, FrenzyResult, frenzyTap, startFrenzy, updateBush } from '../../core/bush';
+import { bushOf, BushSpot, doubleFrenzyCoins, FrenzyResult, startFrenzy, updateBush } from '../../core/bush';
 import { emitGameEvent } from '../../core/events';
 import { GameContext } from '../../GameContext';
 import { ads } from '../../platform/ads';
-import { playSfx } from '../../platform/sound';
-import { crispScale, layoutPoint } from '../resolution';
+import { crispScale } from '../resolution';
 import { createText, UIText } from '../text';
 import { makeButton } from '../ui/Button';
-import { icon, useArt } from '../ui/skin';
-import { COLORS } from '../visuals';
 
 /**
  * Bonus Bush, the visible part (rules in core/bush.ts).
  *  - BushView: the golden bush itself, placed by a world screen (Base, Forest). Glows, sparkles, sways;
  *    tapping it starts the frenzy; it shakes and squashes on every frenzy tap.
  *  - BushFrenzy: lives in the HUD. Ticks the bush (real time), shows "Golden bush in the Forest!" when the
- *    bush is on another screen, runs the frenzy overlay (every tap anywhere counts: floating coins, combo,
- *    timer bar) and the end screen with the optional rewarded ad (x2 frenzy coins).
+ *    bush is on another screen, opens the full-screen frenzy (scenes/BushFrenzyScene.ts: big bush, combo,
+ *    timer, flying coins) and, when time is up, the results popup with the optional rewarded ad (x2 coins).
  * The two talk through game events: bush:tap (view -> HUD), bush:hit (HUD -> view, per counted tap).
  */
 
@@ -29,7 +25,7 @@ import { COLORS } from '../visuals';
 const PAL: Record<string, string> = { K: '#21101b', G: '#efc65a', L: '#fce9a8', D: '#cd8a26', O: '#cd6726', B: '#c0392b', W: '#ffffff' };
 
 /** Golden bush, 24x17: three leafy crowns, red berries, a shine. */
-const BUSH = [
+export const BUSH = [
   '.........KKKK...........',
   '...KKK..KLLGGK..KKKK....',
   '..KLLGKKLWLGGGKKGGGGK...',
@@ -49,7 +45,8 @@ const BUSH = [
   '..........KKKK..........',
 ];
 
-function paintBush(scene: Phaser.Scene) {
+/** Paint the bush texture 'bonus_bush' once (24x17 px). */
+export function paintBush(scene: Phaser.Scene) {
   if (scene.textures.exists('bonus_bush')) return;
   const tex = scene.textures.createCanvas('bonus_bush', BUSH[0].length, BUSH.length)!;
   const c = tex.getContext();
@@ -158,7 +155,6 @@ export class BushView {
 
 // --- HUD: timer, frenzy, end screen ------------------------------------------------------------------
 
-const DEPTH = 95; // over the screens and the nav, under sheets (100) and popups (1000)
 
 /** The frenzy part of the HUD. Call update(dt, screenId) every frame. */
 export class BushFrenzy {
@@ -168,11 +164,6 @@ export class BushFrenzy {
   /** "Golden bush in the Forest!" chip, tap to go there. */
   private chip: Phaser.GameObjects.Container;
   private chipText: UIText;
-  private overlay: Phaser.GameObjects.Container | null = null;
-  private bar!: Phaser.GameObjects.Rectangle;
-  private totalText!: UIText;
-  private comboText!: UIText;
-  private timeText!: UIText;
   private end: Phaser.GameObjects.Container | null = null;
 
   constructor(private scene: Phaser.Scene, private ctx: GameContext) {
@@ -192,7 +183,7 @@ export class BushFrenzy {
 
   /** A frenzy is running (the HUD blocks swipes meanwhile). */
   get active() {
-    return !!this.overlay;
+    return !!bushOf(this.ctx.state).frenzy;
   }
 
   /** Real seconds; `screen` = the open screen id. Ticks the bush and the frenzy. */
@@ -207,7 +198,6 @@ export class BushFrenzy {
     const result = this.end ? null : updateBush(state, dt);
     const b = bushOf(state);
     if (result) this.finish(result);
-    if (b.frenzy && this.overlay) this.updateOverlay();
     // Elsewhere: point the player to it.
     // Only over the worlds and buildings (Shop / Tasks have their own header there).
     const away = !!b.at && !b.frenzy && b.at !== screen && !blocked && (WORLDS.includes(screen) || BUILDING_ORDER.includes(screen));
@@ -215,103 +205,17 @@ export class BushFrenzy {
     if (away) this.chipText.setText(`Golden bush in ${b.at === 'map' ? 'Base' : WORLD_LABELS[b.at!]}! ${Math.ceil(b.left)}s`);
   }
 
+  /** Tap on the bush: the frenzy starts in its own full-screen scene (BushFrenzyScene). */
   private start() {
     const { state } = this.ctx;
     if (!startFrenzy(state, this.sampler.rate())) return;
-    this.buildOverlay();
-    this.tap(null);
+    this.scene.scene.launch('BushFrenzy');
+    this.scene.registry.set('frenzy', true);
   }
 
-  private buildOverlay() {
-    const scene = this.scene;
-    const W = SCREEN.width;
-    const top = SCREEN.topBarH;
-    // Tap anywhere (below the top bar): the whole screen is the bush now.
-    const catcher = scene.add.rectangle(0, top, W, SCREEN.height - top, 0x000000, 0.12).setOrigin(0, 0).setInteractive();
-    catcher.on('pointerdown', (p: Phaser.Input.Pointer) => this.tap(layoutPoint(p)));
-    // Header under the building title bar (Forest has one), on a dark strip.
-    const hy = top + 32;
-    const strip = scene.add.rectangle(0, hy, W, 44, 0x2b1d22, 0.85).setOrigin(0, 0);
-    const title = createText(scene, W / 2, hy + 4, 'BUSH FRENZY! Tap anywhere!', '#efc65a', 12).setOrigin(0.5, 0);
-    const track = scene.add.rectangle(W / 2, hy + 24, W - 40, 6, 0x120a0e, 1).setStrokeStyle(1, 0xefc65a, 0.8);
-    this.bar = scene.add.rectangle(20, hy + 24, W - 40, 6, 0xefc65a).setOrigin(0, 0.5);
-    this.timeText = createText(scene, W - 20, hy + 30, '', '#ffffff', 9).setOrigin(1, 0);
-    this.totalText = createText(scene, 20, hy + 30, '', '#efc65a', 9).setOrigin(0, 0);
-    this.comboText = createText(scene, W / 2, hy + 64, '', '#ffffff', 16).setOrigin(0.5, 0.5).setAlpha(0);
-    this.overlay = scene.add.container(0, 0, [catcher, strip, track, this.bar, title, this.timeText, this.totalText, this.comboText]).setDepth(DEPTH);
-    scene.registry.set('frenzy', true);
-  }
-
-  private updateOverlay() {
-    const f = bushOf(this.ctx.state).frenzy!;
-    const left = Math.max(0, f.duration - f.time);
-    this.bar.width = (SCREEN.width - 40) * (left / f.duration);
-    this.timeText.setText(`${Math.ceil(left)}s`);
-    this.totalText.setText(`+${f.coins} coins${f.diamonds ? `  +${f.diamonds} diamond${f.diamonds > 1 ? 's' : ''}` : ''}`);
-    if (f.time - f.lastTap > BALANCE.bush.comboGap) this.comboText.setAlpha(Math.max(0, this.comboText.alpha - 0.05));
-  }
-
-  /** One tap: counted -> coins fly to the counter, combo bumps; over the cap -> a grey puff. */
-  private tap(at: { x: number; y: number } | null) {
-    const r = frenzyTap(this.ctx.state);
-    if (!r) return;
-    const x = at?.x ?? SCREEN.width / 2;
-    const y = at?.y ?? SCREEN.height / 2;
-    if (!r.counted) {
-      this.floatText(x, y, 'too fast', '#9a8f99', 8);
-      return;
-    }
-    playSfx('frenzy', { combo: r.combo - 1 });
-    this.scene.game.events.emit('bush:hit', r.combo);
-    this.floatCoin(x, y, r.coins);
-    if (r.diamond) this.diamondPop(x, y);
-    if (r.combo >= 3) {
-      this.comboText.setText(`x${r.combo} COMBO`).setAlpha(1).setScale(1.35);
-      this.comboText.setColor(r.combo >= 30 ? '#ff7a3d' : r.combo >= 15 ? '#efc65a' : '#ffffff');
-      this.scene.tweens.add({ targets: this.comboText, scale: 1, duration: 160, ease: 'Back.easeOut' });
-    }
-  }
-
-  private floatCoin(x: number, y: number, coins: number) {
-    const scene = this.scene;
-    this.floatText(x, y - 10, `+${coins}`, '#efc65a', 10);
-    const coin = useArt(scene) ? icon(scene, x, y, 'icon_coins') : scene.add.circle(x, y, 4, COLORS.coin);
-    coin.setDepth(DEPTH + 2);
-    scene.tweens.chain({
-      targets: coin,
-      tweens: [
-        { x: x + Phaser.Math.Between(-18, 18), y: y - Phaser.Math.Between(14, 28), duration: 180, ease: 'Quad.easeOut' },
-        { x: 12, y: 10, scale: 0.6, duration: 420, ease: 'Cubic.easeIn' },
-      ],
-      onComplete: () => coin.destroy(),
-    });
-  }
-
-  private diamondPop(x: number, y: number) {
-    const scene = this.scene;
-    const d = useArt(scene) ? icon(scene, x, y, 'icon_diamond') : scene.add.rectangle(x, y, 7, 7, 0x4f9de0).setAngle(45);
-    d.setDepth(DEPTH + 3).setScale(2.4);
-    this.floatText(x, y - 24, '+1 DIAMOND!', '#7fd3ff', 12);
-    scene.cameras.main.flash(120, 180, 230, 255);
-    scene.tweens.chain({
-      targets: d,
-      tweens: [
-        { scale: 3.2, y: y - 30, duration: 300, ease: 'Back.easeOut' },
-        { x: SCREEN.width - 40, y: 10, scale: 1, duration: 600, delay: 300, ease: 'Cubic.easeIn' },
-      ],
-      onComplete: () => d.destroy(),
-    });
-  }
-
-  private floatText(x: number, y: number, s: string, color: string, size: number) {
-    const t = createText(this.scene, x, y, s, color, size).setOrigin(0.5, 0.5).setDepth(DEPTH + 2);
-    this.scene.tweens.add({ targets: t, y: y - 22, alpha: 0, duration: 650, ease: 'Quad.easeOut', onComplete: () => t.destroy() });
-  }
-
-  /** Frenzy over: drop the overlay, show what it paid (+ the x2 ad). */
+  /** Frenzy over: back to the screen underneath, show what it paid (+ the x2 ad). */
   private finish(result: FrenzyResult) {
-    this.overlay?.destroy();
-    this.overlay = null;
+    this.scene.scene.stop('BushFrenzy');
     this.scene.registry.set('frenzy', false);
     this.ctx.save();
     this.showEnd(result);

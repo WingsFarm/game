@@ -1,3 +1,4 @@
+import { WorldSky } from '../render/views/WorldSky';
 import Phaser from 'phaser';
 import { FOREST, INSIDE_SCALE, PLOT_SLOTS } from '../config/layout';
 import { DESIGN_VIEW_H, SCREEN } from '../config/screens';
@@ -130,6 +131,10 @@ export class PlotsScene extends ScreenScene {
     const W = SCREEN.width;
     const H = this.worldH;
     const { backTop, wallTop, pathTop } = FOREST;
+    // Sky, light and weather from the global day / weather state (same look as Base). Light over the
+    // whole forest under the plot texts (depth 20); rain over everything.
+    const clouds: Phaser.GameObjects.Image[] = [];
+    this.worldSky = new WorldSky(this, this.ctx, { top: this.viewTop(), horizon: 200, landBottom: H, lightDepth: 8, rainDepth: 8.5, clouds });
     // Hills: a pale far ridge and a nearer one, filled down to the back terrace.
     this.add.ellipse(70, 180, 300, 120, COLORS.hill).setAlpha(0.55);
     this.add.ellipse(300, 170, 280, 130, COLORS.hill).setAlpha(0.55);
@@ -140,13 +145,14 @@ export class PlotsScene extends ScreenScene {
       this.add.rectangle(0, pathTop, W, 24, COLORS.dirt).setOrigin(0, 0);
       return;
     }
-    const clouds: [number, number, number][] = [
+    const cloudSpots: [number, number, number][] = [
       [96, 104, 0],
       [262, 92, 1],
       [330, 140, 1],
     ];
-    clouds.forEach(([x, y, k], i) => {
+    cloudSpots.forEach(([x, y, k], i) => {
       const c = propImage(this, x, y, FOREST_ART.clouds[k]);
+      clouds.push(c);
       this.tweens.add({ targets: c, x: x + 14, duration: 8000 + i * 1500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     });
     // Scenery trees: small and dark along the ridges (never tappable).

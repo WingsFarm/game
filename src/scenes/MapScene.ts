@@ -10,9 +10,9 @@ import { goalText } from '../core/goals';
 import { builtFloors, stationsIn } from '../core/GameState';
 import { formatClock, StockSampler, timeToFull } from '../core/storage';
 import { dayProgress } from '../core/systems/daySystem';
-import { weatherIntensity } from '../core/systems/weatherSystem';
+import { weatherNow } from '../core/systems/weatherSystem';
 import { GameState, Phase, WeatherKind, Walker, WorkerState } from '../core/types';
-import { daylight, Daylight, landGlow, mix, skyBand, skyTint } from '../render/daylight';
+import { cloudTint, daylight, Daylight, landGlow, mix, skyBand, WEATHER_LOOK, weatherLook, weatherSky } from '../render/daylight';
 import { createGroup } from '../render/shapes';
 import { createText, UIText } from '../render/text';
 import { onTap } from '../render/ui/input';
@@ -59,17 +59,6 @@ const CHIMNEYS: Record<string, { x: number; y: number }> = { house: { x: 27, y: 
 const SAW_SIGN = { x: 22, y: 9 };
 const LAMPS = [54, 138, 204, 288];
 
-/**
- * Look of each weather at full strength: sky top / horizon, cloud tint, gloom over the land,
- * how much it repaints the sky and hides the sun, overcast sheet and precipitation (max drops).
- */
-const WX: Record<WeatherKind, { top: number; low: number; cloud: number; gloom: number; sky: number; sun: number; sheet: number; drops: number }> = {
-  sunny: { top: 0, low: 0, cloud: 0xffffff, gloom: 0, sky: 0, sun: 0, sheet: 0, drops: 0 },
-  cloudy: { top: 0x8ea4bc, low: 0xc8d2dc, cloud: 0xe6e9ee, gloom: 0.08, sky: 0.5, sun: 0.4, sheet: 0.45, drops: 0 },
-  rain: { top: 0x4a525e, low: 0x88909a, cloud: 0x868e9a, gloom: 0.2, sky: 0.9, sun: 1, sheet: 1, drops: 260 },
-  hail: { top: 0x2c3140, low: 0x5a6072, cloud: 0x52576a, gloom: 0.32, sky: 0.94, sun: 1, sheet: 1, drops: 110 },
-  snow: { top: 0xa4aab6, low: 0xe6e8ec, cloud: 0xe2e5ea, gloom: 0.05, sky: 0.92, sun: 0.95, sheet: 1, drops: 110 },
-};
 /** Map icon for the day card while the weather shows. */
 const WX_ICON: Partial<Record<WeatherKind, string>> = { cloudy: 'wx_cloud', rain: 'wx_rain', hail: 'wx_hail', snow: 'wx_snow' };
 /** Buildings with a snow cap sprite (map_<id>_snow). */
@@ -456,11 +445,11 @@ export class MapScene extends ScreenScene {
 
     // Sky, stars, sun, moon, clouds.
     const wx = state.weather;
-    const look = WX[wx.kind];
-    const target = wx.kind === 'sunny' ? 0 : weatherIntensity(state);
-    this.cover += (target - this.cover) * Math.min(1, dt * 1.5);
-    const cover = this.cover;
-    const wxSky = (f: number) => mix(mix(look.top, look.low, f), 0x0c1022, night * 0.85);
+    // One global weather (core/systems/weatherSystem.ts), drawn with the shared look (render/daylight.ts).
+    const look = weatherLook(weatherNow(state));
+    const cover = 1;
+    this.cover = look.sky;
+    const wxSky = (f: number) => weatherSky(look, f, night);
     this.bands.forEach((b, i) => {
       const f = i / (SKY_BANDS - 1);
       b.setFillStyle(mix(skyBand(i, SKY_BANDS, this.light), wxSky(f), cover * look.sky));
@@ -490,17 +479,17 @@ export class MapScene extends ScreenScene {
       const a = arc(0.2 + 0.6 * p, HORIZON - 90);
       this.moon.setVisible(state.day.phase !== 'day').setPosition(this.snap(a.x), this.snap(a.y)).setAlpha(1 - cover * look.sun * 0.9);
     }
-    const wxCloud = mix(look.cloud, 0x3a4060, night * 0.7);
-    const tint = mix(skyTint(this.light), wxCloud, cover);
+    const tint = cloudTint(this.light, look);
+    const overcast = Math.min(1, look.sky * 2);
     for (const c of this.clouds) {
-      c.img.x += c.speed * (1 + cover) * dt;
+      c.img.x += c.speed * (1 + overcast) * dt;
       if (c.img.x - c.img.displayWidth / 2 > SCREEN.width) c.img.x = -c.img.displayWidth / 2;
       c.img.setTint(tint);
     }
     for (const c of this.bigClouds) {
-      c.img.x += c.speed * (1 + cover) * dt;
+      c.img.x += c.speed * (1 + overcast) * dt;
       if (c.img.x - c.img.displayWidth / 2 > SCREEN.width) c.img.x = -c.img.displayWidth / 2;
-      c.img.setTint(tint).setAlpha(cover);
+      c.img.setTint(tint).setAlpha(overcast);
     }
     this.sheets.forEach((sh, k) => {
       sh.tilePositionX += (k ? 2.4 : 1.4) * dt;
@@ -511,7 +500,7 @@ export class MapScene extends ScreenScene {
     this.warmth.setFillStyle(landGlow(this.light)).setAlpha(warm * 0.2 * (1 - night * 0.6) * (1 - cover * look.sky));
     for (const o of this.snowy) o.setAlpha(Math.min(1, wx.snow * 1.15));
     for (const pd of this.puddles) pd.setAlpha(wx.wet * 0.9);
-    this.weatherFx(wx.kind, cover * (look.drops > 0 ? 1 : 0), look.drops, dt, now);
+    this.weatherFx(look.falls ?? 'rain', look.falls ? look.drops / WEATHER_LOOK[look.falls].drops : 0, look.drops, dt, now);
     const lit = Math.max(0, (night - 0.25) / 0.5);
     for (const g of this.lampGlows) g.setAlpha(Math.min(1, lit) * 0.22);
     const farTint = mix(mix(mix(0xd8e6f0, 0x56628c, night), this.light.dusk ? 0xf09a70 : 0xf0b8b0, warm * 0.6), mix(look.low, 0x1a2040, night), cover * look.sky * 0.6);
@@ -566,7 +555,7 @@ export class MapScene extends ScreenScene {
     this.eta.setColor(t && t.seconds <= 0 ? '#b3261e' : PAPER_TEXT.body);
     const day = state.day;
     this.dayLabel.setText(day.phase === 'day' ? `Day ${day.count}` : `Night ${day.count}`);
-    const wxIcon = this.cover > 0.35 ? WX_ICON[wx.kind] : undefined;
+    const wxIcon = this.cover > 0.35 ? WX_ICON[look.shown] : undefined;
     this.dayIcon?.setFrame(wxIcon ?? (day.phase === 'day' ? 'map_sun' : 'map_moon'));
     this.dayBar.update(106, this.viewTop() + 16, day.phase === 'day' ? 1 - p : 0, day.phase === 'day', 11);
   }
@@ -645,7 +634,8 @@ export class MapScene extends ScreenScene {
       g.fillRect(Math.round((s.x + 1 + k * 3) * 1.5) / 1.5, Math.round((s.y - h) * 1.5) / 1.5, px, px);
     }
     // Lightning: a jagged bolt from the clouds to the hills plus a double flash of the whole scene.
-    const stormy = (kind === 'hail' && strength > 0.5) || (kind === 'rain' && strength > 0.95 && this.ctx.state.day.count % 3 === 0);
+    // Only hail storms bring lightning (rain is a light drizzle).
+    const stormy = kind === 'hail' && strength > 0.5;
     if (stormy && now >= this.nextBolt) {
       this.nextBolt = now + 5000 + Math.random() * 9000;
       let bx = 30 + Math.random() * (W - 60);

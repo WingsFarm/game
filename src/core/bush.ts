@@ -35,8 +35,9 @@ export function bushOf(state: GameState): BushState {
 
 // --- Numbers (coin upgrades + Shop upgrades) -------------------------------------------------
 
-/** Frenzy length in seconds. */
-export const frenzySeconds = (state: GameState) => B.frenzySeconds + bushDurationBonus(state) + getModifier(state, 'bushTime');
+/** Frenzy length in seconds: base + upgrades, within BALANCE.bush.frenzyRange. */
+export const frenzySeconds = (state: GameState) =>
+  Math.min(B.frenzyRange[1], Math.max(B.frenzyRange[0], B.frenzySeconds + bushDurationBonus(state) + getModifier(state, 'bushTime')));
 /** Multiplier on coins per tap. */
 export const bushCoinMult = (state: GameState) => (1 + bushCoinBonus(state)) * modMult(state, 'bushYield');
 /** Bushes come this many times as often. */

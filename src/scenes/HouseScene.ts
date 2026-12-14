@@ -11,7 +11,8 @@ import { bedsMaxed, buyGift, equip, GiftOutcome, hasFreeBed, itemBonusText, item
 import { buyUpgrade, canBuy, getCost } from '../core/systems/upgradeSystem';
 import { Phase, WorkerState } from '../core/types';
 import { charAnimKey, charTexture, lookSpec, SLEEP_FRAME, useChars } from '../render/characters';
-import { daylight, mix } from '../render/daylight';
+import { daylight, mix, weatherLook, weatherSky } from '../render/daylight';
+import { weatherNow } from '../core/systems/weatherSystem';
 import { createText } from '../render/text';
 import { Button, makeButton } from '../render/ui/Button';
 import { HOUSE_ATLAS, icon, nine, PAPER_TEXT, useArt, useHouseArt } from '../render/ui/skin';
@@ -230,9 +231,10 @@ export class HouseScene extends ScreenScene {
       }
     });
     this.refreshAddBed();
-    // Light: panes follow the sky, the stove glows at night.
+    // Light: panes follow the sky (and the weather outside), the stove glows at night.
     const l = daylight(s.day);
-    const pane = mix(mix(0x8cc8ee, 0x2a3466, l.night), 0xffb070, l.warm * 0.6);
+    const look = weatherLook(weatherNow(s));
+    const pane = mix(mix(mix(0x8cc8ee, 0x2a3466, l.night), 0xffb070, l.warm * 0.6), weatherSky(look, 0.5, l.night), look.sky * 0.8);
     for (const p of this.panes) p.setTint(pane);
     this.stoveGlow?.setAlpha(0.12 + l.night * 0.25 + Math.sin(this.time.now / 300) * 0.03);
     // Re-render an open popup when what it shows changes.

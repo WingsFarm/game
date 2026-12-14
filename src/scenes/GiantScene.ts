@@ -1,3 +1,4 @@
+import { WorldSky } from '../render/views/WorldSky';
 import Phaser from 'phaser';
 import { playSfx } from '../platform/sound';
 import { OwnerView } from '../render/views/OwnerView';
@@ -13,7 +14,6 @@ import { changeRole } from '../core/GameState';
 import { crewCount, crewDps, crewSlots, currentGiant, formatBig, giantPlayable, giantEta, startGiantBoost, tapGiant } from '../core/giant';
 import { WorkerState } from '../core/types';
 import { ads } from '../platform/ads';
-import { daylight, skyBand } from '../render/daylight';
 import { createText, UIText } from '../render/text';
 import { Button, makeButton } from '../render/ui/Button';
 import { GIANT_ATLAS, icon, MAP_ATLAS, nine, PAPER_TEXT, useArt, useGiantArt, useMapArt } from '../render/ui/skin';
@@ -25,7 +25,6 @@ import { ScreenScene } from './ScreenScene';
 const W = SCREEN.width;
 const GROUND = 476;
 const TREE_X = 180;
-const SKY_BANDS = 10;
 /** Where crew workers stand around the trunk. */
 /** The owner stands left of every crew spot. */
 const OWNER_X = 46;
@@ -53,7 +52,6 @@ export class GiantScene extends ScreenScene {
   private kit = false;
   /** The owner, left of the crew: swings with every tap, cheers when the giant falls. */
   private owner: OwnerView | null = null;
-  private bands: Phaser.GameObjects.Rectangle[] = [];
   private tree!: Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle;
   private damage: Phaser.GameObjects.Image | null = null;
   private hpFill!: Phaser.GameObjects.Rectangle;
@@ -82,7 +80,6 @@ export class GiantScene extends ScreenScene {
   protected build() {
     this.art = useArt(this);
     this.kit = useGiantArt(this);
-    this.bands = [];
     this.unlockIcons = [];
     this.modal = [];
     this.shownIndex = -1;
@@ -114,10 +111,9 @@ export class GiantScene extends ScreenScene {
   // --- Static --------------------------------------------------------------------------------------
 
   private buildBackdrop() {
-    const top = this.viewTop();
-    const n = SKY_BANDS;
-    const h = Math.ceil((GROUND - top) / n);
-    for (let i = 0; i < n; i++) this.bands.push(this.add.rectangle(0, top + i * h, W, h + 1, 0x8ec5e8).setOrigin(0, 0).setDepth(-10));
+    // Sky, light and weather from the global day / weather state (same look as Base): light over the
+    // land and the tree, under the cards (depth 10); rain in front of the tree.
+    this.worldSky = new WorldSky(this, this.ctx, { top: this.viewTop(), horizon: GROUND - 60, landBottom: this.worldH, lightDepth: 5, rainDepth: 6 });
     if (useMapArt(this)) {
       const S = MAP_SCALE;
       this.add.tileSprite(-30, GROUND - 40, Math.ceil((W + 30) / S), 44, MAP_ATLAS.key, 'map_mountains').setOrigin(0, 1).setScale(S).setDepth(-9).setTint(0xd8e6f0);
@@ -216,8 +212,6 @@ export class GiantScene extends ScreenScene {
   protected refresh() {
     const s = this.ctx.state;
     const dt = Math.min(0.1, this.game.loop.delta / 1000);
-    const l = daylight(s.day);
-    this.bands.forEach((b, i) => b.setFillStyle(skyBand(Math.round((i / (SKY_BANDS - 1)) * 11), 12, l)));
 
     this.owner?.update(dt);
     if (s.giant.celebrate && !this.falling) return this.fall(s.giant.celebrate);

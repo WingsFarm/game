@@ -64,21 +64,25 @@ export const BALANCE = {
   },
 
   /**
-   * Weather (looks only). chain[today][tomorrow] = relative odds: warm spells tend to last,
-   * rain follows clouds, hail is rare, snow comes in spells.
+   * Weather (looks only for now; core/systems/weatherSystem.ts). One global state for every world screen.
+   * It runs in spells of spellHours in-game hours; chain[now][next] = relative odds of the next spell
+   * (clear spells tend to last, rain follows clouds). Hail and snow are off (0) until seasons arrive:
+   * snow will come back in winter.
    */
   weather: {
     chain: {
-      sunny: { sunny: 55, cloudy: 25, rain: 15, hail: 3, snow: 2 },
-      cloudy: { sunny: 30, cloudy: 25, rain: 30, hail: 8, snow: 7 },
-      rain: { sunny: 25, cloudy: 30, rain: 30, hail: 10, snow: 5 },
-      hail: { sunny: 30, cloudy: 40, rain: 25, hail: 0, snow: 5 },
-      snow: { sunny: 20, cloudy: 30, rain: 5, hail: 0, snow: 45 },
+      sunny: { sunny: 55, cloudy: 35, rain: 10, hail: 0, snow: 0 },
+      cloudy: { sunny: 45, cloudy: 30, rain: 25, hail: 0, snow: 0 },
+      rain: { sunny: 30, cloudy: 55, rain: 15, hail: 0, snow: 0 },
+      hail: { sunny: 30, cloudy: 45, rain: 25, hail: 0, snow: 0 },
+      snow: { sunny: 30, cloudy: 50, rain: 20, hail: 0, snow: 0 },
     },
-    /** Odds that a non-sunny day lasts all day (else it sets in / clears up during the day). */
-    allDay: 0.4,
-    /** Fraction of the day it takes to set in / clear up. */
-    ramp: 0.05,
+    /** In-game clock: daylight (BALANCE.day.length) runs from dawn to dusk. */
+    hours: { dawn: 6, dusk: 20 },
+    /** A spell lasts this many in-game hours (random in the range). */
+    spellHours: [3, 6] as [number, number],
+    /** Seconds a new spell takes to fade in (sky, clouds, rain, light). */
+    fade: 20,
     /** Seconds of full snowfall to cover everything / to melt it (half that in sunshine). */
     snowBuild: 90,
     snowMelt: 240,
@@ -303,7 +307,7 @@ export const BALANCE = {
     // seconds, diamond chance per tap (+0.1 points a level, the total capped at BALANCE.bush.diamonds.maxChance).
     bushYield: { perLevel: 0.1, cost: 30, costScale: 1.5, maxLevel: 10 },
     bushGrowth: { perLevel: 0.1, cost: 30, costScale: 1.5, maxLevel: 10 },
-    bushTime: { perLevel: 2, cost: 30, costScale: 1.6, maxLevel: 5 },
+    bushTime: { perLevel: 1, cost: 30, costScale: 1.6, maxLevel: 2 },
     bushLuck: { perLevel: 0.001, cost: 40, costScale: 1.8, maxLevel: 5 },
   },
 
@@ -338,7 +342,7 @@ export const BALANCE = {
    */
   /**
    * Bonus Bush (core/bush.ts): a golden bush on Base or Forest every `interval` seconds (the first one
-   * sooner), staying `stay` seconds. Tapping it starts a frenzy of frenzySeconds: each counted tap pays
+   * sooner), staying `stay` seconds. Tapping it opens the full-screen frenzy (BushFrenzyScene) for frenzySeconds: each counted tap pays
    * tapShare of the coins earned per minute (at least minTapCoins). At most maxTapsPerSecond taps count
    * (anti-autoclicker). Diamonds: `chance` per counted tap (Shop raises it up to maxChance), at most
    * maxPerFrenzy a frenzy. Taps closer than comboGap seconds build the combo.
@@ -348,7 +352,9 @@ export const BALANCE = {
     firstInterval: [180, 300] as [number, number],
     stay: 60,
     spots: ['map', 'forest'],
-    frenzySeconds: 30,
+    /** Frenzy length: frenzySeconds, plus upgrades, kept within frenzyRange. */
+    frenzySeconds: 15,
+    frenzyRange: [10, 20] as [number, number],
     tapShare: 0.02,
     minTapCoins: 2,
     maxTapsPerSecond: 10,
@@ -454,8 +460,8 @@ export const BALANCE = {
     warehouseCapacity: { cost: 50, costScale: 1.7, maxLevel: 20, perLevel: 1 },
     truckLoad: { cost: 45, costScale: 1.7, maxLevel: 15, perLevel: 1 },
     truckPrice: { cost: 80, costScale: 1.8, maxLevel: 15, perLevel: 0.1 },
-    // Bonus Bush, basic levels (Forest sheet): +3s frenzy, +20% coins per tap, bushes 10% more often.
-    bushTime: { cost: 150, costScale: 1.8, maxLevel: 5, perLevel: 3 },
+    // Bonus Bush, basic levels (Forest sheet): +1s frenzy (with the Shop's +2s the frenzy reaches the 20s cap), +20% coins per tap, bushes 10% more often.
+    bushTime: { cost: 150, costScale: 1.8, maxLevel: 3, perLevel: 1 },
     bushCoins: { cost: 120, costScale: 1.7, maxLevel: 10, perLevel: 0.2 },
     bushBloom: { cost: 200, costScale: 1.9, maxLevel: 5, perLevel: 0.1 },
   },

@@ -1,3 +1,4 @@
+import { WorldSky } from '../render/views/WorldSky';
 import { anchor } from '../render/anchors';
 import Phaser from 'phaser';
 import { BUILDINGS, stationSlots } from '../config/buildings';
@@ -138,7 +139,8 @@ export class ProcessorScene extends ScreenScene {
   }
 
   private sky(art: BuildingArt, top: number) {
-    buildingSky(this, art, top);
+    // Weather and light outside (global day / weather, same as Base): over the sky and hills only.
+    this.worldSky = new WorldSky(this, this.ctx, { top: this.viewTop(), horizon: top - 10, landBottom: top + 60, rainBottom: top, lightDepth: 0, rainDepth: 0, clouds: buildingSky(this, art, top) });
   }
 
   private gableRoof(art: BuildingArt, top: number) {

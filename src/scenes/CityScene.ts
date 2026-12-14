@@ -1,3 +1,4 @@
+import { WorldSky } from '../render/views/WorldSky';
 import { anchor } from '../render/anchors';
 import Phaser from 'phaser';
 import { BALANCE } from '../config/balance';
@@ -155,6 +156,19 @@ export class CityScene extends ScreenScene {
     this.add.rectangle(0, 136 + dy, W, this.streetY - 136 - dy, COLORS.hill).setOrigin(0, 0).setDepth(D);
     // The village green under the road, down to the bottom (the notice board stands on it).
     this.add.rectangle(0, this.streetY, W, this.worldH - this.streetY, COLORS.meadow).setOrigin(0, 0).setDepth(D);
+    // Sky, light and weather from the global day / weather state (same look as Base): light over the
+    // street block, rain down to the notice board (both behind the board and the header).
+    const skyClouds: Phaser.GameObjects.Image[] = [];
+    this.worldSky = new WorldSky(this, this.ctx, {
+      top: this.viewTop(),
+      horizon: 120 + dy,
+      landBottom: this.worldH,
+      rainBottom: this.boardY,
+      skyDepth: D - 1,
+      lightDepth: D + 3.5,
+      rainDepth: D + 3.6,
+      clouds: skyClouds,
+    });
     if (useProps(this)) {
       // Clouds in the sky above the header.
       const sky = this.streetY - 60;
@@ -162,6 +176,7 @@ export class CityScene extends ScreenScene {
       clouds.forEach(([x, f, k], i) => {
         if (sky < 70) return;
         const c = propImage(this, x, Math.round(44 + (sky - 44) * f), FOREST_ART.clouds[k]).setDepth(D);
+        skyClouds.push(c);
         this.tweens.add({ targets: c, x: x + 16, duration: 9000 + i * 1700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       });
       const far: [number, number][] = [[14, 124], [40, 118], [132, 128], [154, 122], [226, 120], [290, 116], [318, 122], [350, 126]];

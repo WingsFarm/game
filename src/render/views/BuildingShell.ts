@@ -21,8 +21,8 @@ export function propImage(scene: Phaser.Scene, x: number, y: number, frame: stri
   return scene.add.image(x, y, PROPS_ATLAS.key, frame).setScale(INSIDE_SCALE);
 }
 
-/** Sky behind the building whose roof starts at `top`: hills, a row of far pines, drifting clouds. */
-export function buildingSky(scene: Phaser.Scene, art: { clouds: string[]; farTree: string }, top: number) {
+/** Sky behind the building whose roof starts at `top`: hills, a row of far pines, drifting clouds (returned, for WorldSky). */
+export function buildingSky(scene: Phaser.Scene, art: { clouds: string[]; farTree: string }, top: number): Phaser.GameObjects.Image[] {
   const hillY = top - 10;
   scene.add.ellipse(40, hillY + 40, 240, 110, COLORS.hill);
   scene.add.ellipse(320, hillY + 46, 260, 120, COLORS.hill);
@@ -36,9 +36,10 @@ export function buildingSky(scene: Phaser.Scene, art: { clouds: string[]; farTre
     [300, 118, 0],
     [130, 150, 1],
   ];
-  clouds.forEach(([x, y, k], i) => {
+  return clouds.map(([x, y, k], i) => {
     const c = propImage(scene, x, y, art.clouds[k % art.clouds.length]);
     scene.tweens.add({ targets: c, x: x + 14, duration: 7000 + i * 1300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    return c;
   });
 }
 

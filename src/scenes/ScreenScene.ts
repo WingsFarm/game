@@ -1,3 +1,4 @@
+import { WorldSky } from '../render/views/WorldSky';
 import Phaser from 'phaser';
 import { INSIDE_SCALE } from '../config/layout';
 import { DESIGN_VIEW_H, SCREEN } from '../config/screens';
@@ -30,12 +31,15 @@ export abstract class ScreenScene extends Phaser.Scene {
   private firstSync = true;
   /** The owner pushing the cart through this screen (no hauler yet): drawn while here. */
   private cartOwner: { owner: OwnerView; cart: CartSprite } | null = null;
+  /** Sky, light and weather of a world screen (made in build() by screens that show the outside). */
+  protected worldSky: WorldSky | null = null;
 
   create() {
     this.ctx = getContext(this);
     this.workerViews = new Map();
     this.firstSync = true;
     this.cartOwner = null;
+    this.worldSky = null;
     const cam = this.cameras.main;
     layoutCamera(cam, SCREEN.view);
     cam.setBackgroundColor(COLORS.sky);
@@ -47,6 +51,7 @@ export abstract class ScreenScene extends Phaser.Scene {
   }
 
   update(_time: number, deltaMs: number) {
+    this.worldSky?.update();
     this.refresh();
     this.syncWorkers(deltaMs / 1000);
     this.syncCartOwner();
