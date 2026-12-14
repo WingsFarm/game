@@ -15,7 +15,7 @@ import { emitGameEvent } from '../events';
  * Delivery truck at the warehouse entrance: every interval it sells what the player has on auto-sell
  * (truck list, core/prices.ts): up to truckLoad furniture, plus up to rawLoad other goods - only those
  * no running station needs (rawSurplus). Items held for a Village order stay. With nothing to sell it
- * waits and leaves as soon as something arrives. Runs offline too (offline.ts steps the world).
+ * waits and leaves as soon as something arrives. Offline, core/offline.ts sells the same items trip by trip.
  */
 export function updateTruck(state: GameState, dt: number) {
   const t = state.truck;
@@ -24,9 +24,7 @@ export function updateTruck(state: GameState, dt: number) {
   let room = truckLoad(state);
   let coins = 0;
   for (const p of PRODUCTS) {
-    if (state.reserve[p.id] || !autoSellOn(state, p.id)) continue;
-    // The first chair waits for the first Village order (core/city.ts startTutorial).
-    if (p.id === BALANCE.city.tutorialOrder.res && state.tutorial.step === 'waitChair') continue;
+    if (!autoSellable(state, p.id)) continue;
     const n = Math.min(room, stockOf(state, p.id));
     if (n <= 0) continue;
     addStock(state, p.id, -n);
@@ -36,7 +34,7 @@ export function updateTruck(state: GameState, dt: number) {
   let raw = BALANCE.truck.rawLoad;
   for (const { id: res, kind } of RESOURCES) {
     if (raw <= 0) break;
-    if (kind === 'product' || state.reserve[res] || !autoSellOn(state, res)) continue;
+    if (kind === 'product' || !autoSellable(state, res)) continue;
     const n = Math.min(raw, Math.floor(stockOf(state, res)));
     if (n <= 0 || !rawSurplus(state, res)) continue;
     addStock(state, res, -n);
@@ -48,6 +46,13 @@ export function updateTruck(state: GameState, dt: number) {
   t.trips++;
   t.lastSale = coins;
 }
+
+/**
+ * The truck takes this item on its own (online and offline): auto-sell on, not held for a Village
+ * order, and not the first chair while it waits for the first order (core/city.ts startTutorial).
+ */
+export const autoSellable = (state: GameState, res: string) =>
+  !state.reserve[res] && autoSellOn(state, res) && !(res === BALANCE.city.tutorialOrder.res && state.tutorial.step === 'waitChair');
 
 /**
  * Units of an item the player can sell by hand right now: whole units in stock, minus anything held

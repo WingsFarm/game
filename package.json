@@ -14,7 +14,9 @@
     "art:ui": "node scripts/build-ui.mjs",
     "art:ui:export": "node scripts/build-ui.mjs --export-only",
     "icons": "node scripts/build-icons.mjs",
-    "deploy": "npm run build && wrangler deploy"
+    "deploy": "npm run build && wrangler deploy",
+    "test": "vitest run",
+    "sim:offline": "rolldown scripts/sim/offlineSim.ts --platform node --format cjs --file node_modules/.cache/sim/offlineSim.cjs && node node_modules/.cache/sim/offlineSim.cjs"
   },
   "dependencies": {
     "phaser": "^4.3.0"
@@ -23,6 +25,7 @@
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2",
     "wrangler": "^4.173.1"
   }
 }

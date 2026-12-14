@@ -99,7 +99,7 @@ export function runWarp(s: GameState, hours: number): WarpResult {
   s.boost.mult = 1;
   s.boost.left = 0;
   const seconds = hours * 3600;
-  const step = BALANCE.offline.step;
+  const step = D.warpStep;
   for (let t = 0; t < seconds; t += step) {
     s.day.phase = 'day';
     s.day.time = Math.min(keep.day.phase === 'day' ? keep.day.time : 0, BALANCE.day.length / 2);

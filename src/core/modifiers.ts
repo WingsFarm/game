@@ -10,7 +10,12 @@ import { GameState } from './types';
  */
 export function getModifier(state: GameState, id: ModifierId): number {
   let total = 0;
-  for (const u of GLOBAL_UPGRADES) if (u.modifier === id) total += (state.meta.global[u.id] ?? 0) * u.perLevel;
+  for (const u of GLOBAL_UPGRADES) {
+    const level = state.meta.global[u.id] ?? 0;
+    if (level <= 0) continue;
+    if (u.modifier === id) total += level * u.perLevel;
+    for (const a of u.also ?? []) if (a.modifier === id) total += level * a.perLevel;
+  }
   return total;
 }
 
@@ -31,6 +36,12 @@ export const critChance = (state: GameState) => Math.min(0.75, getModifier(state
 export const critMult = (state: GameState) => BALANCE.giant.crit.mult + getModifier(state, 'critDamage');
 /** Average multiplier from crits at a chance (for continuous work: workers, the Giant crew). */
 export const critAverage = (state: GameState, chance: number) => 1 + chance * (critMult(state) - 1);
+/** Offline night price share: the base (BALANCE.offline.efficiency) + Night Shift, at most 100%. */
+export const offlineEfficiency = (state: GameState) => Math.min(1, BALANCE.offline.efficiency + getModifier(state, 'offlineEfficiency'));
+/** Longest absence that earns progress, in seconds (base + Night Shift hours). */
+export const offlineMaxSeconds = (state: GameState) => BALANCE.offline.maxSeconds + getModifier(state, 'offlineHours') * 3600;
+/** Overnight Bonus: share of a day's estimated income (0 until bought). */
+export const overnightBonusShare = (state: GameState) => getModifier(state, 'overnightBonus');
 /** Every player tap (chop, replant, grow, station work, Giant) x this. */
 export const tapPower = (state: GameState) => modMult(state, 'tapPower');
 

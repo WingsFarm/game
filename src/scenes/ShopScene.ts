@@ -19,6 +19,7 @@ const MOD_ICON: Record<string, string> = {
   income: 'icon_coins', birdFrequency: 'icon_bird', birdValue: 'icon_bird', rareBird: 'icon_bird', offlineHours: 'icon_moon_clock',
   storage: 'icon_nav_warehouse', orderSlots: 'icon_nav_city', startWorkers: 'icon_worker', critChance: 'icon_giant', critDamage: 'icon_giant',
   workerSpeed: 'icon_worker', tapPower: 'icon_upgrade', bushYield: 'icon_coins', bushGrowth: 'icon_nav_forest', bushTime: 'icon_moon_clock', bushLuck: 'icon_diamond',
+  overnightBonus: 'icon_moon_clock',
 };
 
 /** A modifier total as shown on its card. */

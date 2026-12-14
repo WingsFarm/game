@@ -17,7 +17,8 @@ import { tutorialActive, TutorialView } from '../core/tutorial';
 import { anchor, anchorFn } from '../render/anchors';
 import { TASK_BY_ID } from '../config/missions';
 import { changeRole, findStation, rolesUnlocked } from '../core/GameState';
-import { applyOfflineProgress, OfflineReport } from '../core/offline';
+import { applyOfflineProgress, doubleOfflineCoins, OfflineReport } from '../core/offline';
+import { ads } from '../platform/ads';
 import { StockSampler, storedResources } from '../core/storage';
 import { truckLoad } from '../core/stats';
 import { setAutoSell } from '../core/prices';
@@ -989,24 +990,69 @@ export class HudScene extends Phaser.Scene {
     this.registry.set('sampler', this.sampler);
     this.income = new EarningsSampler(BALANCE.incomeWindow); // nor the offline earnings
     this.registry.set('income', this.income);
-    const w = 260;
-    const giantLine = report.giantDamage > 0 ? `Your crew dealt ${formatBig(report.giantDamage)} damage to the Giant Tree` : '';
-    const h = giantLine ? 124 : 108;
-    const cy = SCREEN.height / 2;
-    const dim = this.add.rectangle(0, 0, W, SCREEN.height, 0x000000, 0.55).setOrigin(0, 0).setInteractive();
-    const top = cy - h / 2;
-    const box = panel(this, W / 2 - w / 2, top, w, h, 'popup');
     // Art mode: dark ink on the paper card.
     const ink = this.art ? PAPER_TEXT : { title: undefined, body: COLORS.muted, highlight: '#f2c94c' };
+    const lines = offlineLines(report);
+    const w = 300;
+    const lineH = 13;
+    const h = 40 + lines.length * lineH + 46;
+    const top = Math.round(SCREEN.height / 2 - h / 2);
+    const dim = this.add.rectangle(0, 0, W, SCREEN.height, 0x000000, 0.55).setOrigin(0, 0).setInteractive();
+    const box = panel(this, W / 2 - w / 2, top, w, h, 'popup');
     const title = createText(this, W / 2, top + 10, 'While you were away', ink.title).setOrigin(0.5, 0);
-    const away = createText(this, W / 2, top + 28, `Away ${formatDuration(report.seconds)}`, ink.body).setOrigin(0.5, 0);
-    const gains = createText(this, W / 2, top + 44, `+${Math.floor(report.coins)} coins  ·  ${report.sold} sold`, ink.highlight).setOrigin(0.5, 0);
-    const ok = makeButton(this, W / 2 - 34, top + h - 32, 68, 24, 'Collect', () => {
+    const texts = lines.map((l, i) =>
+      createText(this, W / 2, top + 30 + i * lineH, l.text, l.tone === 'gain' ? ink.highlight : ink.body, 8).setOrigin(0.5, 0),
+    );
+    const totalText = texts[lines.length - 1];
+    const close = () => {
       this.popup?.destroy();
       this.popup = null;
       this.registry.set('offlineReport', null);
-    });
-    const giantText = createText(this, W / 2, top + 62, giantLine, ink.body, 8).setOrigin(0.5, 0);
-    this.popup = this.add.container(0, 0, [dim, box, title, away, gains, giantText, ...ok.objects]).setDepth(1000);
+    };
+    const by = top + h - 34;
+    const canDouble = report.coins > 0;
+    const ok = makeButton(this, canDouble ? W / 2 + 6 : W / 2 - 40, by, 80, 24, 'Collect', close);
+    const objects: Phaser.GameObjects.GameObject[] = [dim, box, title, ...texts, ...ok.objects];
+    if (canDouble) {
+      const ad = makeButton(this, W / 2 - 126, by, 124, 24, 'Ad: x2 coins', async () => {
+        ad.setEnabled(false);
+        ok.setEnabled(false);
+        const watched = await ads.showRewarded('offline_x2');
+        ok.setEnabled(true);
+        if (!watched || !this.popup) {
+          ad.setEnabled(!report.doubled);
+          return;
+        }
+        if (doubleOfflineCoins(this.ctx.state, report) > 0) {
+          this.ctx.save();
+          totalText.setText(`Total +${formatBig(report.coins * 2)} coins (x2)`);
+        }
+      }, { style: 'secondary' });
+      objects.push(...ad.objects);
+    }
+    this.popup = this.add.container(0, 0, objects).setDepth(1000);
   }
+}
+
+/** The "While you were away" card, line by line: time, shelves, truck, overflow, Giant, bonus, total. */
+function offlineLines(r: OfflineReport): { text: string; tone?: 'gain' }[] {
+  const out: { text: string; tone?: 'gain' }[] = [];
+  const name = (res: string) => RESOURCE_BY_ID[res]?.name ?? res;
+  out.push({ text: r.capped ? `Away ${formatDuration(r.away)} (counted ${formatDuration(r.maxSeconds)}, the max)` : `Away ${formatDuration(r.away)}` });
+  const shelves = RESOURCE_GROUPS.filter((g) => Math.round(r.stored[g.kind] ?? 0) !== 0).map((g) => {
+    const n = Math.round(r.stored[g.kind]!);
+    return `${g.label} ${n > 0 ? '+' : ''}${n}`;
+  });
+  if (shelves.length) out.push({ text: `Shelves: ${shelves.join('  ')}` });
+  if (r.truck.units >= 1) out.push({ text: `Truck sold ${Math.round(r.truck.units)} items: +${formatBig(r.truck.coins)}` });
+  const over = Object.entries(r.overflow.items).filter(([, v]) => v.units >= 1 && v.coins >= 1).sort((a, b) => b[1].coins - a[1].coins);
+  if (over.length) {
+    out.push({ text: `Shelves full, sold at night price (${Math.round(r.overflow.efficiency * 100)}%):` });
+    for (const [res, v] of over.slice(0, 3)) out.push({ text: `${name(res)} x${Math.round(v.units)}: +${formatBig(v.coins)}` });
+    if (over.length > 3) out.push({ text: `+${over.length - 3} more items: +${formatBig(over.slice(3).reduce((a, [, v]) => a + v.coins, 0))}` });
+  }
+  if (r.giantDamage > 0) out.push({ text: `Giant Tree: crew dealt ${formatBig(r.giantDamage)} damage` });
+  if (r.bonus) out.push({ text: `Overnight Bonus (${Math.round(r.bonus.share * 100)}% of a day): +${formatBig(r.bonus.coins)}`, tone: 'gain' });
+  out.push({ text: `Total +${formatBig(r.coins)} coins`, tone: 'gain' });
+  return out;
 }

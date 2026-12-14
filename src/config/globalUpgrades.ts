@@ -9,7 +9,8 @@ import { BALANCE } from './balance';
 export type ModifierId =
   | 'income' | 'birdFrequency' | 'birdValue' | 'offlineHours' | 'storage' | 'orderSlots' | 'startWorkers'
   | 'critChance' | 'critDamage' | 'rareBird' | 'workerSpeed' | 'tapPower'
-  | 'bushYield' | 'bushGrowth' | 'bushTime' | 'bushLuck';
+  | 'bushYield' | 'bushGrowth' | 'bushTime' | 'bushLuck'
+  | 'offlineEfficiency' | 'overnightBonus';
 
 /** How a modifier's value reads: pct = +15%, flat = +1, hours = +2h, seconds = +2s, chance = +3% (absolute points), mult = +0.5x. */
 export type ModifierUnit = 'pct' | 'flat' | 'hours' | 'seconds' | 'chance' | 'mult';
@@ -31,6 +32,8 @@ export interface GlobalUpgradeDef {
   costScale: number;
   maxLevel: number;
   placeholder?: boolean;
+  /** Further modifiers the same levels raise (level x perLevel each), e.g. Night Shift's night price. */
+  also?: { modifier: ModifierId; perLevel: number }[];
 }
 
 const S = BALANCE.shop;
@@ -47,7 +50,9 @@ export const GLOBAL_UPGRADES: GlobalUpgradeDef[] = [
   { id: 'g_rareBird', name: 'Lucky Feather', desc: 'Rare birds', info: 'Golden birds & diamond drops +15% likelier', group: 'birds', modifier: 'rareBird', unit: 'pct', ...S.rareBird },
   // Economy.
   { id: 'g_income', name: 'Golden Ledger', desc: 'Coin income', info: '+5% all coin income', group: 'economy', modifier: 'income', unit: 'pct', ...S.income },
-  { id: 'g_offline', name: 'Night Shift', desc: 'Offline time', info: '+1h max offline time', group: 'economy', modifier: 'offlineHours', unit: 'hours', ...S.offlineHours },
+  { id: 'g_offline', name: 'Night Shift', desc: 'Offline time', info: '+1h max offline time, +3% price for overflow sold while away', group: 'economy', modifier: 'offlineHours', unit: 'hours', ...S.offlineHours,
+    also: [{ modifier: 'offlineEfficiency', perLevel: S.offlineEfficiency.perLevel }] },
+  { id: 'g_overnight', name: 'Overnight Bonus', desc: 'Overnight bonus', info: 'Back after 6h+ away (once a day): +3% of a day\'s income', group: 'economy', modifier: 'overnightBonus', unit: 'pct', ...S.overnightBonus },
   { id: 'g_storage', name: 'Bigger Barns', desc: 'Storage', info: '+10% warehouse capacity', group: 'economy', modifier: 'storage', unit: 'pct', ...S.storage },
   { id: 'g_orders', name: 'Village Contacts', desc: 'Order slots', info: '+1 village order slot', group: 'economy', modifier: 'orderSlots', unit: 'flat', ...S.orderSlots },
   { id: 'g_startWorker', name: 'Loyal Crew', desc: 'Start workers', info: 'Start each run with +1 worker', group: 'economy', modifier: 'startWorkers', unit: 'flat', ...S.startWorkers },

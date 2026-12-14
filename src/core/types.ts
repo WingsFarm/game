@@ -212,6 +212,8 @@ export interface MetaState {
   scraps: number;
   /** Gift counters: opened in total (sets the Gift Level) and since the last rare+ / epic+ (pity); free unopened gifts. */
   gifts: { opened: number; sinceRare: number; sinceEpic: number; free: number };
+  /** Overnight Bonus (core/offline.ts): local YYYY-MM-DD it was last paid (once per day). */
+  overnight?: { lastDate: string };
   /** Rewarded ads watched today (daily cap). */
   ads: { date: string; watched: number };
   settings: Record<string, string | number | boolean>;

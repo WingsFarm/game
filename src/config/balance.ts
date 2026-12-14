@@ -21,13 +21,38 @@ export const BALANCE = {
   /** Seconds of sales the "~time to afford" estimates average (locked plots). */
   incomeWindow: 300,
 
+  /**
+   * Offline progress (core/offline.ts): a throughput model, not a replay. Steady rates per stage come
+   * from the state at save time and run in `chunk`-second steps so warehouse caps are respected.
+   * Nothing is wasted: what fits goes on the shelves, auto-sell items go with the truck as usual, and
+   * the rest is sold at the night price = normal price x efficiency (+ Night Shift levels).
+   */
   offline: {
-    /** Longest absence that still earns progress (8 hours). */
+    /** Longest absence that still earns progress (8 hours; Night Shift adds hours). */
     maxSeconds: 8 * 60 * 60,
     /** Absences shorter than this are skipped (no popup). */
     minSeconds: 30,
-    /** Coarse step used to fast-forward the simulation while away. */
-    step: 1,
+    /** Seconds per catch-up step (caps and the truck are checked every step). */
+    chunk: 60,
+    /** Night price = sell price x this (Night Shift adds offlineEfficiency per level). */
+    efficiency: 0.6,
+    /**
+     * Workers waste some time between tasks (choosing, short walks, waiting on each other); the
+     * model's worker hours are worth this much of an ideal hour. Tuned against the live simulation
+     * (scripts/sim/offlineSim.ts calibration).
+     */
+    workEfficiency: 0.85,
+    /** Seconds a grown tree stands, on average, before a worker comes to chop it (plot cycle). */
+    treeWait: 12,
+    /** Batches a haul trip carries on average (dock pickups and tray runs go as items come). */
+    tripBatches: 1.5,
+    /** Share of the warehouse -> Forest walk a generalist makes for each chop or replant. */
+    forestWalk: 0.5,
+    /**
+     * Overnight Bonus (Shop): back after at least minHours away, once per local day, the player gets
+     * (level x shop.overnightBonus.perLevel) of the chain's estimated 24 h income at normal prices.
+     */
+    overnight: { minHours: 6 },
   },
 
   start: {
@@ -256,6 +281,8 @@ export const BALANCE = {
     /** City "special" orders: chance an offered order also pays diamonds, and how many. */
     order: { chance: 0.12, amount: [1, 3] as [number, number] },
     /** Time warp: hours of current (daytime) production per size, and its diamond price. */
+    /** Seconds per simulation step while a warp runs (it replays the live simulation). */
+    warpStep: 1,
     warps: [
       { hours: 1, cost: 10 },
       { hours: 4, cost: 30 },
@@ -300,6 +327,10 @@ export const BALANCE = {
     rareBird: { perLevel: 0.15, cost: 35, costScale: 1.6, maxLevel: 5 },
     income: { perLevel: 0.05, cost: 15, costScale: 1.45, maxLevel: 20 },
     offlineHours: { perLevel: 1, cost: 25, costScale: 1.5, maxLevel: 8 },
+    /** Night Shift also raises the offline night price by this much per level (0.6 -> 0.84 at level 8). */
+    offlineEfficiency: { perLevel: 0.03 },
+    /** Overnight Bonus: share of the estimated 24 h income per level (5 levels: 15% max). */
+    overnightBonus: { perLevel: 0.03, cost: 40, costScale: 1.6, maxLevel: 5 },
     storage: { perLevel: 0.1, cost: 20, costScale: 1.5, maxLevel: 10 },
     orderSlots: { perLevel: 1, cost: 40, costScale: 2, maxLevel: 3 },
     startWorkers: { perLevel: 1, cost: 50, costScale: 2, maxLevel: 3 },
