@@ -1,3 +1,4 @@
+import { formatNum } from '../core/format';
 import Phaser from 'phaser';
 import { BALANCE } from '../config/balance';
 import { SCREEN } from '../config/screens';
@@ -135,7 +136,7 @@ export class BushFrenzyScene extends Phaser.Scene {
     this.timeText.setText(`${Math.ceil(left)}s`);
     // Count up toward the total.
     if (this.shownCoins < f.coins) this.shownCoins = Math.min(f.coins, this.shownCoins + Math.max(1, Math.ceil((f.coins - this.shownCoins) / 6)));
-    this.coinsText.setText(`+${this.shownCoins}`);
+    this.coinsText.setText(`+${formatNum(this.shownCoins)}`);
     this.gemsText.setText(f.diamonds ? `+${f.diamonds} diamond${f.diamonds > 1 ? 's' : ''}` : '');
     if (f.time - f.lastTap > BALANCE.bush.comboGap) {
       const a = Math.max(0, this.comboText.alpha - 0.05);
@@ -183,7 +184,7 @@ export class BushFrenzyScene extends Phaser.Scene {
 
   /** A coin hops out of the tap and flies into the total (pooled sprites). */
   private flyCoin(x: number, y: number, coins: number) {
-    this.floatText(x, y - 12, `+${coins}`, '#efc65a', 11);
+    this.floatText(x, y - 12, `+${formatNum(coins)}`, '#efc65a', 11);
     let coin = this.coins[this.coinAt % COIN_POOL] as (Phaser.GameObjects.Image | Phaser.GameObjects.Arc) | undefined;
     if (!coin) {
       coin = this.art ? icon(this, 0, 0, 'icon_coins') : this.add.circle(0, 0, 4, COLORS.coin);

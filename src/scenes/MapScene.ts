@@ -1,3 +1,4 @@
+import { formatNum } from '../core/format';
 import Phaser from 'phaser';
 import { BUILDINGS } from '../config/buildings';
 import { OwnerView } from '../render/views/OwnerView';
@@ -581,7 +582,7 @@ export class MapScene extends ScreenScene {
     if (o) {
       const items = o.items.map((i) => `${Math.min(state.stock[i.res] ?? 0, i.qty)}/${i.qty} ${RESOURCE_BY_ID[i.res]?.name ?? i.res}`).join(' · ');
       const ready = canDeliver(state, o);
-      this.orderTitle.setText(ready ? `${o.customer}: ready to deliver!` : `${o.customer} order · ${o.reward}c`);
+      this.orderTitle.setText(ready ? `${o.customer}: ready to deliver!` : `${o.customer} order · ${formatNum(o.reward)}c`);
       this.orderLine.setText(o.deadline ? `${items} · ${formatClock(Math.max(0, o.left))}` : items);
       return;
     }

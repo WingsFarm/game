@@ -1,3 +1,4 @@
+import { formatNum } from '../../core/format';
 import Phaser from 'phaser';
 import { BUILDING_ORDER, SCREEN, WORLD_LABELS, WORLDS } from '../../config/screens';
 import { EarningsSampler } from '../../core/birds';
@@ -231,7 +232,7 @@ export class BushFrenzy {
     const box = scene.add.rectangle(W / 2, top + h / 2, w, h, 0x2b1d22, 0.97).setStrokeStyle(2, 0xefc65a);
     const title = createText(scene, W / 2, top + 12, 'Frenzy over!', '#efc65a', 14).setOrigin(0.5, 0);
     const taps = createText(scene, W / 2, top + 36, `${result.taps} taps`, '#c8b8c0', 9).setOrigin(0.5, 0);
-    const coins = createText(scene, W / 2, top + 54, `+${result.coins} coins`, '#efc65a', 13).setOrigin(0.5, 0);
+    const coins = createText(scene, W / 2, top + 54, `+${formatNum(result.coins)} coins`, '#efc65a', 13).setOrigin(0.5, 0);
     const parts: Phaser.GameObjects.GameObject[] = [dim, box, title, taps, coins];
     if (result.diamonds > 0) parts.push(createText(scene, W / 2, top + 74, `+${result.diamonds} diamond${result.diamonds > 1 ? 's' : ''}`, '#7fd3ff', 11).setOrigin(0.5, 0));
     const close = () => {

@@ -1,3 +1,4 @@
+import { formatNum } from '../core/format';
 import Phaser from 'phaser';
 import { BUILDINGS } from '../config/buildings';
 import { SCREEN } from '../config/screens';
@@ -72,7 +73,7 @@ function sellLogs(v: TutorialView, s: GameContext['state'], line: string): Guide
  * Forest has nothing to do.
  */
 function earn(s: GameContext['state'], v: TutorialView, short: number, what: string): Guide {
-  const need = `${short}c more ${what}.`;
+  const need = `${formatNum(short)}c more ${what}.`;
   const logs = sellableNow(s, 'pineLog');
   // Sell once the logs pay for it, or in batches on the way (the coins visibly add up).
   if (logs > 0 && (logs * sellPrice(s, 'pineLog') >= short || logs >= SELL_BATCH)) return sellLogs(v, s, `Sell your logs: ${need}`);
@@ -111,14 +112,14 @@ function guideFor(id: string, ctx: GameContext, v: TutorialView): Guide {
     case 'plot': {
       const cost = tutorialPrice(s, 'plot') ?? 0;
       if (s.coins < cost) return earn(s, v, cost - s.coins, 'for a 2nd tree');
-      return hop('forest', v) ?? { target: 'forest:bed', text: `${cost}c! Buy a 2nd tree plot: more trees, more logs.` };
+      return hop('forest', v) ?? { target: 'forest:bed', text: `${formatNum(cost)}c! Buy a 2nd tree plot: more trees, more logs.` };
     }
     case 'hire': {
       const cost = tutorialPrice(s, 'hire') ?? 0;
       if (s.coins < cost) return earn(s, v, cost - s.coins, 'to hire a helper');
       return v.sheet === 'workers'
         ? { target: `buy:${UPGRADE_BY_ID.hireWorker.id}`, text: 'Tap BUY to hire your first worker.', sheet: true }
-        : { target: 'nav:workers', text: `${cost}c: enough for a helper. Tap Workers.` };
+        : { target: 'nav:workers', text: `${formatNum(cost)}c: enough for a helper. Tap Workers.` };
     }
     case 'watch':
       return hop('forest', v) ?? { target: 'view', text: 'Your worker walks over and chops for you. Watch!', passive: true };

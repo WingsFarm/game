@@ -11,8 +11,10 @@ import { GameState } from './types';
  * BALANCE.truck.bulkRate of its worth, so selling it is never as good as making furniture from it.
  */
 export const basePrice = (res: string): number => {
+  // Furniture is read live from products.ts, so balance overrides (admin panel) apply at once.
+  if (isFurniture(res)) return PRODUCT_BY_ID[res]?.price ?? WORTH[res] ?? 0;
   const worth = WORTH[res] ?? 0;
-  return isFurniture(res) ? worth : Math.max(0.1, Math.round(worth * BALANCE.truck.bulkRate * 10) / 10);
+  return Math.max(0.1, Math.round(worth * BALANCE.truck.bulkRate * 10) / 10);
 };
 
 /**

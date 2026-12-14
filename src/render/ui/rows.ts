@@ -1,3 +1,4 @@
+import { formatNum } from '../../core/format';
 import Phaser from 'phaser';
 import { RecipeDef, recipesFor } from '../../config/recipes';
 import { RESOURCE_BY_ID, RESOURCES, ResourceKind } from '../../config/resources';
@@ -78,7 +79,7 @@ export function upgradeRow(scene: Phaser.Scene, y: number, w: number, def: Upgra
       else if (!hasRoom(state, def)) cost.setText(`${roomNote(def)} · ${affects}`).setColor(COLORS.muted);
       else {
         const c = getCost(state, def);
-        cost.setText(`${c}c · ${affects}`).setColor(state.coins >= c ? COLORS.good : COLORS.bad);
+        cost.setText(`${formatNum(c)}c · ${affects}`).setColor(state.coins >= c ? COLORS.good : COLORS.bad);
       }
       button.setEnabled(canBuy(state, def));
       button.label.setText(maxed ? 'MAX' : 'BUY');
@@ -214,7 +215,7 @@ export function stationUpgradeRow(scene: Phaser.Scene, y: number, w: number, sta
       if (stationMaxed(st)) cost.setText('Max level').setColor(COLORS.muted);
       else {
         const c = stationUpgradeCost(st);
-        cost.setText(`${c}c · +25% speed`).setColor(state.coins >= c ? COLORS.good : COLORS.bad);
+        cost.setText(`${formatNum(c)}c · +25% speed`).setColor(state.coins >= c ? COLORS.good : COLORS.bad);
       }
       button.setEnabled(canBuyStation(state, st));
       button.label.setText(stationMaxed(st) ? 'MAX' : 'BUY');
@@ -350,7 +351,7 @@ export function recipeListRow(
       button.label.setX(Math.round(w - PAD - bw / 2 + (locked && button.icon ? 8 : 0)));
       if (locked) {
         const cost = unlock ? getCost(state, unlock) : 0;
-        button.label.setText(unlock ? `${cost}c` : 'Locked');
+        button.label.setText(unlock ? `${formatNum(cost)}c` : 'Locked');
         button.setStyle('primary').setEnabled(!!unlock && canBuy(state, unlock));
       } else {
         button.label.setText(chosen ? 'MAKING' : 'MAKE');
@@ -398,7 +399,7 @@ export function stationOffRow(scene: Phaser.Scene, y: number, w: number, station
 }
 
 /** Coins as shown in the truck list: whole coins, one decimal below 10. */
-const fmtPrice = (c: number) => (c >= 10 ? String(Math.round(c)) : String(Math.round(c * 10) / 10));
+const fmtPrice = (c: number) => formatNum(c, 1);
 
 /**
  * One good in the Warehouse sell list: the item in a recessed slot, name + stock, what the truck pays
@@ -501,7 +502,7 @@ export function treeListRow(scene: Phaser.Scene, y: number, w: number, plotId: n
       const giant = giantForTree(tree.id);
       desc.setText(locked && giant ? `Fell the ${giant.name} to unlock` : tree.desc);
       if (locked) {
-        button.label.setText(unlock ? `${getCost(state, unlock)}c` : giant ? 'Giant' : 'Locked');
+        button.label.setText(unlock ? `${formatNum(getCost(state, unlock))}c` : giant ? 'Giant' : 'Locked');
         button.setStyle('primary').setEnabled(!!unlock && canBuy(state, unlock));
         return;
       }

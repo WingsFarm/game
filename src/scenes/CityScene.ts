@@ -1,3 +1,4 @@
+import { formatNum } from '../core/format';
 import { WorldSky } from '../render/views/WorldSky';
 import { anchor } from '../render/anchors';
 import Phaser from 'phaser';
@@ -322,7 +323,7 @@ export class CityScene extends ScreenScene {
     // Reward: coins + reputation.
     if (this.art) objects.push(icon(this, CARD_X + 16, y + 49, 'icon_coins'));
     else objects.push(this.add.circle(CARD_X + 16, y + 49, 4, COLORS.coin));
-    const rewardText = createText(this, CARD_X + 27, y + 49, `${orderPayout(this.ctx.state, o)}   +${o.xp} rep`, ink.highlight, 8).setOrigin(0, 0.5);
+    const rewardText = createText(this, CARD_X + 27, y + 49, `${formatNum(orderPayout(this.ctx.state, o))}   +${formatNum(o.xp)} rep`, ink.highlight, 8).setOrigin(0, 0.5);
     objects.push(rewardText);
     if (o.diamonds) {
       // Special order: diamonds on top of the coins.
@@ -352,7 +353,7 @@ export class CityScene extends ScreenScene {
     this.ctx.save();
     const card = this.cards.find((c) => c.orderId === id);
     const y = card ? (card.timer.y as number) + 20 : this.cardY;
-    const pop = createText(this, W / 2, y, `+${o.reward} coins  +${o.xp} rep`, '#efc65a').setOrigin(0.5, 0.5).setDepth(20);
+    const pop = createText(this, W / 2, y, `+${formatNum(o.reward)} coins  +${formatNum(o.xp)} rep`, '#efc65a').setOrigin(0.5, 0.5).setDepth(20);
     this.tweens.add({ targets: pop, y: y - 30, alpha: 0, duration: 1300, ease: 'Quad.easeOut', onComplete: () => pop.destroy() });
   }
 

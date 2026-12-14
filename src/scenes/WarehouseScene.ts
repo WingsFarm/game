@@ -1,3 +1,4 @@
+import { formatNum } from '../core/format';
 import { WorldSky } from '../render/views/WorldSky';
 import Phaser from 'phaser';
 import { BALANCE } from '../config/balance';
@@ -301,7 +302,7 @@ export class WarehouseScene extends ScreenScene {
     const label = RESOURCE_GROUPS.find((g) => g.kind === res.kind)?.label ?? '';
     const lines = [res.name, `${n} here  ${trend}`, `${label}: ${total} / ${cap} shared`];
     const price = sellPrice(state, res.id);
-    lines.push(`Truck pays ${price >= 10 ? Math.round(price) : Math.round(price * 10) / 10}c each`);
+    lines.push(`Truck pays ${formatNum(price, 1)}c each`);
     if (state.reserve[res.id]) lines.push('Kept for a Village order');
     else lines.push(autoSellOn(state, res.id) ? 'Auto-sell ON (tap: keep)' : 'Kept (tap: auto-sell)');
     this.time.delayedCall(0, () => this.showTooltip(lines, x, y));
@@ -372,7 +373,7 @@ export class WarehouseScene extends ScreenScene {
         { x: truckX, duration: 900, delay: 600, ease: 'Quad.easeOut' },
       ],
     });
-    const txt = createText(this, truckX + 52, floor - 36, `+${coins}`, '#f2c94c').setOrigin(0.5, 1).setDepth(20);
+    const txt = createText(this, truckX + 52, floor - 36, `+${formatNum(coins)}`, '#f2c94c').setOrigin(0.5, 1).setDepth(20);
     this.tweens.add({ targets: txt, y: txt.y - 24, alpha: 0, duration: 1200, onComplete: () => txt.destroy() });
   }
 

@@ -252,22 +252,27 @@ export const BALANCE = {
     picnicTable: recipe({ sleeper: 2, tableTop: 1 }, { picnicTable: 1 }, 6, 10000), // after Sleeper (8000)
   },
 
-  /** Coins per unit when the truck sells it. */
+  /**
+   * Coins per unit when the truck sells it. Value tiers: each step up the ladder pays much more per
+   * minute of work than the one before (stool ~15c, chair ~30c, table/bench ~50c, oak ~100c, Village
+   * level 3-4 goods ~150-250c, level 5 ~400c, cherry ~900c per worker-minute of the whole chain), so
+   * new furniture, not only more workers, is what grows income.
+   */
   products: {
-    chair: { price: 16 },
+    chair: { price: 60 },
     stool: { price: 10 },
-    table: { price: 34 },
-    bench: { price: 24 },
-    fence: { price: 50 },
-    rockingChair: { price: 42 },
-    roofKit: { price: 80 },
-    bookshelf: { price: 60 },
-    dresser: { price: 110 },
-    cabinet: { price: 130 },
-    picnicTable: { price: 120 },
-    oakChair: { price: 40 },
-    oakTable: { price: 75 },
-    cherryDresser: { price: 300 },
+    table: { price: 130 },
+    bench: { price: 70 },
+    fence: { price: 260 },
+    rockingChair: { price: 300 },
+    roofKit: { price: 450 },
+    bookshelf: { price: 220 },
+    dresser: { price: 800 },
+    cabinet: { price: 750 },
+    picnicTable: { price: 1000 },
+    oakChair: { price: 100 },
+    oakTable: { price: 150 },
+    cherryDresser: { price: 500 },
   },
 
   /** The delivery truck sells up to `load` products from the warehouse every `interval` seconds. */
@@ -381,6 +386,11 @@ export const BALANCE = {
     crit: { mult: 2 },
     boost: { mult: 2, birdSeconds: 600, adSeconds: 3600, birdChance: 0.12 },
     expectedDps: { oak: 2.2, birch: 6, cherry: 15, maple: 30, bolt: 115, slime: 155 } as Record<string, number>,
+    /**
+     * Hit points per giant (config/giantTrees.ts). Each one gates the next tier of furniture, so these
+     * pace the income ladder: crew damage keeps running offline, so think in days, not play time.
+     */
+    hp: { oak: 25000, birch: 400000, cherry: 2500000, maple: 10000000, bolt: 60000000, slime: 250000000, cotton: 1000000000, crystal: 4000000000 } as Record<string, number>,
   },
   /**
    * Worker clothing (config/gear.ts). One copy per item: a duplicate from a gift turns into
@@ -437,8 +447,8 @@ export const BALANCE = {
     stay: 60,
     spots: ['map', 'forest'],
     /** Frenzy length: frenzySeconds, plus upgrades, kept within frenzyRange. */
-    frenzySeconds: 15,
-    frenzyRange: [10, 20] as [number, number],
+    frenzySeconds: 10,
+    frenzyRange: [10, 15] as [number, number],
     tapShare: 0.02,
     minTapCoins: 2,
     maxTapsPerSecond: 10,
@@ -492,11 +502,18 @@ export const BALANCE = {
     contestedShare: 0.5,
     /** Seconds per log in the production estimate (growing, chopping, hauling). */
     logSeconds: 4,
-    /** Reputation XP per coin of truck value in an order, at least minXp. */
-    xpPerCoin: 0.5,
+    /**
+     * Reputation XP per minute of production an order asks for (deadline x load), at least minXp: an
+     * order is worth the same reputation whatever it is made of (coins climb with better furniture).
+     */
+    xpPerMinute: 5,
     minXp: 5,
-    /** XP from level L to L+1: base * L^exp. */
-    levelXp: { base: 40, exp: 1.5 },
+    /**
+     * XP from level L to L+1: base x growth^(L-1). Reputation only comes from orders delivered while
+     * playing (~150 XP an hour of play), so level 2 comes around the end of the first day and each
+     * level after takes `growth` times longer than the one before.
+     */
+    levelXp: { base: 400, growth: 1.75 },
     /** City level that unlocks the Map tab. */
     mapUnlockLevel: 5,
     /** Recipe unlocks that also need a City level (recipe id -> level). */
@@ -513,8 +530,14 @@ export const BALANCE = {
   upgrades: {
     /** +1 City order slot per level. */
     orderSlots: { cost: 300, costScale: 2.5, maxLevel: 3, perLevel: 1 },
-    hireWorker: { cost: 15, costScale: 1.6, maxLevel: 40 },
-    addBed: { cost: 40, costScale: 1.75, maxLevel: 10 },
+    /**
+     * Workers are the big milestones, priced by hand (time to afford in scripts/sim/progressSim.ts):
+     * #1 in the tutorial, #2 early on day 1, #3 on day 1, #4 around day 2-3, #5 around day 5-7; past
+     * the list each one costs costScale x the last.
+     */
+    hireWorker: { cost: 15, costScale: 8, maxLevel: 40, costs: [15, 150, 2500, 80000, 1000000] },
+    /** Beds (2 at the start): one more before each hire from #3 on, about a third of that worker's price. */
+    addBed: { cost: 800, costScale: 8, maxLevel: 10, costs: [800, 25000, 300000] },
     /** House: rested crew walk a little faster (+5% per level). */
     cozyBeds: { cost: 60, costScale: 1.8, maxLevel: 8, perLevel: 0.05 },
     // Giant Tree branch.
@@ -539,15 +562,19 @@ export const BALANCE = {
      */
     addPlot: { cost: 8, costScale: 1, maxLevel: 7, costs: [8, 25, 200, 3000, 40000, 400000, 1200000] },
     sawmillSpeed: { cost: 40, costScale: 1.6, maxLevel: 20, perLevel: 0.25 },
-    /** The Sawmill starts empty: the first saw is cheap (an early goal), then 120, 1440. */
-    addSaw: { cost: 10, costScale: 12, maxLevel: 3 },
+    /** The Sawmill starts empty: the first saw is cheap (an early goal); more saws are milestones. */
+    addSaw: { cost: 10, costScale: 30, maxLevel: 3, costs: [10, 4000, 120000] },
     workshopSpeed: { cost: 45, costScale: 1.6, maxLevel: 20, perLevel: 0.25 },
-    /** One workshop station per level, bought from the next empty slot (9 slots left after the start). */
-    addWorkshopStation: { cost: 60, costScale: 1.6, maxLevel: 10 },
+    /**
+     * One Workbench per level, bought from the next empty slot. The Workshop starts with one (Stools);
+     * the 3rd opens the Chair line (recipeStations). Each later bench is a milestone; past the list
+     * each costs costScale x the last.
+     */
+    addWorkshopStation: { cost: 500, costScale: 6, maxLevel: 8, costs: [500, 2000, 40000, 300000, 2000000] },
     warehouseCapacity: { cost: 50, costScale: 1.7, maxLevel: 20, perLevel: 1 },
     truckLoad: { cost: 45, costScale: 1.7, maxLevel: 15, perLevel: 1 },
     truckPrice: { cost: 80, costScale: 1.8, maxLevel: 15, perLevel: 0.1 },
-    // Bonus Bush, basic levels (Forest sheet): +1s frenzy (with the Shop's +2s the frenzy reaches the 20s cap), +20% coins per tap, bushes 10% more often.
+    // Bonus Bush, basic levels (Forest sheet): +1s frenzy (with the Shop's +2s the frenzy reaches the 15s cap), +20% coins per tap, bushes 10% more often.
     bushTime: { cost: 150, costScale: 1.8, maxLevel: 3, perLevel: 1 },
     bushCoins: { cost: 120, costScale: 1.7, maxLevel: 10, perLevel: 0.2 },
     bushBloom: { cost: 200, costScale: 1.9, maxLevel: 5, perLevel: 0.1 },

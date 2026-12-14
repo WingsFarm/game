@@ -1,3 +1,4 @@
+import { formatNum } from '../core/format';
 import { anchor } from '../render/anchors';
 import Phaser from 'phaser';
 import { SCREEN } from '../config/screens';
@@ -26,7 +27,7 @@ export interface CardButton {
   style?: 'primary' | 'secondary';
 }
 
-export const fmt = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 10000 ? `${Math.round(n / 1000)}k` : String(Math.round(n)));
+export const fmt = (n: number) => formatNum(n);
 
 /**
  * A scrolling list of cards under a header with tabs (Shop, Tasks). Subclasses build the list in

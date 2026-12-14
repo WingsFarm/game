@@ -1,3 +1,4 @@
+import { formatNum } from '../../core/format';
 import { tutorialActive } from '../../core/tutorial';
 import { emitGameEvent } from '../../core/events';
 import Phaser from 'phaser';
@@ -271,7 +272,7 @@ export class BirdFlyby {
   private reveal(x: number, y: number, reward: BirdReward) {
     if (reward.kind === 'coins') {
       this.coinBurst(x, y, reward.amount);
-      this.badge(x, y - 22, `+${reward.amount}`, true);
+      this.badge(x, y - 22, `+${formatNum(reward.amount)}`, true);
     } else if (reward.kind === 'boost') {
       this.starBurst(x, y);
       this.badge(x, y - 22, `x${reward.mult} income ${reward.seconds}s`, false);

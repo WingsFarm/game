@@ -22,8 +22,8 @@ const rollRange = ([a, b]: [number, number], rand: () => number) => a + rand() *
 
 // --- Reputation ----------------------------------------------------------------------------
 
-/** XP needed to go from `level` to the next. */
-export const xpToNext = (level: number) => Math.round(C.levelXp.base * Math.pow(level, C.levelXp.exp));
+/** XP needed to go from `level` to the next: base x growth^(level - 1), each level longer than the last. */
+export const xpToNext = (level: number) => Math.round(C.levelXp.base * Math.pow(C.levelXp.growth, level - 1));
 
 /** 0..1 toward the next City level. */
 export const cityProgress = (state: GameState) => Math.min(1, state.city.xp / xpToNext(state.city.level));
@@ -189,7 +189,9 @@ export function rollOrder(state: GameState, t: OrderTemplate, rand = Math.random
     customer: t.customer,
     items,
     reward: Math.round(value * mult),
-    xp: Math.max(C.minXp, Math.round(value * C.xpPerCoin * (stretch ? C.stretch.reward : 1))),
+    // Reputation counts the work an order asks for (minutes of production), not its coins: prices climb
+    // steeply with better furniture, and the Village levels must not climb with them.
+    xp: Math.max(C.minXp, Math.round(((deadline * load) / 60) * C.xpPerMinute * (stretch ? C.stretch.reward : 1))),
     ...(stretch ? { stretch: true } : {}),
     // Now and then a special order that also pays diamonds.
     ...(rand() < BALANCE.diamonds.order.chance

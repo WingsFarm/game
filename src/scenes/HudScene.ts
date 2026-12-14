@@ -1,3 +1,4 @@
+import { formatNum } from '../core/format';
 import Phaser from 'phaser';
 import { BALANCE } from '../config/balance';
 import { BUILDINGS, stationSlots } from '../config/buildings';
@@ -549,7 +550,7 @@ export class HudScene extends Phaser.Scene {
 
   private updateTopBar(state: GameState) {
     this.updateBoostChip(state);
-    this.coinText.setText(String(Math.floor(state.coins)));
+    this.coinText.setText(formatNum(Math.floor(state.coins)));
     let x = Math.max(62, this.coinText.x + this.coinText.width + 10);
     const gemW = this.art ? 17 : 8;
     this.diamondIcon.setX(x + Math.floor(gemW / 2));
@@ -754,7 +755,7 @@ export class HudScene extends Phaser.Scene {
     if (coins <= 0) return;
     this.ctx.save();
     playSfx('coin');
-    const t = createText(this, this.coinText.x + this.coinText.width + 4, this.coinText.y, `+${coins}`, '#f2c94c').setOrigin(0, 0.5).setDepth(120);
+    const t = createText(this, this.coinText.x + this.coinText.width + 4, this.coinText.y, `+${formatNum(coins)}`, '#f2c94c').setOrigin(0, 0.5).setDepth(120);
     this.tweens.add({ targets: t, y: t.y + 14, alpha: 0, duration: 900, onComplete: () => t.destroy() });
   }
 
@@ -1000,7 +1001,7 @@ export class HudScene extends Phaser.Scene {
     const gained = state.coins - this.lastCoins;
     this.lastCoins = state.coins;
     if (gained <= 0) return;
-    const t = createText(this, this.coinText.x + 4, SCREEN.topBarH + 2, `+${Math.round(gained)}`, '#f2c94c').setDepth(200);
+    const t = createText(this, this.coinText.x + 4, SCREEN.topBarH + 2, `+${formatNum(gained)}`, '#f2c94c').setDepth(200);
     this.tweens.add({ targets: t, y: t.y + 14, alpha: 0, duration: 1000, ease: 'Quad.easeOut', onComplete: () => t.destroy() });
   }
 

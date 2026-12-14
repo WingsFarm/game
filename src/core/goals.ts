@@ -1,3 +1,4 @@
+import { formatNum } from './format';
 import { GROWN } from '../config/trees';
 import { UPGRADE_BY_ID } from '../config/upgrades';
 import { getCost } from './systems/upgradeSystem';
@@ -63,9 +64,9 @@ export function goalText(state: GameState): string | null {
     case 'sell':
       return 'Sell logs: Warehouse > Sell, tap SELL';
     case 'hire':
-      return `Hire a worker: Workers tab (${getCost(state, UPGRADE_BY_ID.hireWorker)}c)`;
+      return `Hire a worker: Workers tab (${formatNum(getCost(state, UPGRADE_BY_ID.hireWorker))}c)`;
     case 'saw':
-      return `Build a saw in the Sawmill (${getCost(state, UPGRADE_BY_ID.addSaw)}c)`;
+      return `Build a saw in the Sawmill (${formatNum(getCost(state, UPGRADE_BY_ID.addSaw))}c)`;
     case 'planks':
       return 'Make planks: the saw cuts logs into Cut Boards';
     case 'chair':

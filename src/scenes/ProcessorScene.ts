@@ -1,3 +1,4 @@
+import { formatNum } from '../core/format';
 import { WorldSky } from '../render/views/WorldSky';
 import { anchor } from '../render/anchors';
 import Phaser from 'phaser';
@@ -289,7 +290,7 @@ export class ProcessorScene extends ScreenScene {
       b.button.setVisible(show);
       if (!show) return;
       const cost = getCost(state, buy!);
-      b.button.label.setText(`${cost}c`);
+      b.button.label.setText(`${formatNum(cost)}c`);
       b.button.setEnabled(canBuy(state, buy!));
     });
     this.floorOverlays.forEach((objs, f) => objs.forEach((o) => o.setVisible(!open(f))));

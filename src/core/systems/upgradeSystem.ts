@@ -8,9 +8,17 @@ import { count } from '../counters';
 
 export const getLevel = (state: GameState, id: string) => state.upgrades[id] ?? 0;
 
-/** Coins for a level (0 = the first purchase): the explicit price list, else cost x costScale^level. */
-export const costAt = (def: { cost: number; costScale: number; costs?: readonly number[] }, level: number) =>
-  def.costs ? def.costs[Math.min(level, def.costs.length - 1)] : Math.ceil(def.cost * def.costScale ** level);
+/**
+ * Coins for a level (0 = the first purchase): the explicit price list, else cost x costScale^level.
+ * Past the end of a price list, each level costs costScale x the one before (the list's last price
+ * x costScale^extra levels), so hand-tuned curves keep climbing.
+ */
+export function costAt(def: { cost: number; costScale: number; costs?: readonly number[] }, level: number): number {
+  if (!def.costs?.length) return Math.ceil(def.cost * def.costScale ** level);
+  const last = def.costs.length - 1;
+  if (level <= last) return def.costs[level];
+  return Math.ceil(def.costs[last] * def.costScale ** (level - last));
+}
 
 /** Coins for the NEXT level. */
 export const getCost = (state: GameState, def: UpgradeDef) => costAt(def, getLevel(state, def.id));

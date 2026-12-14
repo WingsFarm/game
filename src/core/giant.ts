@@ -1,3 +1,4 @@
+import { formatNum } from './format';
 import { BALANCE } from '../config/balance';
 import { GIANTS } from '../config/giantTrees';
 import { emitGameEvent } from './events';
@@ -97,11 +98,5 @@ function fellGiant(s: GameState) {
   g.dealt = { crew: 0, tap: 0 };
 }
 
-/** 1234 -> "1,234", 1.2e6 -> "1.2M". */
-export function formatBig(n: number): string {
-  const v = Math.max(0, n);
-  if (v >= 1e9) return `${(v / 1e9).toFixed(1)}B`;
-  if (v >= 1e6) return `${(v / 1e6).toFixed(1)}M`;
-  if (v >= 1e4) return `${(v / 1e3).toFixed(1)}k`;
-  return Math.round(v).toLocaleString('en-US');
-}
+/** 1234 -> "1.2K", 1.2e6 -> "1.2M" (core/format.ts). */
+export const formatBig = (n: number) => formatNum(Math.max(0, n));

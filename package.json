@@ -16,6 +16,7 @@
     "icons": "node scripts/build-icons.mjs",
     "deploy": "npm run build && wrangler deploy",
     "test": "vitest run",
+    "sim:progress": "rolldown scripts/sim/progressSim.ts --platform node --format cjs --file node_modules/.cache/sim/progressSim.cjs && node node_modules/.cache/sim/progressSim.cjs",
     "sim:offline": "rolldown scripts/sim/offlineSim.ts --platform node --format cjs --file node_modules/.cache/sim/offlineSim.cjs && node node_modules/.cache/sim/offlineSim.cjs"
   },
   "dependencies": {
