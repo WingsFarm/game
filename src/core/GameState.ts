@@ -10,6 +10,7 @@ import { isRecipeLocked } from './unlocks';
 import { freshWeather } from './systems/weatherSystem';
 import { GIANTS } from '../config/giantTrees';
 import { crewSlots } from './stats';
+import { lookSeed, rollLook } from './appearance';
 
 /** Bump when the save format changes incompatibly (and handle it in SaveManager). */
 export const SAVE_VERSION = 5;
@@ -57,9 +58,18 @@ export function addWorker(state: GameState): WorkerState {
     timer: 0,
     carrying: null,
   };
+  worker.look = newLook(state, worker.id);
   state.workers.push(worker);
   applyRoles(state);
   return worker;
+}
+
+/** A rolled look whose name nobody in the crew has yet (if the name list allows). */
+export function newLook(state: GameState, id: number) {
+  const taken = new Set(state.workers.map((w) => w.look?.name));
+  let look = rollLook(lookSeed(id, state.weather.seed));
+  for (let k = 1; k < 8 && taken.has(look.name); k++) look = { ...look, name: rollLook(lookSeed(id + k * 7919, state.weather.seed)).name };
+  return look;
 }
 
 // --- Plots ----------------------------------------------------------------------------

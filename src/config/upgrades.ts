@@ -52,7 +52,9 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'giantSaw', name: 'Crosscut Saw', desc: '+15% crew chopping speed', sheet: 'giant', ...B.giantSaw, effect: { type: 'giantSpeed', perLevel: B.giantSaw.perLevel } },
   { id: 'giantSharpen', name: 'Sharpening', desc: '+4% crit chance (x2 damage)', sheet: 'giant', ...B.giantSharpen, effect: { type: 'giantCrit', perLevel: B.giantSharpen.perLevel } },
   { id: 'giantCrew', name: 'Crew Size', desc: '+1 Giant crew slot', sheet: 'giant', ...B.giantCrew, effect: { type: 'giantCrew' } },
-  { id: 'addBed', name: 'Add a Bed', desc: '+1 bed in the house', sheet: 'workers', ...B.addBed, effect: { type: 'addBed' } },
+  // House sheet (opened from the House screen).
+  { id: 'addBed', name: 'Add a Bed', desc: '+1 bed in the house', sheet: 'house', ...B.addBed, effect: { type: 'addBed' } },
+  { id: 'cozyBeds', name: 'Cozy Beds', desc: 'Well rested: walk 5% faster', sheet: 'house', ...B.cozyBeds, effect: { type: 'workerSpeed', perLevel: B.cozyBeds.perLevel } },
   { id: 'workerSpeed', name: 'Worker Speed', desc: 'Walk faster', sheet: 'workers', ...B.workerSpeed, effect: { type: 'workerSpeed', perLevel: B.workerSpeed.perLevel } },
   { id: 'carryCapacity', name: 'Carry Capacity', desc: '+1 per trip', sheet: 'workers', ...B.carryCapacity, effect: { type: 'carryCapacity', perLevel: B.carryCapacity.perLevel } },
   { id: 'specialization', name: 'Specialization', desc: 'Assign worker roles', sheet: 'workers', ...B.specialization, effect: { type: 'unlockRoles' } },

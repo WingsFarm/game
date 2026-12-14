@@ -117,6 +117,21 @@ export interface WorkerState {
   carrying: { resource: string; amount: number } | null;
   /** Gear worn per slot (item ids from config/gear.ts; owned items live in meta.gear). */
   gear?: Partial<Record<'hat' | 'shirt' | 'boots' | 'tool', string>>;
+  /** Name and appearance, rolled once at hire (core/appearance.ts). Looks only. Absent in old saves until loaded. */
+  look?: WorkerLook;
+}
+
+/** Indices into the config/appearance.ts option lists, plus the seed they came from. */
+export interface WorkerLook {
+  seed: number;
+  name: string;
+  skin: number;
+  hair: number;
+  hairColor: number;
+  shirt: number;
+  /** Index into HATS (0 = no hat). */
+  hat: number;
+  hatColor: number;
 }
 
 /**

@@ -12,6 +12,7 @@ import { isBlocked, onTap } from '../render/ui/input';
 import { PROPS_ATLAS, useProps } from '../render/ui/skin';
 import { propImage, propTile } from '../render/views/BuildingShell';
 import { LogPileView } from '../render/views/LogPileView';
+import { OwnerView } from '../render/views/OwnerView';
 import { PLOT_LOGS_DX, PLOT_STAND_DX, PlotView } from '../render/views/PlotView';
 import { WorkerSpot } from '../render/views/WorkerView';
 import { COLORS, FOREST_ART } from '../render/visuals';
@@ -41,6 +42,8 @@ export class PlotsScene extends ScreenScene {
   private bedZones: Phaser.GameObjects.Zone[] = [];
   private pile!: LogPileView;
   private props = false;
+  private owner: OwnerView | null = null;
+  private ownerIdle = 0;
 
   constructor(private building: string) {
     super(building);
@@ -51,6 +54,8 @@ export class PlotsScene extends ScreenScene {
     this.beds = [];
     this.bedBuy = [];
     this.bedZones = [];
+    this.owner = null;
+    this.ownerIdle = 0;
     super.create();
   }
 
@@ -68,6 +73,8 @@ export class PlotsScene extends ScreenScene {
     this.scenery();
     const trees = treesFor(this.building);
     this.pile = new LogPileView(this, trees);
+
+    this.owner = new OwnerView(this, 0, 0, S, 5.1).setVisible(false);
 
     const buy = this.plotUpgrade();
     PLOT_SLOTS.forEach((s, i) => {
@@ -185,7 +192,7 @@ export class PlotsScene extends ScreenScene {
       let view = this.plotViews.get(plot.id);
       if (!view) {
         view = new PlotView(this, plot, {
-          tap: (id) => tapPlot(state, id),
+          tap: (id) => this.ownerTap(id, tapPlot(state, id)),
           open: (id) => this.game.events.emit('ui:plot', id),
           flyLogs: (x, y, frame, n) => this.flyLogs(x, y, frame, n),
         });
@@ -201,7 +208,39 @@ export class PlotsScene extends ScreenScene {
     }
     this.refreshBeds();
     this.pile.update(state);
+    this.updateOwner();
   }
+
+  /** A tap that chopped or replanted: the owner appears at that tree and swings. */
+  private ownerTap<T extends string | null>(plotId: number, result: T): T {
+    const o = this.owner;
+    const plot = this.ctx.state.plots.find((p) => p.id === plotId);
+    if (!o || !plot || !(result === 'chop' || result === 'crit' || result === 'fell' || result === 'replant')) return result;
+    const s = PLOT_SLOTS[plot.slot];
+    if (!o.visible) {
+      o.setVisible(true);
+      o.sprite?.setAlpha(0);
+      this.tweens.add({ targets: o.sprite, alpha: 1, duration: 120 });
+    }
+    // Right of the tree, facing it (workers stand on the left).
+    o.swingAt(s.x - PLOT_STAND_DX + 10, s.y, -1, result === 'replant' ? 'work' : 'chop', 0.7);
+    this.ownerIdle = 0;
+    return result;
+  }
+
+  private updateOwner() {
+    const o = this.owner;
+    if (!o?.visible) return;
+    const dt = Math.min(0.1, this.game.loop.delta / 1000);
+    o.update(dt);
+    if (o.acting) return;
+    this.ownerIdle += dt;
+    if (this.ownerIdle > 6 && o.sprite && !this.tweens.isTweening(o.sprite)) {
+      this.tweens.add({ targets: o.sprite, alpha: 0, duration: 300, onComplete: () => o.setVisible(false) });
+    }
+  }
+
+
 
   /** Planted beds are tilled soil; locked ones bare dirt with their price (only the next one buyable). */
   private refreshBeds() {

@@ -7,6 +7,7 @@ import { GameState, Phase, WorkerState } from '../../core/types';
 import { createVisual, VisualObject } from '../shapes';
 import { GEAR_BY_ID } from '../../config/gear';
 import { HOUSE_ATLAS, useHouseArt } from '../ui/skin';
+import { CHAR_ORIGIN_Y, CharAction, charAnimKey, charTexture, lookSpec, useChars } from '../characters';
 import { COLORS, TASK_ANIM, WORKER_HEIGHT, WorkerAction, workerAnim, workerLook, workerVisual } from '../visuals';
 
 /** Hat placement on the worker sprite (sprite px): height of the head top above the feet, forward shift. */
@@ -43,13 +44,19 @@ export class WorkerView {
   /** Worn hat (gear), drawn on the head. */
   private hat: Phaser.GameObjects.Image | null = null;
   private look: number;
+  /** Modular character texture (chars kit) in use, or '' with the old PixelLab sheet. */
+  private texKey = '';
+  private chars: boolean;
   private x = 0;
   private y = 0;
   private facing = 1;
 
   constructor(scene: Phaser.Scene, workerId: number, private scale = 1) {
     this.look = workerLook(workerId);
-    this.body = createVisual(scene, workerVisual(), 0, 0).setDepth(5).setScale(scale);
+    this.chars = useChars(scene);
+    this.body = this.chars
+      ? scene.add.sprite(0, 0, '__DEFAULT').setOrigin(0.5, CHAR_ORIGIN_Y).setDepth(5).setScale(scale)
+      : createVisual(scene, workerVisual(), 0, 0).setDepth(5).setScale(scale);
     this.marker = scene.add.rectangle(0, 0, 8 * scale, 2 * scale, GENERALIST_COLOR).setOrigin(0.5, 0).setDepth(5);
     this.item = scene.add.rectangle(0, 0, 4 * scale, 4 * scale, 0xffffff).setStrokeStyle(1, COLORS.outline).setDepth(6).setVisible(false);
     if (useHouseArt(scene)) this.hat = scene.add.image(0, 0, HOUSE_ATLAS.key, 'hat_common').setOrigin(0.5, 1).setScale(scale).setDepth(5.5).setVisible(false);
@@ -98,7 +105,16 @@ export class WorkerView {
   private animate(state: GameState, w: WorkerState, sprite: Phaser.GameObjects.Sprite, moving: boolean) {
     sprite.setFlipX(this.facing < 0);
     const action = moving ? (w.carrying ? 'carry' : 'walk') : actionFor(w);
-    const key = workerAnim(this.look, action);
+    let key = workerAnim(this.look, action);
+    if (this.chars && w.look) {
+      // Recompose when the role (tool) or a worn gear hat changes; cached per look.
+      const tex = charTexture(sprite.scene, lookSpec(w.look, w.role, !!w.gear?.hat));
+      if (tex !== this.texKey) {
+        this.texKey = tex;
+        sprite.setTexture(tex, 0);
+      }
+      key = charAnimKey(tex, (action === 'mine' ? 'work' : action) as CharAction);
+    }
     if (!sprite.scene.anims.exists(key)) return; // global animation (from the Aseprite tags)
     sprite.play({ key, repeat: -1 }, true); // true = keep going if already playing
     // Animation speed follows the stats so feet don't slide and swings match the work rate.

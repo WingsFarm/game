@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { BUILDINGS } from '../config/buildings';
+import { OwnerView } from '../render/views/OwnerView';
 import { GIANT_MAP, HOME_ID, MAP_BUILDINGS, MAP_GROUND_Y, MAP_SCALE } from '../config/layout';
 import { SCREEN } from '../config/screens';
 import { RESOURCE_BY_ID } from '../config/resources';
@@ -152,6 +153,8 @@ export class MapScene extends ScreenScene {
   private nextPuff = 0;
   private nextZ = 0;
   private light: Daylight = { night: 0, warm: 0, dusk: false };
+  /** The owner strolling the street (home at night). */
+  private owner: OwnerView | null = null;
 
   constructor() {
     super('map');
@@ -194,6 +197,25 @@ export class MapScene extends ScreenScene {
     this.fx = this.add.graphics().setDepth(6.5);
     this.flash = this.add.rectangle(0, this.viewTop(), SCREEN.width, SCREEN.view.h, 0xf4f0ff).setOrigin(0, 0).setDepth(9.5).setAlpha(0);
     this.buildCards();
+    const home = MAP_BUILDINGS[HOME_ID];
+    this.owner = new OwnerView(this, 120 + Math.random() * 120, ROAD_Y + 1, this.workerScale, 5.1).stroll(home.x + home.w + 6, SCREEN.width - 34);
+  }
+
+  /** Owner: strolls by day, walks into the house at night and comes back out at dawn. */
+  private updateOwner(dt: number) {
+    const o = this.owner;
+    if (!o) return;
+    const home = MAP_BUILDINGS[HOME_ID];
+    const door = home.x + home.w / 2;
+    const day = this.ctx.state.day.phase === 'day';
+    if (!day && o.visible) {
+      o.stroll(door, door);
+      o.walkTo(door);
+      if (o.sprite && Math.abs(o.sprite.x - door) < 2) o.setVisible(false);
+    } else if (day && !o.visible) {
+      o.setVisible(true).stroll(home.x + home.w + 6, SCREEN.width - 34);
+    }
+    o.update(dt);
   }
 
   // --- Sky ------------------------------------------------------------------------------------
@@ -418,6 +440,7 @@ export class MapScene extends ScreenScene {
     const dt = Math.min(0.1, this.game.loop.delta / 1000);
     this.light = daylight(state.day);
     const { night, warm } = this.light;
+    this.updateOwner(dt);
 
     // Sky, stars, sun, moon, clouds.
     const wx = state.weather;

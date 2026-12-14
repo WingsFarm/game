@@ -1,14 +1,19 @@
 import Phaser from 'phaser';
+import { HAIR_COLORS, HAIR_STYLES, HAT_COLORS, HATS, SHIRTS, SKIN_TONES } from '../config/appearance';
 import { BALANCE } from '../config/balance';
+import { BUILDINGS } from '../config/buildings';
 import { GEAR, GEAR_BY_ID, GearSlot, GIFTS, GiftDef, RARITIES, RARITY_BY_ID, SLOTS } from '../config/gear';
+import { HOME_ID } from '../config/layout';
+import { ROLE_BY_ID } from '../config/roles';
 import { DESIGN_VIEW_H, SCREEN } from '../config/screens';
 import { UPGRADE_BY_ID } from '../config/upgrades';
 import { bedsMaxed, buyGift, equip, GiftOutcome, hasFreeBed, itemBonusText, itemLevel, pityLeft, wearer } from '../core/gear';
 import { buyUpgrade, canBuy, getCost } from '../core/systems/upgradeSystem';
 import { Phase, WorkerState } from '../core/types';
+import { charAnimKey, charTexture, lookSpec, SLEEP_FRAME, useChars } from '../render/characters';
 import { daylight, mix } from '../render/daylight';
 import { createText } from '../render/text';
-import { makeButton } from '../render/ui/Button';
+import { Button, makeButton } from '../render/ui/Button';
 import { HOUSE_ATLAS, icon, nine, PAPER_TEXT, useArt, useHouseArt } from '../render/ui/skin';
 import { WorkerSpot } from '../render/views/WorkerView';
 import { COLORS } from '../render/visuals';
@@ -24,9 +29,13 @@ const BUNK_H = 46 * S;
 /** Mattress tops inside a bunk (art px from its top): upper and lower bunk. */
 const BED_DY = [11 * S, 35 * S];
 
-/** Short names for the crew, by worker id. */
-const NAMES = ['Abe', 'Bo', 'Cal', 'Dot', 'Eli', 'Fay', 'Gus', 'Hal', 'Ivy', 'Jo', 'Kit', 'Lou', 'Max', 'Nan', 'Oz', 'Pip'];
-export const workerName = (w: WorkerState) => NAMES[(w.id - 1) % NAMES.length] + (w.id > NAMES.length ? ` ${Math.ceil(w.id / NAMES.length)}` : '');
+/** A worker's name (rolled with its look; old saves fall back to its number). */
+export const workerName = (w: WorkerState) => w.look?.name ?? `Worker ${w.id}`;
+
+/** Who sleeps in which bed: the crew in hiring order. */
+const bedOf = (ws: WorkerState[], i: number) => ws[i];
+/** In bed: asleep at night, or resting at home when idle. */
+const inBed = (w: WorkerState) => w.phase === Phase.SLEEPING || (w.at === HOME_ID && w.phase === Phase.IDLE);
 
 /** Where bed i sits: bunk 0-2 on the ground floor, 3-5 in the loft; even = lower bunk. */
 function bedSpot(i: number) {
@@ -36,19 +45,34 @@ function bedSpot(i: number) {
   return { bunk, x, top, y: top + BED_DY[i % 2 === 0 ? 1 : 0] };
 }
 
+type BedView = {
+  mattress: Phaser.GameObjects.GameObject;
+  /** The worker's own head on the pillow (their composed look), or the generic sleeper art. */
+  head: Phaser.GameObjects.Image | null;
+  /** Dashed outline + "+" for a bed not bought yet. */
+  ghost: Phaser.GameObjects.Graphics;
+  label: ReturnType<typeof createText>;
+  zzz: number;
+};
+
 /**
- * The crew's house, side view: bunk beds on two floors (beds cap how many workers can be hired),
- * a wardrobe (gift boxes) and a stove. Tap a bed: its worker's gear, a free bed (hire), or the next
- * bed to buy. Workers asleep at night show in their beds.
+ * The crew's house, side view cutaway: bunk beds on two floors (beds cap how many workers can be
+ * hired), a wardrobe (gift boxes) and a stove. Each worker has a bed; they lie in it asleep at night
+ * or resting when idle at home. The next bed to buy shows "+ Add bed" with its price. Tap a worker's
+ * bed: name, role, look and gear. Upgrades (beds, Cozy Beds) open in the standard bottom sheet.
  */
 export class HouseScene extends ScreenScene {
   private art = false;
   private kit = false;
-  private beds: { mattress: Phaser.GameObjects.GameObject; sleeper: Phaser.GameObjects.Image | null; plus: Phaser.GameObjects.GameObject }[] = [];
+  private chars = false;
+  private beds: BedView[] = [];
   private bunks: Phaser.GameObjects.Image[] = [];
   private panes: Phaser.GameObjects.Image[] = [];
   private stoveGlow: Phaser.GameObjects.Arc | null = null;
   private headerText!: ReturnType<typeof createText>;
+  private subText!: ReturnType<typeof createText>;
+  private addBed: Button | null = null;
+  private addBedKey = '';
   private modal: Phaser.GameObjects.GameObject[] = [];
   private modalKey = '';
   private modalRender: (() => void) | null = null;
@@ -60,6 +84,7 @@ export class HouseScene extends ScreenScene {
   protected build() {
     this.art = useArt(this);
     this.kit = useHouseArt(this);
+    this.chars = useChars(this);
     this.beds = [];
     this.bunks = [];
     this.panes = [];
@@ -67,6 +92,8 @@ export class HouseScene extends ScreenScene {
     this.modalKey = '';
     this.modalRender = null;
     this.stoveGlow = null;
+    this.addBed = null;
+    this.addBedKey = '';
     this.cameras.main.setBackgroundColor(0x4b261d);
     this.buildRoom();
     this.buildBeds();
@@ -108,23 +135,22 @@ export class HouseScene extends ScreenScene {
     roof.fillStyle(0xa8703c, 1).fillRect(W / 2 - 4, ridge + 2, 2, 144 - ridge).fillRect(96, 140, W - 192, 2);
     this.add.tileSprite(0, LOFT_Y, W / S, 6, HOUSE_ATLAS.key, 'house_beam').setOrigin(0, 0).setScale(S).setDepth(1);
     this.add.tileSprite(0, FLOOR_Y, W / S, (H - FLOOR_Y) / S, HOUSE_ATLAS.key, 'house_floor').setOrigin(0, 0).setScale(S);
-    // Loft: window, picture, shelf. Ground floor: window, wardrobe, stove, rug.
+    // Loft: window, picture, shelf, ladder. Ground floor: window, wardrobe, stove, rug.
     for (const [x, y] of [[22, 150], [22, 300]] as [number, number][]) {
       this.img(x, y, 'house_window');
       this.panes.push(this.img(x + 2 * S, y + 2 * S, 'house_panes').setDepth(0.5));
     }
     this.img(76, 160, 'house_picture');
     this.img(70, 222, 'house_shelf');
+    this.add.tileSprite(124, FLOOR_Y, 10, (FLOOR_Y - LOFT_Y + 6) / S, HOUSE_ATLAS.key, 'house_ladder').setOrigin(0, 1).setScale(S).setDepth(1.2);
     const wardrobe = this.img(16, FLOOR_Y, 'house_wardrobe', 0, 1).setDepth(2);
-    const stove = this.img(84, FLOOR_Y, 'house_stove', 0, 1).setDepth(2);
-    this.stoveGlow = this.add.circle(84 + 11 * S, FLOOR_Y - 10 * S, 18, 0xffa040).setDepth(1.5).setAlpha(0);
+    const stove = this.img(72, FLOOR_Y, 'house_stove', 0, 1).setDepth(2);
+    this.stoveGlow = this.add.circle(72 + 11 * S, FLOOR_Y - 10 * S, 18, 0xffa040).setDepth(1.5).setAlpha(0);
     this.img(150, FLOOR_Y + 8, 'house_rug', 0, 0).setDepth(1);
     // The wardrobe holds the gift boxes.
     wardrobe.setInteractive({ useHandCursor: true }).on('pointerup', () => this.openGifts());
     stove.setInteractive().on('pointerup', () => {});
     createText(this, 42, FLOOR_Y + 14, 'Gifts', '#f3e2bd', 8).setOrigin(0.5, 0).setDepth(3);
-    createText(this, W / 2, FLOOR_Y + 40, 'Tap a bed to dress its worker', '#f3e2bd', 8).setOrigin(0.5, 0).setDepth(3);
-    createText(this, W / 2, FLOOR_Y + 54, 'Tap the wardrobe for gift boxes', '#f3e2bd', 8).setOrigin(0.5, 0).setDepth(3);
   }
 
   private buildBeds() {
@@ -138,41 +164,72 @@ export class HouseScene extends ScreenScene {
       const mattress = this.kit
         ? this.img(x + 3 * S, y, 'house_mattress').setDepth(3)
         : this.add.rectangle(x + 3 * S, y, 26 * S, 6 * S, 0xc4413a).setOrigin(0, 0).setDepth(3);
-      const sleeper = this.kit ? this.img(x + 3 * S, y - 3 * S, 'house_sleeper').setDepth(4).setVisible(false) : null;
-      const plus = createText(this, x + BUNK_W / 2, y + 4, '+ bed', '#efc65a', 8).setOrigin(0.5, 0.5).setDepth(4);
+      // Head on the pillow: the sleep frame's head box (cell x 8..15, y 16..23) centered on the pillow.
+      const head = this.chars || this.kit ? this.add.image(x + 3 * S + 6 * S, y + 2 * S, HOUSE_ATLAS.key).setScale(S).setDepth(3.5).setVisible(false) : null;
+      if (head && this.chars) head.setOrigin(12 / 32, 22 / 32);
+      const ghost = this.add.graphics().setDepth(3.2);
+      // Empty bed not bought yet: dashed outline where the mattress goes.
+      ghost.lineStyle(1, 0xefc65a, 0.8);
+      for (let dx = 0; dx < 26 * S; dx += 6) {
+        ghost.lineBetween(x + 3 * S + dx, y, x + 3 * S + Math.min(dx + 3, 26 * S), y);
+        ghost.lineBetween(x + 3 * S + dx, y + 6 * S, x + 3 * S + Math.min(dx + 3, 26 * S), y + 6 * S);
+      }
+      const label = createText(this, x + BUNK_W / 2, y - 7, '', '#f3e2bd', 8).setOrigin(0.5, 0.5).setDepth(4);
       // Tap zone over the bed.
       this.add.zone(x, y - 14, BUNK_W, 30).setOrigin(0, 0).setDepth(6).setInteractive({ useHandCursor: true }).on('pointerup', () => this.tapBed(i));
-      this.beds.push({ mattress, sleeper, plus });
+      this.beds.push({ mattress, head, ghost, label, zzz: Math.random() * 2 });
     }
   }
 
   private buildHeader() {
     const art = this.art;
     const top = this.viewTop();
-    if (art) nine(this, 6, top + 6, W - 12, 34, 'ui_panel_popup').setDepth(10);
-    else this.add.rectangle(6, top + 6, W - 12, 34, COLORS.uiChip).setOrigin(0, 0).setDepth(10);
+    if (art) nine(this, 6, top + 6, W - 12, 46, 'ui_panel_popup').setDepth(10);
+    else this.add.rectangle(6, top + 6, W - 12, 46, COLORS.uiChip).setOrigin(0, 0).setDepth(10);
+    const depth = (b: Button) => b.objects.forEach((o) => (o as unknown as Phaser.GameObjects.Components.Depth).setDepth(11));
     // Back to the Base street (the HUD's building title bar only covers BUILDING_ORDER screens).
-    const base = makeButton(this, 12, top + 12, 54, 22, 'Base', () => this.game.events.emit('ui:goto', 'map'), { style: 'secondary', icon: 'icon_nav_map', iconPos: 'left', textSize: 8 });
-    base.objects.forEach((o) => (o as unknown as Phaser.GameObjects.Components.Depth).setDepth(11));
-    this.headerText = createText(this, 76, top + 23, '', art ? PAPER_TEXT.title : '#ffffff').setOrigin(0, 0.5).setDepth(11);
-    const crew = makeButton(this, W - 76, top + 12, 64, 22, 'Crew', () => this.game.events.emit('ui:goto', 'workers'), { style: 'secondary', textSize: 8 });
-    crew.objects.forEach((o) => (o as unknown as Phaser.GameObjects.Components.Depth).setDepth(11));
+    depth(makeButton(this, 12, top + 12, 54, 22, 'Base', () => this.game.events.emit('ui:goto', 'map'), { style: 'secondary', icon: 'icon_nav_map', iconPos: 'left', textSize: 8 }));
+    this.headerText = createText(this, 76, top + 18, '', art ? PAPER_TEXT.title : '#ffffff').setOrigin(0, 0.5).setDepth(11);
+    this.subText = createText(this, 76, top + 32, '', art ? PAPER_TEXT.body : COLORS.muted, 8).setOrigin(0, 0.5).setDepth(11);
+    depth(makeButton(this, W - 98, top + 12, 86, 22, 'Upgrades', () => this.game.events.emit('ui:upgrades', 'house'), { style: 'primary', icon: 'icon_upgrade', iconPos: 'left', textSize: 8 }));
   }
 
   // --- Per frame ----------------------------------------------------------------------------------
 
   protected refresh() {
     const s = this.ctx.state;
-    const beds = s.house.beds;
-    this.headerText.setText(`Beds ${Math.min(beds, BALANCE.house.maxBeds)}/${BALANCE.house.maxBeds}   Crew ${s.workers.length}`);
-    this.bunks.forEach((b, k) => b.setAlpha(beds > k * 2 ? 1 : 0.28));
+    const beds = Math.min(s.house.beds, BALANCE.house.maxBeds);
+    const crew = s.workers;
+    const resting = crew.filter(inBed).length;
+    this.headerText.setText(`Crew ${crew.length}   Beds ${beds}/${BALANCE.house.maxBeds}`);
+    this.subText.setText(resting ? `${resting} in bed  ·  tap a bed to meet the worker` : 'Tap a bed to meet the worker');
+    // A bunk shows once one of its beds is bought (or is the next to buy).
+    this.bunks.forEach((b, k) => b.setAlpha(beds > k * 2 ? 1 : beds === k * 2 && !bedsMaxed(s) ? 0.45 : 0.18));
+    const dt = Math.min(0.1, this.game.loop.delta / 1000);
     this.beds.forEach((bed, i) => {
       const owned = i < beds;
-      const w = s.workers[i];
+      const w = owned ? bedOf(crew, i) : undefined;
+      const lying = !!w && inBed(w);
       (bed.mattress as unknown as Phaser.GameObjects.Components.Visible).setVisible(owned);
-      bed.sleeper?.setVisible(owned && !!w && w.phase === Phase.SLEEPING);
-      (bed.plus as unknown as Phaser.GameObjects.Components.Visible).setVisible(i === beds && !bedsMaxed(s));
+      bed.ghost.setVisible(!owned && i === beds && !bedsMaxed(s));
+      if (bed.head) {
+        bed.head.setVisible(lying);
+        if (lying && w) {
+          if (this.chars && w.look) bed.head.setTexture(charTexture(this, lookSpec(w.look, w.role, true)), SLEEP_FRAME);
+          else bed.head.setTexture(HOUSE_ATLAS.key, 'house_sleeper').setOrigin(0, 1 / 3);
+        }
+      }
+      // Label: free beds say so; workers away say where.
+      bed.label.setText(owned && !w ? 'Free bed' : '').setColor('#efc65a');
+      if (lying && w?.phase === Phase.SLEEPING) {
+        bed.zzz -= dt;
+        if (bed.zzz <= 0) {
+          bed.zzz = 1.6 + Math.random();
+          this.floatZ(bedSpot(i).x + 26, bedSpot(i).y - 4);
+        }
+      }
     });
+    this.refreshAddBed();
     // Light: panes follow the sky, the stove glows at night.
     const l = daylight(s.day);
     const pane = mix(mix(0x8cc8ee, 0x2a3466, l.night), 0xffb070, l.warm * 0.6);
@@ -180,7 +237,7 @@ export class HouseScene extends ScreenScene {
     this.stoveGlow?.setAlpha(0.12 + l.night * 0.25 + Math.sin(this.time.now / 300) * 0.03);
     // Re-render an open popup when what it shows changes.
     if (this.modalRender) {
-      const key = JSON.stringify([s.meta.diamonds, s.meta.gear, s.meta.gifts, s.workers.map((w) => w.gear), s.coins >= 0 ? Math.floor(s.coins / 10) : 0]);
+      const key = JSON.stringify([s.meta.diamonds, s.meta.gear, s.meta.gifts, s.workers.map((w) => [w.gear, w.role, w.phase, w.at]), s.coins >= 0 ? Math.floor(s.coins / 10) : 0]);
       if (key !== this.modalKey && !this.input.activePointer.isDown) {
         this.modalKey = key;
         this.modalRender();
@@ -188,12 +245,38 @@ export class HouseScene extends ScreenScene {
     }
   }
 
+  /** "+ Add bed  <cost>" over the next bed to buy (rebuilt when the bed, price or affordability changes). */
+  private refreshAddBed() {
+    const s = this.ctx.state;
+    const def = UPGRADE_BY_ID.addBed;
+    const i = s.house.beds;
+    const key = bedsMaxed(s) || !def ? 'none' : `${i}:${getCost(s, def)}:${canBuy(s, def)}`;
+    if (key === this.addBedKey) return;
+    this.addBedKey = key;
+    this.addBed?.destroy();
+    this.addBed = null;
+    if (key === 'none') return;
+    const { x, y } = bedSpot(i);
+    this.addBed = makeButton(this, x - 8, y - 6, BUNK_W + 16, 20, `+Bed ${getCost(s, def)}`, () => this.showOffer('Add a bed', 'One more bed: room for one more worker.', 'addBed'), {
+      style: canBuy(s, def) ? 'primary' : 'secondary',
+      icon: 'icon_coins',
+      iconPos: 'left',
+      textSize: 8,
+    });
+    this.addBed.objects.forEach((o) => (o as unknown as Phaser.GameObjects.Components.Depth).setDepth(7));
+  }
+
+  private floatZ(x: number, y: number) {
+    const z = createText(this, x, y, 'z', '#f3e2bd', 8).setDepth(4.5);
+    this.tweens.add({ targets: z, x: x + 8, y: y - 18, alpha: 0, duration: 1600, ease: 'Sine.easeOut', onComplete: () => z.destroy() });
+  }
+
   // --- Taps ---------------------------------------------------------------------------------------
 
   private tapBed(i: number) {
     if (this.modal.length) return;
     const s = this.ctx.state;
-    if (i < s.workers.length) return this.showGear(s.workers[i].id);
+    if (i < s.workers.length && i < s.house.beds) return this.showWorker(s.workers[i].id);
     if (i < s.house.beds) return this.showOffer('Free bed', 'Hire a worker to sleep here.', 'hireWorker');
     if (i === s.house.beds && !bedsMaxed(s)) return this.showOffer('Add a bed', 'One more bed: room for one more worker.', 'addBed');
   }
@@ -219,6 +302,56 @@ export class HouseScene extends ScreenScene {
     });
   }
 
+  // --- Worker card --------------------------------------------------------------------------------
+
+  /** Name, role, look and what they're up to, with their character big; Gear opens the gear list. */
+  private showWorker(workerId: number) {
+    this.openModal(300, () => {
+      const s = this.ctx.state;
+      const w = s.workers.find((x) => x.id === workerId);
+      if (!w) return this.closeModal();
+      const p = this.panel(300, 196);
+      // Portrait: their character on a little paper stage, idle.
+      this.m(this.add.rectangle(p.x + 12, p.y + 14, 104, 116, 0x000000, 0.06).setOrigin(0, 0).setStrokeStyle(1, 0xae8a71));
+      if (this.chars && w.look) {
+        const tex = charTexture(this, lookSpec(w.look, w.role, false));
+        const spr = this.m(this.add.sprite(p.x + 66, p.y + 124, tex, 0).setOrigin(0.5, 30 / 32).setScale(4));
+        spr.play(charAnimKey(tex, 'idle'));
+      }
+      const role = w.role ? ROLE_BY_ID[w.role]?.name ?? w.role : 'Generalist';
+      const tx = p.x + 128;
+      this.mText(tx, p.y + 22, workerName(w), 'title', undefined, 0);
+      this.mText(tx, p.y + 40, role, 'highlight', 8, 0);
+      this.mText(tx, p.y + 56, this.statusText(w), 'body', 8, 0);
+      if (w.look) {
+        const l = w.look;
+        const hat = HATS[l.hat] ?? 'none';
+        const lines = [
+          `${SKIN_TONES[l.skin]?.id ?? ''} skin`,
+          `${HAIR_COLORS[l.hairColor]?.name ?? ''} ${HAIR_STYLES[l.hair] === 'beard' ? 'hair, beard' : `${HAIR_STYLES[l.hair]} hair`}`,
+          `${SHIRTS[l.shirt]?.name ?? ''} shirt`,
+          hat === 'none' ? 'no hat' : hat === 'hardhat' ? 'hard hat' : `${HAT_COLORS[l.hatColor]?.id ?? ''} ${hat}`,
+        ];
+        lines.forEach((t, k) => this.mText(tx, p.y + 76 + k * 12, t, 'body', 8, 0));
+      }
+      const worn = SLOTS.filter((sl) => w.gear?.[sl.id]).length;
+      this.mText(tx, p.y + 128, `Gear ${worn}/${SLOTS.length}`, 'body', 8, 0);
+      this.mButton(p.x + 14, p.y + p.h - 32, 120, 'Gear', () => this.showGear(w.id), 'secondary');
+      this.mButton(p.x + p.w - 134, p.y + p.h - 32, 120, 'Close', () => this.closeModal(), 'primary');
+    });
+  }
+
+  private statusText(w: WorkerState) {
+    if (w.phase === Phase.SLEEPING) return 'Asleep in bed';
+    if (w.phase === Phase.HOMEWARD) return 'Heading home';
+    if (inBed(w)) return 'Resting in bed';
+    if (w.carrying) return 'Carrying goods';
+    const at = w.at ? BUILDINGS[w.at]?.name ?? (w.at === 'giant' ? 'Giant Tree' : w.at) : null;
+    if (w.phase === Phase.IDLE) return at ? `Waiting: ${at}` : 'Waiting';
+    return at ? `Working: ${at}` : 'On the road';
+  }
+
+
   // --- Gear ---------------------------------------------------------------------------------------
 
   private showGear(workerId: number, pick: GearSlot | null = null) {
@@ -242,7 +375,7 @@ export class HouseScene extends ScreenScene {
         const owned = GEAR.filter((g) => g.slot === slot.id && itemLevel(s, g.id) > 0).length;
         this.mButton(p.x + p.w - 86, y + 10, 70, owned ? 'Change' : 'None yet', () => this.showGear(workerId, slot.id), 'secondary', undefined, owned > 0);
       });
-      this.mButton(p.cx - 50, p.y + p.h - 30, 100, 'Done', () => this.closeModal(), 'primary');
+      this.mButton(p.cx - 50, p.y + p.h - 30, 100, 'Back', () => this.showWorker(workerId), 'primary');
     });
   }
 

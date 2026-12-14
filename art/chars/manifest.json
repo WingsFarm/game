@@ -1,0 +1,19 @@
+[
+  {"name": "char_body", "group": "char", "desc": "Body strip: legs, boots, shirt (blue template), arms, bare head (skin template)"},
+  {"name": "char_hands", "group": "char", "desc": "Front hand strip (skin template), drawn over the tool so it grips the handle"},
+  {"name": "char_plaid", "group": "char", "desc": "Plaid checks on the shirt (owner flannel), shirt template"},
+  {"name": "char_hair_short", "group": "char", "desc": "Hair: short crop (wood ramp template)"},
+  {"name": "char_hair_shaggy", "group": "char", "desc": "Hair: shaggy mop with a fringe (wood ramp template)"},
+  {"name": "char_hair_ponytail", "group": "char", "desc": "Hair: ponytail with a red tie (wood ramp template)"},
+  {"name": "char_hair_curly", "group": "char", "desc": "Hair: big curls (wood ramp template)"},
+  {"name": "char_hair_beard", "group": "char", "desc": "Hair: short hair and a full beard (wood ramp template)"},
+  {"name": "char_hat_cap", "group": "char", "desc": "Hat: Cap with a front brim (gray template)"},
+  {"name": "char_hat_beanie", "group": "char", "desc": "Hat: Knit beanie with a pompom (gray template)"},
+  {"name": "char_hat_hardhat", "group": "char", "desc": "Hat: Hard hat (fixed yellow)"},
+  {"name": "char_hat_felt", "group": "char", "desc": "Hat: Owner's felt hat with a red band (fixed)"},
+  {"name": "char_tool_axe", "group": "char", "desc": "Tool: Axe (lumberjack, owner)"},
+  {"name": "char_tool_hammer", "group": "char", "desc": "Tool: Hammer (generalist)"},
+  {"name": "char_tool_saw", "group": "char", "desc": "Tool: Crosscut saw (giant crew)"},
+  {"name": "char_tool_sapling", "group": "char", "desc": "Tool: Sapling in a root ball (planter)"},
+  {"name": "char_tool_sack", "group": "char", "desc": "Tool: Sack at the hip (hauler)"}
+]

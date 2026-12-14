@@ -344,6 +344,8 @@ export const BALANCE = {
     orderSlots: { cost: 300, costScale: 2.5, maxLevel: 3, perLevel: 1 },
     hireWorker: { cost: 15, costScale: 1.6, maxLevel: 40 },
     addBed: { cost: 40, costScale: 1.75, maxLevel: 10 },
+    /** House: rested crew walk a little faster (+5% per level). */
+    cozyBeds: { cost: 60, costScale: 1.8, maxLevel: 8, perLevel: 0.05 },
     // Giant Tree branch.
     giantAxe: { cost: 25, costScale: 1.55, maxLevel: 40, perLevel: 0.25 },
     giantSaw: { cost: 60, costScale: 1.65, maxLevel: 25, perLevel: 0.15 },

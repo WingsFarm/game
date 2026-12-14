@@ -4,7 +4,7 @@ import { STATION_TYPES } from '../config/stations';
 import { BALANCE } from '../config/balance';
 import { PLOT_SLOTS } from '../config/layout';
 import { TREES } from '../config/trees';
-import { applyRoles, createInitialState, SAVE_VERSION } from '../core/GameState';
+import { applyRoles, createInitialState, newLook, SAVE_VERSION } from '../core/GameState';
 import { GameState, Phase } from '../core/types';
 import { StorageAdapter } from './StorageAdapter';
 
@@ -116,6 +116,8 @@ function migrate(saved: Partial<GameState>): GameState {
   for (let lvl = state.upgrades.addPlot ?? 0; lvl > plotDef.maxLevel; lvl--) state.coins += Math.ceil(plotDef.cost * plotDef.costScale ** (lvl - 1));
   if ((state.upgrades.addPlot ?? 0) > plotDef.maxLevel) state.upgrades.addPlot = plotDef.maxLevel;
   const plotIds = new Set(state.plots.map((p) => p.id));
+  // Workers from before looks existed get one now (saved from then on).
+  for (const w of state.workers) w.look ??= newLook(state, w.id);
   for (const w of state.workers) {
     const t = w.task;
     const plotId = t?.plotId ?? (t?.from?.kind === 'plot' ? t.from.id : undefined);

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { OwnerView } from '../render/views/OwnerView';
 import { BALANCE } from '../config/balance';
 import { GIANT_BY_ID, GiantDef } from '../config/giantTrees';
 import { RECIPE_BY_ID } from '../config/recipes';
@@ -25,6 +26,8 @@ const GROUND = 476;
 const TREE_X = 180;
 const SKY_BANDS = 10;
 /** Where crew workers stand around the trunk. */
+/** The owner stands left of every crew spot. */
+const OWNER_X = 46;
 const CREW_X = [124, 236, 100, 260, 76, 284, 148, 212];
 /** Falling leaf color per giant. */
 const LEAF: Record<string, number> = { oak: 0x6aa84f, birch: 0xa3c55a, cherry: 0xf7cab0, maple: 0xcd6726, bolt: 0xbec0c6, slime: 0xa3c55a };
@@ -47,6 +50,8 @@ const fmtTime = (s: number) => {
 export class GiantScene extends ScreenScene {
   private art = false;
   private kit = false;
+  /** The owner, left of the crew: swings with every tap, cheers when the giant falls. */
+  private owner: OwnerView | null = null;
   private bands: Phaser.GameObjects.Rectangle[] = [];
   private tree!: Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle;
   private damage: Phaser.GameObjects.Image | null = null;
@@ -85,6 +90,7 @@ export class GiantScene extends ScreenScene {
     this.lastHp = this.ctx.state.giant.hp;
     this.buildBackdrop();
     this.buildTree();
+    this.owner = new OwnerView(this, OWNER_X, GROUND + 14, this.workerScale, 5.1);
     this.buildCards();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       // Analytics: damage dealt while this screen was open, by source.
@@ -174,6 +180,7 @@ export class GiantScene extends ScreenScene {
     const hit = tapGiant(s);
     if (!hit) return;
     this.session.tap += hit.amount;
+    this.owner?.swingAt(OWNER_X, GROUND + 14, 1, 'chop', 0.6);
     this.lastHp = s.giant.hp;
     const wp = this.cameras.main.getWorldPoint(p.x, p.y);
     this.floatNumber(wp.x, wp.y, hit.amount, hit.crit);
@@ -210,6 +217,7 @@ export class GiantScene extends ScreenScene {
     const l = daylight(s.day);
     this.bands.forEach((b, i) => b.setFillStyle(skyBand(Math.round((i / (SKY_BANDS - 1)) * 11), 12, l)));
 
+    this.owner?.update(dt);
     if (s.giant.celebrate && !this.falling) return this.fall(s.giant.celebrate);
     if (this.falling) return;
     const g = currentGiant(s);
@@ -312,6 +320,7 @@ export class GiantScene extends ScreenScene {
   /** TIMBER: the felled giant tips over, dust, then the celebration card; the next one grows in. */
   private fall(id: string) {
     this.falling = true;
+    this.owner?.cheer(5);
     const g = GIANT_BY_ID[id];
     this.damage?.setVisible(false);
     if (!(this.tree instanceof Phaser.GameObjects.Image)) return this.celebrate(g);
