@@ -4,7 +4,7 @@ import { GROWN, STUMP, TREES } from '../config/trees';
 import { count } from './counters';
 import { findStation } from './GameState';
 import { critChance, critMult, tapPower } from './modifiers';
-import { chopMult } from './stats';
+import { chopMult, tutorialGrowth } from './stats';
 import { productionBlocked } from './storage';
 import { instantHaul } from './systems/logistics';
 import { fetchOneBatch, stationStatus, workStation } from './systems/stationSystem';
@@ -18,7 +18,7 @@ import { GameState } from './types';
 export type PlotTap = 'chop' | 'crit' | 'fell' | 'haul' | 'replant' | 'grow' | 'full' | null;
 
 /** Seconds of growth one tap skips (Strong Arms raises it). */
-export const growPerTap = (state: GameState) => BALANCE.click.grow * tapPower(state);
+export const growPerTap = (state: GameState) => BALANCE.click.grow * tapPower(state) * tutorialGrowth(state);
 
 /**
  * Player taps — the early-game way to run every stage before workers take over.

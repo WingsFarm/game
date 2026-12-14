@@ -27,6 +27,8 @@ export const carryCapacity = (s: GameState) => BALANCE.worker.capacity + sumEffe
 export const cartCapacity = (s: GameState) => Math.round(BALANCE.cart.capacity + sumEffect(s, (e) => e.type === 'cartSize'));
 
 export const growthMult = (s: GameState) => 1 + sumEffect(s, (e) => e.type === 'growthSpeed');
+/** Extra regrow speed while the first-time tutorial runs (trees and watering taps only, not stats shown). */
+export const tutorialGrowth = (s: GameState) => (s.meta.tutorial.done ? 1 : BALANCE.tutorial.growth);
 
 export const buildingSpeedMult = (s: GameState, building: string) =>
   1 + sumEffect(s, (e) => e.type === 'buildingSpeed' && e.building === building);

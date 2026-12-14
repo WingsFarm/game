@@ -67,6 +67,15 @@ export const BALANCE = {
     plots: [{ tree: 'pine', stage: 2 }],
   },
 
+  /** First-time tutorial (core/tutorial.ts). */
+  tutorial: {
+    /**
+     * Trees regrow this many times faster (growth and watering taps) while the tutorial runs, so the
+     * player chops instead of waiting. Normal speed from the moment it ends or is skipped.
+     */
+    growth: 4,
+  },
+
   /** What one player tap does. */
   click: {
     /**

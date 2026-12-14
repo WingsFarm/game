@@ -1,10 +1,10 @@
 import { GROWN, STUMP, TREES } from '../../config/trees';
-import { growthMult } from '../stats';
+import { growthMult, tutorialGrowth } from '../stats';
 import { GameState, PlotState } from '../types';
 import { isTreeLocked } from '../unlocks';
 
 export function updateTrees(state: GameState, dt: number) {
-  const mult = growthMult(state);
+  const mult = growthMult(state) * tutorialGrowth(state);
   for (const plot of state.plots) growPlot(plot, dt * mult);
 }
 

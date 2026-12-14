@@ -18,6 +18,7 @@ import { createText, UIText } from '../render/text';
 import { Button, makeButton } from '../render/ui/Button';
 import { nine, PAPER_TEXT, useArt } from '../render/ui/skin';
 import { COLORS } from '../render/visuals';
+import { WelcomeIntro } from './tutorial/WelcomeIntro';
 
 const W = SCREEN.width;
 const DIM = 0x0b0710;
@@ -220,6 +221,10 @@ export class TutorialScene extends Phaser.Scene {
   private pendingTips: Tip[] = [];
   /** No new tip before this (scene time). */
   private tipFree = 0;
+  /** The welcome intro, while it shows (before step 1 of a fresh or restarted tutorial). */
+  private intro: WelcomeIntro | null = null;
+  /** Shown for this run of the tutorial: cleared once step 1 has started (a restart shows it again). */
+  private introShown = false;
   /** What it shows right now (dev tools and the test bot read this). */
   current: { step: string; target: string | null; rect: Rect | null; text: string; passive: boolean } | null = null;
 
@@ -242,6 +247,8 @@ export class TutorialScene extends Phaser.Scene {
     this.bubbleKey = '';
     this.tip = null;
     this.pendingTips = [];
+    this.intro = null;
+    this.introShown = false;
     makeHandTexture(this);
     // Four panels around the hole: they catch every tap outside the target.
     // The Settings gear (top bar, right) stays tappable: the panels let taps there through.
@@ -274,8 +281,9 @@ export class TutorialScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, off);
   }
 
-  update() {
+  update(_time: number, deltaMs: number) {
     const s = this.ctx.state;
+    if (this.intro) return this.intro.update(deltaMs / 1000);
     const getView = this.registry.get('tutorialView') as (() => TutorialView) | undefined;
     if (!getView || this.scene.isActive('Settings')) return this.hideAll();
     const v = getView();
@@ -283,7 +291,15 @@ export class TutorialScene extends Phaser.Scene {
     this.tip = null;
     this.tipFree = this.time.now + 4000;
     this.pendingTips = [];
+    // Before step 1 starts (fresh save, or restarted from Settings): the welcome intro first.
+    if (!this.introShown && s.meta.tutorial.step === 0 && s.meta.tutorial.started < 0) {
+      this.introShown = true;
+      this.hideAll();
+      this.intro = new WelcomeIntro(this, 40, () => (this.intro = null));
+      return;
+    }
     updateTutorial(s, v, Date.now());
+    if (s.meta.tutorial.started >= 0) this.introShown = false;
     const step = currentTutorialStep(s);
     if (!step) return this.hideAll();
     if (s.meta.tutorial.step !== this.lastStep) {
