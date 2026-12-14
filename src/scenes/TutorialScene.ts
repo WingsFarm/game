@@ -7,9 +7,11 @@ import { GROWN } from '../config/trees';
 import { onGameEvent } from '../core/events';
 import { goalText } from '../core/goals';
 import { sellableNow } from '../core/systems/truckSystem';
-import { sellPrice } from '../core/prices';
+import { stockOf } from '../core/storage';
+import { getCost, isMaxed } from '../core/systems/upgradeSystem';
 import {
-  cartHasLogs, currentTutorialStep, finalTutorialStep, skipTutorial, takeHint, TUTORIAL_STEPS, TUTORIAL_TIPS, tutorialActive, tutorialPrice, TutorialView, updateTutorial,
+  ackTutorialStep, BUILD_STEPS, cartHasLogs, currentTutorialStep, hasStation, skipTutorial, takeHint, TUTORIAL_STEPS, TUTORIAL_TIPS, tutorialActive, tutorialPrice,
+  TutorialView, updateTutorial,
 } from '../core/tutorial';
 import { GameContext, getContext } from '../GameContext';
 import { anchor, anchorRect, Rect } from '../render/anchors';
@@ -31,8 +33,6 @@ const BUBBLE_W = 210;
 /** Room left of the bubble for the owner standing beside it. */
 const OWNER_W = 30;
 const GOLD = 0xffd54a;
-/** Saving up: sell every this many logs. */
-const SELL_BATCH = 6;
 
 /**
  * What the overlay shows: the target to spotlight (an anchor id, 'view' = the whole screen area,
@@ -53,84 +53,97 @@ const SCREEN_NAMES: Record<string, string> = { city: 'Village', tasks: 'Tasks' }
 /** Getting to a screen first: Base street buildings, or a nav tab. Null when already there. */
 function hop(screen: string, v: TutorialView, why?: string): Guide | null {
   if (v.screen === screen) return null;
-  if (SCREEN_NAMES[screen]) return { target: `nav:${screen}`, text: `Tap ${SCREEN_NAMES[screen]}.` };
+  if (SCREEN_NAMES[screen]) return { target: `nav:${screen}`, text: why ?? `Tap ${SCREEN_NAMES[screen]}.` };
   if (v.screen === 'map') return { target: `map:${screen}`, text: why ?? `Tap the ${BUILDINGS[screen]?.name ?? screen}.` };
-  return { target: 'nav:map', text: 'Back to Base first.' };
+  return { target: 'nav:map', text: 'Back to Base.' };
 }
 
-/** Warehouse > Sell > SELL on Pine Logs. */
-function sellLogs(v: TutorialView, s: GameContext['state'], line: string): Guide {
-  const go = hop('warehouse', v, 'Your logs are in the Warehouse. Tap it!');
-  if (go) return go;
-  if (v.sheet !== 'truck') return { target: 'warehouse:sell', text: 'Tap Sell.' };
-  if (sellableNow(s, 'pineLog') <= 0) return { target: 'sheet', text: 'Your logs are on their way...', passive: true, sheet: true };
-  return { target: 'sell:pineLog', text: line, sheet: true };
-}
+/** Just watch (no tap): the screen dims lightly. */
+const look = (text: string): Guide => ({ target: 'view', text, passive: true });
 
-/**
- * Short of coins: the next thing that turns trees into coins. Work the Forest (chop, send the cart,
- * water) until the logs on hand pay for it (or make a batch), then sell; sell early only when the
- * Forest has nothing to do.
- */
-function earn(s: GameContext['state'], v: TutorialView, short: number, what: string): Guide {
-  const need = `${formatNum(short)}c more ${what}.`;
-  const logs = sellableNow(s, 'pineLog');
-  // Sell once the logs pay for it, or in batches on the way (the coins visibly add up).
-  if (logs > 0 && (logs * sellPrice(s, 'pineLog') >= short || logs >= SELL_BATCH)) return sellLogs(v, s, `Sell your logs: ${need}`);
-  const grown = s.plots.find((p) => p.stage === GROWN && p.logs === 0);
-  const young = s.plots.find((p) => p.stage < GROWN);
-  const forest = grown || cartHasLogs(s) || young;
-  if (!forest && logs > 0) return sellLogs(v, s, `Sell your logs: ${need}`);
-  const go = hop('forest', v);
-  if (go) return { ...go, text: go.target === 'map:forest' ? `Chop more trees: ${need}` : go.text };
-  if (grown) return { target: `plot:${grown.id}`, text: `Chop! ${need}` };
-  if (cartHasLogs(s)) return { target: 'forest:send', text: 'Tap Send now: the cart takes the logs to the Warehouse.' };
-  if (young) return { target: `plot:${young.id}`, text: 'Tap to water it: trees grow back faster.' };
-  return { target: 'view', text: 'The cart is on its way. Chop when a tree is ready!', passive: true };
+/** The building's first station (Saw / Workbench). */
+const firstStation = (s: GameContext['state'], building: string) => s.stations.find((st) => st.building === building);
+
+/** The last card's goal: the early goal chain, else the 2nd tree plot (more logs, more Stools). */
+function nextGoal(s: GameContext['state']): string {
+  const goal = goalText(s);
+  if (goal) return goal;
+  const plot = UPGRADE_BY_ID.addPlot;
+  if (!isMaxed(s, plot)) return `plant a 2nd tree in the Forest (${formatNum(getCost(s, plot))}c): more logs, more Stools`;
+  return 'more trees, more Stools';
 }
 
 function guideFor(id: string, ctx: GameContext, v: TutorialView): Guide {
   const s = ctx.state;
-  const grown = s.plots.find((p) => p.stage === GROWN);
   switch (id) {
-    case 'forest':
-      return hop('forest', v, 'Your trees grow in the Forest. Tap it!') ?? { target: null, text: '' };
     case 'chop': {
-      const go = hop('forest', v);
+      const go = hop('forest', v, 'Your trees grow in the Forest. Tap it!');
       if (go) return go;
-      if (grown) return { target: `plot:${grown.id}`, text: 'Tap the tree: one swing per tap. A few swings fell it!' };
-      return { target: `plot:${s.plots[0]?.id}`, text: 'Tap to water it: it grows back faster.' };
+      const grown = s.plots.find((p) => p.stage === GROWN);
+      return grown ? { target: `plot:${grown.id}`, text: 'Tap the tree to chop it down!' } : look('Timber!');
     }
     case 'cart': {
       const go = hop('forest', v);
       if (go) return go;
-      if (cartHasLogs(s)) return { target: 'forest:send', text: 'Logs roll into the cart. Tap Send now: it takes them to the Warehouse.' };
-      return { target: 'forest:cart', text: 'The logs roll into your cart...', passive: true };
+      const lying = s.plots.find((p) => p.logs > 0);
+      if (lying) return { target: `plot:${lying.id}`, text: 'The logs roll into your cart. Tap them to load faster!' };
+      if (cartHasLogs(s)) return { target: 'forest:send', text: 'Loaded! Tap Go: the cart takes the logs to the Sawmill.' };
+      return look('Off to the Sawmill...');
     }
-    case 'sell':
-      return sellLogs(v, s, 'Tap SELL: the truck buys your logs. Your first coins!');
-    case 'plot': {
-      const cost = tutorialPrice(s, 'plot') ?? 0;
-      if (s.coins < cost) return earn(s, v, cost - s.coins, 'for a 2nd tree');
-      return hop('forest', v) ?? { target: 'forest:bed', text: `${formatNum(cost)}c! Buy a 2nd tree plot: more trees, more logs.` };
+    case 'build': {
+      const b = BUILD_STEPS.find((x) => !hasStation(s, x.building))!;
+      const price = formatNum(tutorialPrice(s, b.upgrade) ?? 0);
+      const saw = b.building === 'sawmill';
+      const go = hop(b.building, v, saw ? `A bonus for your first load: ${formatNum(s.coins)}c! Tap the Sawmill.` : 'Now a Workbench: tap the Workshop.');
+      if (go) return go;
+      return { target: `slot:${b.building}`, text: saw ? `Build your first Saw: only ${price}c!` : `Build a Workbench: only ${price}c!` };
+    }
+    case 'saw': {
+      const go = hop('sawmill', v, 'Tap the Sawmill: your logs are there.');
+      if (go) return go;
+      const saw = firstStation(s, 'sawmill');
+      if (!saw || (!saw.job && stockOf(s, 'pineLog') < 1)) return look('The cart is bringing your logs...');
+      return { target: `station:${saw.id}`, text: 'Tap the Saw: it cuts logs into planks!' };
+    }
+    case 'stool': {
+      const go = hop('workshop', v, 'Planks! Tap the Workshop.');
+      if (go) return go;
+      const bench = firstStation(s, 'workshop');
+      if (!bench || (!bench.job && stockOf(s, 'board') < 2)) return look('The Saw is cutting your planks...');
+      return { target: `station:${bench.id}`, text: 'Tap the Workbench: 2 planks make a Stool!' };
+    }
+    case 'sell': {
+      const go = hop('warehouse', v, 'Your Stools wait in the Warehouse. Tap it!');
+      if (go) return go;
+      if (v.sheet !== 'truck') return { target: 'warehouse:sell', text: 'Tap Sell.' };
+      if (sellableNow(s, 'stool') <= 0) return { target: 'sheet', text: 'Your second Stool is almost ready...', passive: true, sheet: true };
+      return { target: 'sell:stool', text: 'Tap SELL: the truck buys it. Your first coins!', sheet: true };
+    }
+    case 'autosell':
+      return {
+        target: 'auto:stool',
+        text: 'AUTO SELL: switch it on and the truck sells Stools by itself, even while you are away.',
+        sheet: true,
+        passive: true,
+        ok: 'Got it',
+      };
+    case 'village': {
+      const go = hop('city', v, 'The Mayor wants a Stool! Tap Village.');
+      if (go) return go;
+      if (!anchorRect('city:deliver')) return look('The Mayor is coming...');
+      return { target: 'city:deliver', text: 'Tap Deliver: coins and reputation for the village!' };
     }
     case 'hire': {
       const cost = tutorialPrice(s, 'hire') ?? 0;
-      if (s.coins < cost) return earn(s, v, cost - s.coins, 'to hire a helper');
+      if (s.coins < cost) return look(`${formatNum(cost - s.coins)}c more to hire a helper.`);
       return v.sheet === 'workers'
         ? { target: `buy:${UPGRADE_BY_ID.hireWorker.id}`, text: 'Tap BUY to hire your first worker.', sheet: true }
-        : { target: 'nav:workers', text: `${formatNum(cost)}c: enough for a helper. Tap Workers.` };
+        : { target: 'nav:workers', text: `${formatNum(s.coins)}c! Enough to hire a helper. Tap Workers.` };
     }
     case 'watch':
-      return hop('forest', v) ?? { target: 'view', text: 'Your worker walks over and chops for you. Watch!', passive: true };
-    case 'autosell': {
-      const go = hop('warehouse', v);
-      if (go) return go;
-      if (v.sheet !== 'truck') return { target: 'warehouse:sell', text: 'One more thing: tap Sell.' };
-      return { target: 'auto:pineLog', text: 'Turn AUTO on: the truck sells your logs by itself, even while you are away.', sheet: true };
-    }
+      return hop('forest', v, 'Your worker is on the way. Tap the Forest to watch!') ?? look('Workers chop, push the cart and run your Saw and Workbench. All by themselves!');
     default:
-      return { target: null, text: `Well done! Next goal: ${goalText(s) ?? 'grow your forest'}.`, ok: "Let's go" };
+      return { target: null, text: `Well done! Next goal: ${nextGoal(s)}.`, ok: "Let's go" };
   }
 }
 
@@ -141,7 +154,7 @@ function tipGuide(id: string, v: TutorialView): Guide | null {
     case 'sawmill':
       return v.screen === 'sawmill' ? tip('slot:sawmill', 'The Sawmill cuts logs into boards: they sell for more.') : tip('map:sawmill', 'You can afford a saw! The Sawmill turns logs into boards.');
     case 'workshop':
-      return v.screen === 'workshop' ? tip('slot:workshop', 'Workbenches turn boards into furniture parts, then chairs.') : tip('map:workshop', 'Boards are ready: the Workshop makes furniture from them.');
+      return v.screen === 'workshop' ? tip('slot:workshop', 'A worker at the Workbench turns boards into Stools.') : tip('map:workshop', 'Boards are ready: the Workshop makes furniture from them.');
     case 'village':
       return tip('view', 'The Village orders furniture. Deliveries pay well and grow the village.');
     case 'giant':
@@ -441,7 +454,7 @@ export class TutorialScene extends Phaser.Scene {
 
   private onOk() {
     if (this.tip) return this.closeTip();
-    finalTutorialStep(this.ctx.state, Date.now());
+    ackTutorialStep(this.ctx.state, Date.now());
     this.ctx.save();
   }
 

@@ -18,29 +18,33 @@ function sumEffect(state: GameState, match: (e: UpgradeEffect) => boolean): numb
 export const chopMult = (s: GameState) => 1 + sumEffect(s, (e) => e.type === 'chopSpeed');
 
 /** Walk speed: coin upgrade x Shop Good Boots. */
-export const workerSpeed = (s: GameState) => BALANCE.worker.speed * (1 + sumEffect(s, (e) => e.type === 'workerSpeed')) * modMult(s, 'workerSpeed');
+export const workerSpeed = (s: GameState) =>
+  BALANCE.worker.speed * (1 + sumEffect(s, (e) => e.type === 'workerSpeed')) * modMult(s, 'workerSpeed') * tutorialMult(s, 'walk');
 
 export const carryCapacity = (s: GameState) => BALANCE.worker.capacity + sumEffect(s, (e) => e.type === 'carryCapacity');
 
 /** Logs the Forest cart holds before it is pushed to the Sawmill. */
-export const cartCapacity = (s: GameState) => Math.round(BALANCE.cart.capacity + sumEffect(s, (e) => e.type === 'cartSize'));
+export const cartCapacity = (s: GameState) =>
+  Math.round(BALANCE.cart.capacity + sumEffect(s, (e) => e.type === 'cartSize')) + (s.meta.tutorial.done ? 0 : BALANCE.tutorial.cartRoom);
 
 /** Push speed multiplier of the Forest cart (Greased Wheels). */
 export const cartSpeedMult = (s: GameState) => 1 + sumEffect(s, (e) => e.type === 'cartSpeed');
 /** Seconds per log going into the cart while nobody hauls (Quick Loading; faster in the tutorial). */
 export const cartLoadTime = (s: GameState) =>
-  (BALANCE.forest.loadTime * Math.max(0.3, 1 - sumEffect(s, (e) => e.type === 'cartLoadTime'))) / tutorialGrowth(s);
+  (BALANCE.forest.loadTime * Math.max(0.3, 1 - sumEffect(s, (e) => e.type === 'cartLoadTime'))) / tutorialMult(s, 'cartLoad');
 
 export const growthMult = (s: GameState) => 1 + sumEffect(s, (e) => e.type === 'growthSpeed');
 /** Extra regrow speed while the first-time tutorial runs (trees and watering taps only, not stats shown). */
-export const tutorialGrowth = (s: GameState) => (s.meta.tutorial.done ? 1 : BALANCE.tutorial.growth);
+export const tutorialGrowth = (s: GameState) => tutorialMult(s, 'growth');
+/** A first-time tutorial speed-up (BALANCE.tutorial), 1 once it ends or is skipped. */
+export const tutorialMult = (s: GameState, k: 'growth' | 'walk' | 'work' | 'cartLoad') => (s.meta.tutorial.done ? 1 : BALANCE.tutorial[k]);
 
 export const buildingSpeedMult = (s: GameState, building: string) =>
   1 + sumEffect(s, (e) => e.type === 'buildingSpeed' && e.building === building);
 
 /** Building upgrades x the station's own level. */
 export const stationSpeed = (s: GameState, st: StationState) =>
-  buildingSpeedMult(s, st.building) * (1 + st.level * BALANCE.stations.upgrade.perLevel);
+  buildingSpeedMult(s, st.building) * (1 + st.level * BALANCE.stations.upgrade.perLevel) * tutorialMult(s, 'work');
 
 /** Warehouse level from the storage upgrades. */
 export const warehouseLevel = (s: GameState) => sumEffect(s, (e) => e.type === 'storage');

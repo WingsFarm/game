@@ -11,6 +11,7 @@ import { updateGiant } from './giant';
 import { updateGoals } from './goals';
 import { autoCollectLogs } from './systems/logistics';
 import { GameState } from './types';
+import { updateTutorialWork } from './tutorial';
 
 /** One step of game logic. Used by the live fixed-timestep loop, offline catch-up and the dev bot. */
 export function stepWorld(state: GameState, dt: number) {
@@ -19,6 +20,7 @@ export function stepWorld(state: GameState, dt: number) {
   updateTrees(state, dt);
   autoCollectLogs(state, dt);
   updateStations(state, dt);
+  updateTutorialWork(state, dt);
   updateWorkers(state, dt);
   updateTruck(state, dt);
   updateGiant(state, dt);

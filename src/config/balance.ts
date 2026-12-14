@@ -74,6 +74,19 @@ export const BALANCE = {
      * player chops instead of waiting. Normal speed from the moment it ends or is skipped.
      */
     growth: 4,
+    /** Walking and cart pushing (workers and the owner) this many times faster: no trip takes long. */
+    walk: 3,
+    /** Saws and benches work this many times faster (and run unmanned: core/tutorial.ts updateTutorialWork). */
+    work: 8,
+    /** Logs roll into the cart this many times faster. */
+    cartLoad: 12,
+    /** Extra cart room, and the logs the first tree drops: enough planks for two Stools (one sold, one delivered). */
+    cartRoom: 2,
+    firstLogs: 4,
+    /** The first Saw and (if none) the first Workbench cost this: the first cart's delivery bonus pays for them. */
+    buildPrice: 5,
+    /** Seconds the player watches the first worker in the Forest. */
+    watch: 2,
   },
 
   /** What one player tap does. */

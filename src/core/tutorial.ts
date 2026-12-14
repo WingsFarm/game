@@ -1,4 +1,5 @@
 import { BALANCE } from '../config/balance';
+import { STATION_TYPES } from '../config/stations';
 import { GROWN, TREES } from '../config/trees';
 import { UPGRADE_BY_ID } from '../config/upgrades';
 import { counter } from './counters';
@@ -7,26 +8,33 @@ import { stationsIn } from './GameState';
 import { autoSellOn } from './prices';
 import { chopMult } from './stats';
 import { cartFull, cartLoad } from './systems/cartSystem';
-import { getCost, isMaxed } from './systems/upgradeSystem';
-import { GameState, Phase } from './types';
+import { workersAt, workStation } from './systems/stationSystem';
+import { getCost, isMaxed, tutorialCost } from './systems/upgradeSystem';
+import { GameState } from './types';
 
 /**
- * First-time tutorial (fresh saves, or Settings > Restart tutorial; state in meta.tutorial). A fixed
- * list of steps from the first tree to auto-sell, each done when the game reaches a state, measured
- * from a snapshot taken when the tutorial starts (meta.tutorial.base), so a restarted tutorial asks
- * for the actions again and a refresh resumes at the right step. Pure: the view (open screen / sheet)
- * and wall-clock time come in from the overlay (scenes/TutorialScene.ts), which owns texts and targets.
+ * First-time tutorial (fresh saves, or Settings > Restart tutorial; state in meta.tutorial). Short:
+ * every mechanic once, then on. Chop one tree, load the cart and send it, build the first Saw (and
+ * Workbench), cut planks, make a Stool, sell one by hand (and see AUTO SELL), deliver the Mayor's
+ * Stool in the Village, hire a worker, watch them work, "Next goal".
  *
- * No free coins: the first coins come from selling logs by hand, and every buy is earned by chopping
- * and selling. `enter` runs once when a step starts (meta.tutorial.started): the first tree is mostly
- * chopped already, and the cart waits for "Send now" during its step.
+ * No step waits long: while it runs, trees, walking, cart loading and stations are sped up
+ * (BALANCE.tutorial, core/stats.ts tutorialMult), the first tree falls in one tap and drops enough
+ * logs for two Stools, saws and benches run on their own once shown (updateTutorialWork), and the
+ * first station of each building costs BALANCE.tutorial.buildPrice, paid by the first cart's
+ * delivery bonus. Everything is back to normal the moment it ends or is skipped.
+ *
+ * Steps are done when the game reaches a state, measured from a snapshot taken when the tutorial
+ * starts (meta.tutorial.base), so a restarted tutorial asks again and a refresh resumes at the right
+ * step. Pure: the view (open screen / sheet) and wall-clock time come in from the overlay
+ * (scenes/TutorialScene.ts), which owns texts and targets.
  *
  * After the tutorial, later features get one-time tips (TUTORIAL_TIPS, same spotlight look) the
  * first time they matter.
  */
 
 /** Bumped when the step list changes: a save mid-way through an older list starts over. */
-export const TUTORIAL_VERSION = 2;
+export const TUTORIAL_VERSION = 3;
 
 /** What the overlay sees: the open screen and the open sheet kind (null = none). */
 export interface TutorialView {
@@ -38,63 +46,69 @@ export interface TutorialStepDef {
   id: string;
   /** Done (the overlay moves on). `seconds` = time since the step started. */
   complete: (s: GameState, v: TutorialView, seconds: number) => boolean;
+  /** Done when the player taps the bubble's OK (ackTutorialStep), or `complete`. */
+  ack?: boolean;
   enter?: (s: GameState) => void;
   /** Runs when the step completes (or the tutorial is skipped while on it). */
   leave?: (s: GameState) => void;
 }
 
 /** Counts at the tutorial's start: steps ask for one more than these. */
-export interface TutorialBase {
-  fells: number;
-  trips: number;
-  earned: number;
-  plots: number;
-  workers: number;
-}
+export type TutorialBase = Record<'fells' | 'trips' | 'workers' | 'boards' | 'stools' | 'sold' | 'delivered', number>;
 
 const fells = (s: GameState) => counter(s, 'fell');
-export const tutorialBase = (s: GameState): TutorialBase =>
-  s.meta.tutorial.base ?? { fells: 0, trips: 0, earned: 0, plots: 1, workers: 0 };
 const snapshot = (s: GameState): TutorialBase => ({
   fells: fells(s),
   trips: s.cart.trips,
-  earned: s.stats.earned,
-  plots: s.plots.length,
   workers: s.workers.length,
+  boards: counter(s, 'made:board'),
+  stools: counter(s, 'made:stool'),
+  sold: counter(s, 'sold:stool'),
+  delivered: s.city.delivered,
 });
+export const tutorialBase = (s: GameState): TutorialBase => ({ ...snapshot(s), ...(s.meta.tutorial.base as Partial<TutorialBase>) });
+const since = (s: GameState, k: keyof TutorialBase, now: number) => now > (tutorialBase(s)[k] ?? 0);
 
 /** Felled a tree since the tutorial started. */
-const chopped = (s: GameState) => fells(s) > tutorialBase(s).fells;
+const chopped = (s: GameState) => since(s, 'fells', fells(s));
 /** The cart left for the Sawmill since the tutorial started. */
-export const cartSent = (s: GameState) => s.cart.trips > tutorialBase(s).trips;
-/** Coins earned (sold something) since the tutorial started. */
-export const soldSince = (s: GameState) => s.stats.earned > tutorialBase(s).earned;
-/** A new tree plot (or none left to buy). */
-export const plotBought = (s: GameState) => s.plots.length > tutorialBase(s).plots || isMaxed(s, UPGRADE_BY_ID.addPlot);
-export const hired = (s: GameState) => s.workers.length > tutorialBase(s).workers || isMaxed(s, UPGRADE_BY_ID.hireWorker);
+export const cartSent = (s: GameState) => since(s, 'trips', s.cart.trips);
+export const hired = (s: GameState) => since(s, 'workers', s.workers.length) || isMaxed(s, UPGRADE_BY_ID.hireWorker);
+/** The building has its first station. */
+export const hasStation = (s: GameState, building: string) => stationsIn(s, building).length > 0;
+/** The first Saw and Workbench, with what they cost in the tutorial. */
+export const BUILD_STEPS = [
+  { building: 'sawmill', upgrade: 'addSaw' },
+  { building: 'workshop', upgrade: 'addWorkshopStation' },
+] as const;
 
 /** The thing to buy in a step, and what it costs (null = nothing to buy there). */
 export function tutorialPrice(s: GameState, id: string): number | null {
-  if (id === 'plot') return getCost(s, UPGRADE_BY_ID.addPlot);
   if (id === 'hire') return getCost(s, UPGRADE_BY_ID.hireWorker);
-  return null;
+  const b = BUILD_STEPS.find((x) => x.upgrade === id);
+  return b ? getCost(s, UPGRADE_BY_ID[b.upgrade]) : null;
 }
 
+/** The tree the player is told to chop: the first grown one. */
+const grownPlot = (s: GameState) => s.plots.find((p) => p.stage === GROWN);
+
 export const TUTORIAL_STEPS: TutorialStepDef[] = [
-  // 1. Base: tap the Forest.
-  { id: 'forest', complete: (s, v) => v.screen === 'forest' || chopped(s) },
-  // 2. Chop the tree: the first one is mostly chopped already, a few slow swings fell it.
+  // 1. Chop the tree: one tap fells it (it's almost chopped through)...
   {
     id: 'chop',
     complete: chopped,
     enter: (s) => {
-      const plot = s.plots.find((p) => p.stage === GROWN);
+      const plot = grownPlot(s);
       if (!plot) return;
-      const effort = TREES[plot.tree].chopEffort;
-      plot.chop = Math.max(plot.chop, effort - 2.5 * BALANCE.click.chop * chopMult(s));
+      plot.chop = Math.max(plot.chop, TREES[plot.tree].chopEffort - 0.9 * BALANCE.click.chop * chopMult(s));
+    },
+    // ...and it drops enough logs for two Stools (the cart has room for them in the tutorial).
+    leave: (s) => {
+      const plot = s.plots.find((p) => p.logs > 0);
+      if (plot) plot.logs += Math.max(0, BALANCE.tutorial.firstLogs - plot.logs - cartLoad(s));
     },
   },
-  // 3. The logs roll into the cart; it waits for "Send now" (CartState.hold) instead of leaving full.
+  // 2. The logs go into the cart (taps load faster); it waits for "Go" (CartState.hold).
   {
     id: 'cart',
     complete: cartSent,
@@ -105,23 +119,74 @@ export const TUTORIAL_STEPS: TutorialStepDef[] = [
       s.cart.hold = false;
     },
   },
-  // 4. Warehouse > Sell > SELL on Pine Logs: the first coins, earned.
-  { id: 'sell', complete: soldSince },
-  // 5. Chop and sell until the 2nd plot is affordable, then buy it.
-  { id: 'plot', complete: plotBought },
-  // 6. Hire the first worker (earn first if short)...
+  // 3. The first Saw, and the first Workbench if there is none, at the tutorial price. The first
+  //    cart's delivery bonus pays for them.
+  {
+    id: 'build',
+    complete: (s) => BUILD_STEPS.every((b) => hasStation(s, b.building)),
+    enter: (s) => {
+      const need = BUILD_STEPS.reduce((sum, b) => sum + (tutorialCost(s, UPGRADE_BY_ID[b.upgrade]) ?? 0), 0);
+      const gift = Math.max(0, need - s.coins);
+      if (gift <= 0) return;
+      s.coins += gift;
+      emitGameEvent('tutorial_gift', { coins: gift });
+    },
+  },
+  // 4. The saw cuts logs into planks (a tap starts it; then it runs on its own: updateTutorialWork).
+  { id: 'saw', complete: (s) => since(s, 'boards', counter(s, 'made:board')) },
+  // 5. The Workbench makes the first Stool from two planks.
+  { id: 'stool', complete: (s) => since(s, 'stools', counter(s, 'made:stool')) },
+  // 6. Warehouse > Sell > SELL on Stools: the first coins (the Mayor's Stool stays: truckSystem sellableNow).
+  { id: 'sell', complete: (s) => since(s, 'sold', counter(s, 'sold:stool')) },
+  // 7. The AUTO SELL switch, shown (OK, or switching it on).
+  { id: 'autosell', ack: true, complete: (s) => autoSellOn(s, 'stool') },
+  // 8. The Mayor's first order (a Stool): Village > Deliver. Coins and reputation.
+  {
+    id: 'village',
+    complete: (s) => since(s, 'delivered', s.city.delivered),
+    enter: (s) => {
+      s.meta.tutorial.orderDue = true;
+    },
+    // The tutorial explains the reward itself: no "how orders work" popup on top.
+    leave: (s) => {
+      if (s.tutorial.step === 'explain') s.tutorial.step = 'done';
+    },
+  },
+  // 9. Hire the first worker...
   { id: 'hire', complete: hired },
-  // ...and watch them walk out and chop.
+  // ...and watch them work in the Forest for a moment (~2 s once they're there, at most 8 s in all).
   {
     id: 'watch',
-    complete: (s, v, t) =>
-      t >= 20 || (t >= 3 && v.screen === 'forest' && s.workers.some((w) => w.task?.kind === 'chop' && w.phase === Phase.WORKING)),
+    complete: (s, v, t) => {
+      if (v.screen !== 'forest' || !s.workers.some((w) => w.at === 'forest')) watchFrom = t;
+      return t >= 8 || t - watchFrom >= BALANCE.tutorial.watch;
+    },
+    enter: () => {
+      watchFrom = 0;
+    },
   },
-  // 7. Warehouse: AUTO SELL on for Pine Logs.
-  { id: 'autosell', complete: (s) => autoSellOn(s, 'pineLog') },
-  // 8. "Next goal" card: done when the player taps OK (finalTutorialStep).
-  { id: 'final', complete: () => false },
+  // 10. "Next goal" card: done when the player taps OK.
+  { id: 'final', ack: true, complete: () => false },
 ];
+
+/** Step time since when the player and the worker are both in the Forest ('watch' step; view state, not saved). */
+let watchFrom = 0;
+
+const stepIndex = (id: string) => TUTORIAL_STEPS.findIndex((d) => d.id === id);
+
+/**
+ * Tutorial only: Saws and Workbenches run without a worker once their step has shown them (a tap
+ * starts the first batch; a batch the player started runs on), so the next step never waits.
+ */
+export function updateTutorialWork(s: GameState, dt: number) {
+  if (!tutorialActive(s)) return;
+  const step = s.meta.tutorial.step;
+  const shown: Record<string, boolean> = { sawmill: step > stepIndex('saw'), workshop: step > stepIndex('stool') };
+  for (const st of s.stations) {
+    if (STATION_TYPES[st.type].auto || workersAt(s, st) > 0) continue;
+    if (shown[st.building] || st.job) workStation(s, st, dt);
+  }
+}
 
 export const tutorialActive = (s: GameState) => !s.meta.tutorial.done;
 export const currentTutorialStep = (s: GameState): TutorialStepDef | null =>
@@ -131,6 +196,9 @@ export const currentTutorialStep = (s: GameState): TutorialStepDef | null =>
 export const cartHasLogs = (s: GameState) =>
   s.cart.where === 'home' && s.cart.pusher === null && !s.cart.sendNow && cartLoad(s) > 0 && (!cartFull(s) || !!s.cart.hold);
 
+/** Seconds with one decimal (analytics). */
+const secs = (ms: number) => Math.round(ms / 100) / 10;
+
 function startStep(s: GameState, now: number) {
   const t = s.meta.tutorial;
   const def = TUTORIAL_STEPS[t.step];
@@ -138,12 +206,24 @@ function startStep(s: GameState, now: number) {
   if (t.started >= t.step) return; // resumed after a refresh: no second assist / start event
   t.started = t.step;
   def.enter?.(s);
-  emitGameEvent('tutorial_step_start', { step: t.step + 1, id: def.id });
+  emitGameEvent('tutorial_step_start', { step: t.step + 1, id: def.id, at: secs(now - t.startAt) });
+}
+
+/** The step is done: analytics, its leave(), and on to the next. */
+function completeStep(s: GameState, now: number) {
+  const t = s.meta.tutorial;
+  const def = TUTORIAL_STEPS[t.step];
+  def.leave?.(s);
+  emitGameEvent('tutorial_step_complete', { step: t.step + 1, id: def.id, seconds: secs(now - t.stepAt), at: secs(now - t.startAt) });
+  t.step++;
+  if (t.step < TUTORIAL_STEPS.length) startStep(s, now);
 }
 
 /** Begin (or begin again): step 1, counting from now. */
 export function startTutorial(s: GameState, now: number) {
-  s.meta.tutorial = { ...s.meta.tutorial, step: 0, done: false, skipped: false, started: -1, stepAt: 0, startAt: now, v: TUTORIAL_VERSION, base: snapshot(s) };
+  s.meta.tutorial = {
+    ...s.meta.tutorial, step: 0, done: false, skipped: false, started: -1, stepAt: 0, startAt: now, v: TUTORIAL_VERSION, base: snapshot(s), orderDue: false,
+  };
   s.cart.hold = false;
 }
 
@@ -163,11 +243,8 @@ export function updateTutorial(s: GameState, v: TutorialView, now: number) {
   if (!t.stepAt || t.started < t.step) startStep(s, now);
   for (let guard = 0; guard < TUTORIAL_STEPS.length; guard++) {
     const def = TUTORIAL_STEPS[t.step];
-    if (!def || !def.complete(s, v, (now - t.stepAt) / 1000)) return;
-    def.leave?.(s);
-    emitGameEvent('tutorial_step_complete', { step: t.step + 1, id: def.id, seconds: Math.round((now - t.stepAt) / 1000) });
-    t.step++;
-    startStep(s, now);
+    if (!def || def.id === 'final' || !def.complete(s, v, (now - t.stepAt) / 1000)) return;
+    completeStep(s, now);
   }
 }
 
@@ -175,16 +252,21 @@ function end(s: GameState) {
   const t = s.meta.tutorial;
   TUTORIAL_STEPS[t.step]?.leave?.(s);
   s.cart.hold = false;
+  t.orderDue = true;
   t.done = true;
 }
 
-/** The last step's OK. */
-export function finalTutorialStep(s: GameState, now: number) {
+/** The bubble's OK on a step that asks for one (AUTO SELL, the last card). */
+export function ackTutorialStep(s: GameState, now: number) {
   const t = s.meta.tutorial;
-  if (t.done || TUTORIAL_STEPS[t.step]?.id !== 'final') return;
-  emitGameEvent('tutorial_step_complete', { step: t.step + 1, id: 'final', seconds: Math.round((now - t.stepAt) / 1000) });
+  const def = TUTORIAL_STEPS[t.step];
+  if (t.done || !def?.ack) return;
+  if (def.id !== 'final') return completeStep(s, now);
+  emitGameEvent('tutorial_step_complete', { step: t.step + 1, id: 'final', seconds: secs(now - t.stepAt), at: secs(now - t.startAt) });
   end(s);
-  emitGameEvent('tutorial_completed', { seconds: Math.round((now - t.startAt) / 1000) });
+  // Its own steps covered these: no tips for them later.
+  for (const id of ['sawmill', 'workshop', 'village']) if (!t.hints.includes(id)) t.hints.push(id);
+  emitGameEvent('tutorial_completed', { seconds: secs(now - t.startAt) });
 }
 
 /** Skip button: the game just carries on from wherever the player is (every step is normal play). */

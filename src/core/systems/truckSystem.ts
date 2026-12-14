@@ -56,12 +56,14 @@ export const autoSellable = (state: GameState, res: string) =>
 
 /**
  * Units of an item the player can sell by hand right now: whole units in stock, minus anything held
- * for a Village order (and the first chair while it waits for the first order).
+ * for a Village order (and the first order's item while it waits for that order).
  */
 export function sellableNow(state: GameState, res: string): number {
   if (state.reserve[res]) return 0;
-  if (res === BALANCE.city.tutorialOrder.res && state.tutorial.step === 'waitChair') return 0;
-  return Math.max(0, Math.floor(stockOf(state, res)));
+  // The first order's item: what it asks for stays (the rest may be sold).
+  const T = BALANCE.city.tutorialOrder;
+  const held = res === T.res && state.tutorial.step === 'waitChair' ? T.qty : 0;
+  return Math.max(0, Math.floor(stockOf(state, res)) - held);
 }
 
 /**

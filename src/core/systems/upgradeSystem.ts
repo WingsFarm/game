@@ -20,8 +20,18 @@ export function costAt(def: { cost: number; costScale: number; costs?: readonly 
   return Math.ceil(def.costs[last] * def.costScale ** (level - last));
 }
 
+/**
+ * First-time tutorial: a building's first station (the first Saw, the first Workbench if there is none)
+ * costs BALANCE.tutorial.buildPrice, so the first cart's delivery pays for it. Null otherwise.
+ */
+export function tutorialCost(state: GameState, def: UpgradeDef): number | null {
+  const e = def.effect;
+  if (state.meta.tutorial.done || e.type !== 'addStation') return null;
+  return state.stations.some((s) => s.building === e.building) ? null : BALANCE.tutorial.buildPrice;
+}
+
 /** Coins for the NEXT level. */
-export const getCost = (state: GameState, def: UpgradeDef) => costAt(def, getLevel(state, def.id));
+export const getCost = (state: GameState, def: UpgradeDef) => tutorialCost(state, def) ?? costAt(def, getLevel(state, def.id));
 
 export const isMaxed = (state: GameState, def: UpgradeDef) => getLevel(state, def.id) >= def.maxLevel;
 

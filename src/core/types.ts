@@ -196,7 +196,9 @@ export interface MetaState {
     /** Step-list version (TUTORIAL_VERSION); an older one starts over. */
     v?: number;
     /** Counts when the tutorial started: steps ask for one more (TutorialBase). */
-    base?: { fells: number; trips: number; earned: number; plots: number; workers: number };
+    base?: Record<string, number>;
+    /** The tutorial reached its Village step: the Mayor's first order may be offered (core/city.ts). */
+    orderDue?: boolean;
   };
   /** Daily login reward: last claim (local YYYY-MM-DD) and streak day (1..7). */
   daily: { lastDate: string; streak: number };

@@ -318,6 +318,8 @@ export function finishTutorial(state: GameState) {
 /** The first chair exists (stock, on its way, or already sold): offer the guaranteed first order. */
 function startTutorial(state: GameState) {
   const T = C.tutorialOrder;
+  // The first-time tutorial sells a Stool by hand first: the order comes at its Village step.
+  if (!state.meta.tutorial.done && !state.meta.tutorial.orderDue) return;
   // The truck leaves chairs alone until then (truckSystem), so the first one always waits in stock.
   const made = stockOf(state, T.res) + pendingOf(state, T.res) > 0;
   if (!made) return;

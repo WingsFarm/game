@@ -88,7 +88,8 @@ export class StationView {
       onTap(anchor(`station:${station.id}`, scene.add.zone(x, floorY - 62, 86, 124).setDepth(2)), onOpen);
       this.chipText = createText(scene, x, chipY, '').setOrigin(0.5, 0.5).setDepth(4);
     } else {
-      onTap(scene.add.zone(x, floorY - 22, 72, 44).setDepth(2), () => onWork() && this.shake());
+      // The tutorial points at the station's work spot ("Tap the Saw").
+      onTap(anchor(`station:${station.id}`, scene.add.zone(x, floorY - 22, 72, 44).setDepth(2)), () => onWork() && this.shake());
       const art = useArt(scene);
       this.chip = (art
         ? nine(scene, x - 43, chipY - 9, 86, 18, 'ui_button_wood')

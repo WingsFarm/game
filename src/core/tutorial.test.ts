@@ -63,3 +63,73 @@ describe('tutorial regrow speed', () => {
     expect(plot.stage).toBeLessThan(GROWN);
   });
 });
+
+describe('tutorial flow', () => {
+  it('runs start to end in core, every step short, no step repeated', async () => {
+    const { stepWorld } = await import('./Simulation');
+    const { tapPlot, tapStation } = await import('./actions');
+    const { sendCart } = await import('./systems/cartSystem');
+    const { buyUpgrade } = await import('./systems/upgradeSystem');
+    const { sellNow } = await import('./systems/truckSystem');
+    const { cityOpened, deliverOrder } = await import('./city');
+    const { ackTutorialStep } = await import('./tutorial');
+    const s = createInitialState(NOW);
+    startTutorial(s, NOW);
+    let now = NOW;
+    const view: { screen: string; sheet: string | null } = { screen: 'map', sheet: null };
+    const times: Record<string, number> = {};
+    const step = () => TUTORIAL_STEPS[s.meta.tutorial.step]?.id;
+    /** Play the step: act once, then let the world run (60 fps) until it moves on. */
+    const play = (id: string, act: () => void, max = 8) => {
+      updateTutorial(s, view, now);
+      expect(step()).toBe(id);
+      const t0 = now;
+      act();
+      for (let i = 0; i < max * 60 && step() === id && !s.meta.tutorial.done; i++) {
+        stepWorld(s, 1 / 60);
+        now += 1000 / 60;
+        updateTutorial(s, view, now);
+      }
+      times[id] = (now - t0) / 1000;
+      expect(step(), `${id} took too long`).not.toBe(id);
+    };
+    play('chop', () => tapPlot(s, s.plots[0].id, () => 1));
+    play('cart', () => {
+      for (let i = 0; i < 3; i++) tapPlot(s, s.plots[0].id, () => 1);
+      for (let i = 0; i < 4 * 60 && s.plots[0].logs > 0; i++) stepWorld(s, 1 / 60);
+      expect(s.plots[0].logs).toBe(0);
+      expect(sendCart(s)).toBe(true);
+    });
+    play('build', () => {
+      expect(buyUpgrade(s, 'addSaw')).toBe(true);
+      if (!s.stations.some((st) => st.building === 'workshop')) expect(buyUpgrade(s, 'addWorkshopStation')).toBe(true);
+    });
+    play('saw', () => {
+      for (let i = 0; i < 6 * 60 && !s.stock.pineLog; i++) stepWorld(s, 1 / 60);
+      tapStation(s, s.stations.find((st) => st.building === 'sawmill')!.id);
+    });
+    play('stool', () => {
+      for (let i = 0; i < 4 * 60 && (s.stock.board ?? 0) < 2; i++) stepWorld(s, 1 / 60);
+      tapStation(s, s.stations.find((st) => st.building === 'workshop')!.id);
+    });
+    play('sell', () => {
+      for (let i = 0; i < 4 * 60 && (s.stock.stool ?? 0) < 2; i++) stepWorld(s, 1 / 60);
+      expect(sellNow(s, ['stool'])).toBeGreaterThan(0);
+    });
+    expect(s.stock.stool).toBe(1);
+    play('autosell', () => ackTutorialStep(s, now));
+    play('village', () => {
+      stepWorld(s, 1 / 60);
+      cityOpened(s);
+      expect(deliverOrder(s, s.city.orders[0].id)).toBe(true);
+    });
+    expect(s.tutorial.step).toBe('done');
+    play('hire', () => expect(buyUpgrade(s, 'hireWorker')).toBe(true));
+    view.screen = 'forest';
+    play('watch', () => {}, 9);
+    expect(step()).toBe('final');
+    ackTutorialStep(s, now);
+    expect(s.meta.tutorial.done).toBe(true);
+    for (const [id, t] of Object.entries(times)) expect(t, id).toBeLessThan(id === 'watch' ? 8.1 : 6);
+  });
+});
