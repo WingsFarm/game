@@ -12,6 +12,8 @@ import { buildingAlerts } from '../core/alerts';
 import { cityBadge, cityOpened, finishTutorial, mapUnlocked } from '../core/city';
 import { onGameEvent } from '../core/events';
 import { dateKey, shopBadge } from '../core/meta';
+import { refreshMissions, tasksBadge } from '../core/missions';
+import { TASK_BY_ID } from '../config/missions';
 import { changeRole, findStation, rolesUnlocked } from '../core/GameState';
 import { applyOfflineProgress, OfflineReport } from '../core/offline';
 import { StockSampler, storedResources } from '../core/storage';
@@ -91,6 +93,9 @@ export class HudScene extends Phaser.Scene {
   private diamondIcon!: Phaser.GameObjects.GameObject & { setX(x: number): unknown };
   private diamondText!: UIText;
   private shopBadge!: Phaser.GameObjects.Container;
+  /** Red dot on the Tasks tab while a mission reward waits. */
+  private tasksBadge!: Phaser.GameObjects.Container;
+  private nextMissionCheck = 0;
   /** Golden-bird sales boost: "x5 0:24" chip under the top bar's right end while it runs. */
   private boostChip!: Phaser.GameObjects.Container;
   /** Warehouse only: [Storage | Sell] switch; Sell = the truck's sell list as a full-height page under it. */
@@ -141,6 +146,7 @@ export class HudScene extends Phaser.Scene {
     this.buildTitleBar();
     this.buildCityBadge();
     this.buildShopBadge();
+    this.buildTasksBadge();
 
     this.registry.set('uiBlocks', (x: number, y: number) => {
       if (this.popup) return true;
@@ -172,6 +178,8 @@ export class HudScene extends Phaser.Scene {
     const offEvents = onGameEvent((name, data) => {
       if (name === 'giant_felled') this.toast(`TIMBER! The ${GIANTS[Number(data.index)]?.name ?? 'giant'} fell: new trees and recipes unlocked`);
       if (name === 'city_level_up') this.toast(`Village level ${data.level}! The village grows: bigger orders, new unlocks`);
+      if (name === 'mission_completed' && data.type !== 'milestone') this.toast(`Task done: ${TASK_BY_ID[String(data.id)]?.text(this.missionTarget(String(data.id))) ?? 'claim it in Tasks'}`);
+      if (name === 'mission_completed' && data.type === 'milestone') this.toast('Milestone reached! Claim it in Tasks');
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, offEvents);
     this.game.events.on(Phaser.Core.Events.RESUME, onResume);
@@ -217,6 +225,12 @@ export class HudScene extends Phaser.Scene {
     const tab = this.inBuilding() || this.screenId === 'house' ? 'map' : this.screenId;
     for (const n of NAV) this.navButtons[n.id].setStyle(n.id === tab ? 'active' : 'secondary');
     this.navButtons.workers.setStyle(this.sheet?.spec.kind === 'workers' ? 'active' : 'secondary');
+    for (const id of ['tasks', 'shop']) this.navButtons[id].setStyle(this.screenId === id ? 'active' : 'secondary');
+    // Missions: roll new daily / weekly tasks at midnight, report completions (once a second).
+    if (this.time.now >= this.nextMissionCheck) {
+      this.nextMissionCheck = this.time.now + 1000;
+      refreshMissions(state, dateKey(new Date()));
+    }
     this.updateLockedTabs(state);
     const inBuilding = this.inBuilding();
     this.upgradesButton.setVisible(inBuilding || this.screenId === 'city');
@@ -499,7 +513,7 @@ export class HudScene extends Phaser.Scene {
     const { y, h } = SCREEN.nav;
     panel(this, 0, y, W, h, 'nav');
     // Workers: hire workers, roles and worker upgrades (a sheet, not a screen). Shop: a screen once it exists.
-    const items = [...NAV, { id: 'workers', label: 'Workers' }, { id: 'shop', label: 'Shop' }];
+    const items = [...NAV, { id: 'workers', label: 'Workers' }, { id: 'tasks', label: 'Tasks' }, { id: 'shop', label: 'Shop' }];
     const bw = W / items.length;
     items.forEach((n, i) => {
       const onPress = n.id === 'workers' ? () => this.toggleSheet({ kind: 'workers' }) : () => this.goTo(n.id);
@@ -531,6 +545,20 @@ export class HudScene extends Phaser.Scene {
     const mark = createText(this, 0, 0, '!', '#ffffff', 8).setOrigin(0.5, 0.5);
     this.shopBadge = this.add.container(b.x + b.displayWidth - 9, b.y + 7, [dot, mark]).setDepth(50).setVisible(false);
     this.tweens.add({ targets: this.shopBadge, scale: { from: 1, to: 1.2 }, duration: 450, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+  }
+
+  /** Red dot on the Tasks tab while a daily / weekly / milestone reward waits. */
+  private buildTasksBadge() {
+    const b = this.navButtons.tasks.bg;
+    const dot = this.add.circle(0, 0, 5, 0xd9452b).setStrokeStyle(1, 0x21101b);
+    this.tasksBadge = this.add.container(b.x + b.displayWidth - 9, b.y + 7, [dot]).setDepth(50).setVisible(false);
+    this.tweens.add({ targets: this.tasksBadge, scale: { from: 1, to: 1.25 }, duration: 450, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+  }
+
+  /** Target of a rolled daily / weekly task (for the "Task done" toast). */
+  private missionTarget(id: string): number {
+    const { daily, weekly } = this.ctx.state.meta.missions;
+    return [...daily.tasks, ...weekly.tasks].find((t) => t.id === id)?.target ?? 0;
   }
 
   private buildCityBadge() {
@@ -579,6 +607,7 @@ export class HudScene extends Phaser.Scene {
   private updateTutorial(state: GameState) {
     this.cityBadge.setVisible(this.screenId !== 'city' && cityBadge(state));
     this.shopBadge.setVisible(this.screenId !== 'shop' && !!this.scene.get('shop') && shopBadge(state, dateKey(new Date())));
+    this.tasksBadge.setVisible(this.screenId !== 'tasks' && tasksBadge(state));
     this.tutorialArrow.setVisible(state.tutorial.step === 'openCity' && this.screenId !== 'city' && !this.popup);
     if (state.tutorial.step === 'explain' && !this.popup && !this.explainShown) {
       this.explainShown = true;

@@ -231,8 +231,8 @@ export const BALANCE = {
   },
 
   /**
-   * Diamonds (premium currency, kept scarce). A free player should afford the first global upgrade
-   * (15) within ~1-2 days: first achievements ~8, daily 1/day, ads 3 x 2/day, a bird now and then.
+   * Diamonds (premium currency, kept scarce). Sources: missions (below), daily login, ads 3 x 2/day,
+   * a bird now and then, special orders.
    */
   diamonds: {
     /** Daily login ladder (day 1..7 of the streak; a missed day restarts at day 1). */
@@ -252,6 +252,44 @@ export const BALANCE = {
       { id: 'pack_medium', diamonds: 330, price: '$4.99' },
       { id: 'pack_large', diamonds: 720, price: '$9.99' },
     ],
+  },
+
+  /**
+   * Missions (config/missions.ts) pay diamonds. Pacing target: a non-paying active player earns ~30-35
+   * diamonds a day, about one meaningful Shop upgrade (25-60) every 1-2 days:
+   *   daily tasks 3 x 3 + chest 6 = 15, weekly 5 x 10 / 7 = ~7, login ~2.4, ads 3 x 2 = 6,
+   *   birds (~20 an hour, 4% x 1.5) ~2 over a few hours, special orders ~2. Milestones add a
+   *   one-time head start early on (~60 over the first days), then thin out.
+   * Daily / weekly targets scale with the player's stage (core/missions.ts playerStage):
+   * target = round(base x (1 + stageScale x stage)).
+   */
+  missions: {
+    daily: { count: 3, reward: 3, chest: { diamonds: 6, gift: 'common' as const } },
+    weekly: { count: 5, reward: 10 },
+    /** Milestone reward per size. */
+    milestone: { small: 2, medium: 4, large: 8, huge: 15 },
+    stageScale: 0.5,
+  },
+
+  /**
+   * Diamond Shop upgrades (config/globalUpgrades.ts): perLevel effect, first cost, cost x costScale per
+   * level, maxLevel. First levels of the power upgrades cost 25-35 (a day or two of missions).
+   */
+  shop: {
+    tapPower: { perLevel: 0.15, cost: 25, costScale: 1.45, maxLevel: 15 },
+    critChance: { perLevel: 0.03, cost: 30, costScale: 1.5, maxLevel: 10 },
+    critDamage: { perLevel: 0.25, cost: 30, costScale: 1.5, maxLevel: 10 },
+    workerSpeed: { perLevel: 0.06, cost: 25, costScale: 1.5, maxLevel: 10 },
+    birdFrequency: { perLevel: 0.1, cost: 20, costScale: 1.6, maxLevel: 5 },
+    birdValue: { perLevel: 0.2, cost: 20, costScale: 1.5, maxLevel: 10 },
+    rareBird: { perLevel: 0.15, cost: 35, costScale: 1.6, maxLevel: 5 },
+    income: { perLevel: 0.05, cost: 15, costScale: 1.45, maxLevel: 20 },
+    offlineHours: { perLevel: 1, cost: 25, costScale: 1.5, maxLevel: 8 },
+    storage: { perLevel: 0.1, cost: 20, costScale: 1.5, maxLevel: 10 },
+    orderSlots: { perLevel: 1, cost: 40, costScale: 2, maxLevel: 3 },
+    startWorkers: { perLevel: 1, cost: 50, costScale: 2, maxLevel: 3 },
+    bushYield: { perLevel: 0.1, cost: 30, costScale: 1.5, maxLevel: 10 },
+    bushGrowth: { perLevel: 0.1, cost: 30, costScale: 1.5, maxLevel: 10 },
   },
 
   /**

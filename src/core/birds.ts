@@ -2,6 +2,7 @@ import { BALANCE } from '../config/balance';
 import { grantDiamonds } from './modifiers';
 import { GameState } from './types';
 import { startGiantBoost } from './giant';
+import { count } from './counters';
 
 /**
  * Birds: a bonus that flies across the screen now and then; tapping one drops a reward.
@@ -22,17 +23,18 @@ const B = BALANCE.birds;
 /** Seconds until the next bird; `freq` = modMult(state, 'birdFrequency') (more often = shorter wait). */
 export const nextBirdDelay = (rand = Math.random, freq = 1) => (B.minInterval + rand() * (B.maxInterval - B.minInterval)) / freq;
 
-/** Which bird comes next: mostly bluebirds, now and then a golden one. */
-export const rollBirdKind = (rand = Math.random): BirdKind => (rand() < B.golden.chance ? 'golden' : 'blue');
+/** Which bird comes next: mostly bluebirds, now and then a golden one. `rare` = modMult(state, 'rareBird'). */
+export const rollBirdKind = (rand = Math.random, rare = 1): BirdKind => (rand() < B.golden.chance * rare ? 'golden' : 'blue');
 
 /**
  * Bluebird: coins worth rewardSeconds of recent income (at least minCoins).
  * Golden bird: a big pouch (coinSeconds of income) or a sales boost (boostChance).
  * value = modMult(state, 'birdValue') scales coin pouches; diamonds stay scarce and aren't scaled.
+ * rare = modMult(state, 'rareBird') raises the odds of a diamond drop.
  */
-export function rollBirdReward(bird: BirdKind, coinsPerSecond: number, rand = Math.random, value = 1, giantActive = false): BirdReward {
+export function rollBirdReward(bird: BirdKind, coinsPerSecond: number, rand = Math.random, value = 1, giantActive = false, rare = 1): BirdReward {
   const [dMin, dMax] = B.diamonds;
-  if (rand() < B.diamondChance) return { kind: 'diamonds', amount: dMin + Math.floor(rand() * (dMax - dMin + 1)) };
+  if (rand() < B.diamondChance * rare) return { kind: 'diamonds', amount: dMin + Math.floor(rand() * (dMax - dMin + 1)) };
   // While a Giant Tree stands: now and then x2 crew damage instead.
   if (giantActive && rand() < BALANCE.giant.boost.birdChance) return { kind: 'giantBoost', seconds: BALANCE.giant.boost.birdSeconds };
   if (bird === 'golden') {
@@ -45,6 +47,7 @@ export function rollBirdReward(bird: BirdKind, coinsPerSecond: number, rand = Ma
 
 /** Apply a caught bird's reward. */
 export function collectBirdReward(state: GameState, reward: BirdReward): boolean {
+  count(state, 'birds');
   switch (reward.kind) {
     case 'coins':
       state.coins += reward.amount;

@@ -123,7 +123,7 @@ export class BirdFlyby {
    * Fly across the sky band at a random height and side: flapping, bobbing, tilting, trailing sparkles.
    * A golden bird flies faster, glows and sheds a thicker trail.
    */
-  private spawn(kind: BirdKind = rollBirdKind()) {
+  private spawn(kind: BirdKind = rollBirdKind(Math.random, modMult(this.ctx.state, 'rareBird'))) {
     // Birds sleep at night: skip this turn.
     if (isNight(this.ctx.state) || this.active) {
       this.schedule();
@@ -240,7 +240,7 @@ export class BirdFlyby {
   private dropPouch(x: number, y: number, kind: BirdKind) {
     const scene = this.scene;
     const S = this.S;
-    const reward = rollBirdReward(kind, this.sampler.rate(), Math.random, modMult(this.ctx.state, 'birdValue'), giantPlayable(this.ctx.state));
+    const reward = rollBirdReward(kind, this.sampler.rate(), Math.random, modMult(this.ctx.state, 'birdValue'), giantPlayable(this.ctx.state), modMult(this.ctx.state, 'rareBird'));
     const bag = scene.add.image(x, y, 'bird_pouch').setOrigin(0.5, 0).setScale(S).setDepth(DEPTH + 1);
     scene.tweens.add({
       targets: bag,

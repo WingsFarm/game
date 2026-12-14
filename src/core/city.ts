@@ -9,6 +9,7 @@ import { kindCap, kindOf, pendingOf, stockOf, storedResources } from './storage'
 import { CityState, GameState, OrderState } from './types';
 import { isRecipeLocked, isResourceUnlocked } from './unlocks';
 import { grantDiamonds, modMult } from './modifiers';
+import { count } from './counters';
 
 /**
  * City orders and reputation. Orders arrive on a timer while a slot is free, ask for products (or parts)
@@ -244,7 +245,11 @@ export const orderPayout = (state: GameState, o: OrderState) =>
 export function deliverOrder(state: GameState, id: number): boolean {
   const o = findOrder(state, id);
   if (!o || !canDeliver(state, o)) return false;
-  for (const i of o.items) state.stock[i.res] = stockOf(state, i.res) - i.qty;
+  for (const i of o.items) {
+    state.stock[i.res] = stockOf(state, i.res) - i.qty;
+    count(state, `sold:${i.res}`, i.qty);
+  }
+  count(state, 'orders');
   const coins = orderPayout(state, o);
   state.coins += coins;
   if (o.diamonds) grantDiamonds(state, o.diamonds, 'order');

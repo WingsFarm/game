@@ -3,7 +3,8 @@ import { GIANTS } from '../config/giantTrees';
 import { emitGameEvent } from './events';
 import { addItems } from './GameState';
 import { gearMult } from './gear';
-import { grantDiamonds } from './modifiers';
+import { critAverage as critAvg, critMult, grantDiamonds, tapPower } from './modifiers';
+import { count } from './counters';
 import { crewSlots, giantCritChance, giantDamageMult, giantSpeedMult } from './stats';
 import { GameState, Phase, WorkerState } from './types';
 
@@ -23,8 +24,8 @@ export const nextGiant = (s: GameState) => GIANTS[s.giant.index + 1] ?? null;
 export const giantPlayable = (s: GameState) => s.giant.index < GIANTS.length && GIANTS[s.giant.index].playable;
 export const isGiantFelled = (s: GameState, id: string) => s.giant.felled.includes(id);
 
-/** Average damage multiplier from crits. */
-export const critAverage = (s: GameState) => 1 + giantCritChance(s) * (B.crit.mult - 1);
+/** Average damage multiplier from crits (Sharpening + Keen Eye chance, crit damage incl. Heavy Swing). */
+export const critAverage = (s: GameState) => critAvg(s, giantCritChance(s));
 export const giantBoostMult = (s: GameState) => (s.giant.boost > 0 ? B.boost.mult : 1);
 
 /** One crew worker's damage per second (their axe gear counts). */
@@ -57,11 +58,12 @@ export function updateGiant(s: GameState, dt: number) {
   if (d > 0) damageGiant(s, d, 'crew');
 }
 
-/** A tap on the giant: tap damage x Heavy Axe, may crit. */
+/** A tap on the giant: tap damage x Heavy Axe x tap power, may crit. */
 export function tapGiant(s: GameState, rand: () => number = Math.random): { amount: number; crit: boolean } | null {
   if (!giantPlayable(s)) return null;
   const crit = rand() < giantCritChance(s);
-  const amount = B.tapDamage * giantDamageMult(s) * (crit ? B.crit.mult : 1);
+  const amount = B.tapDamage * giantDamageMult(s) * tapPower(s) * (crit ? critMult(s) : 1);
+  count(s, 'tap');
   damageGiant(s, amount, 'tap');
   return { amount, crit };
 }
@@ -70,6 +72,7 @@ export function damageGiant(s: GameState, amount: number, source: 'crew' | 'tap'
   const g = s.giant;
   g.hp -= amount;
   g.dealt[source] += amount;
+  count(s, 'giantDamage', amount);
   if (g.hp <= 0) fellGiant(s);
 }
 

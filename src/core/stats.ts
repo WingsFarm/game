@@ -2,7 +2,7 @@ import { BALANCE } from '../config/balance';
 import { ROLE_BY_ID } from '../config/roles';
 import { UPGRADES, UpgradeEffect } from '../config/upgrades';
 import { GameState, StationState, TaskKind, WorkerState } from './types';
-import { getModifier } from './modifiers';
+import { critChance, getModifier, modMult } from './modifiers';
 import { gearBonus } from './gear';
 
 /** Sum of level * perLevel over every upgrade whose effect matches. */
@@ -18,7 +18,8 @@ function sumEffect(state: GameState, match: (e: UpgradeEffect) => boolean): numb
 /** Multiplier on chop effort, for taps and workers. */
 export const chopMult = (s: GameState) => 1 + sumEffect(s, (e) => e.type === 'chopSpeed');
 
-export const workerSpeed = (s: GameState) => BALANCE.worker.speed * (1 + sumEffect(s, (e) => e.type === 'workerSpeed'));
+/** Walk speed: coin upgrade x Shop Good Boots. */
+export const workerSpeed = (s: GameState) => BALANCE.worker.speed * (1 + sumEffect(s, (e) => e.type === 'workerSpeed')) * modMult(s, 'workerSpeed');
 
 export const carryCapacity = (s: GameState) => BALANCE.worker.capacity + sumEffect(s, (e) => e.type === 'carryCapacity');
 
@@ -41,7 +42,8 @@ export const truckPriceMult = (s: GameState) => 1 + sumEffect(s, (e) => e.type =
 // --- Giant Tree ---
 export const giantDamageMult = (s: GameState) => 1 + sumEffect(s, (e) => e.type === 'giantDamage');
 export const giantSpeedMult = (s: GameState) => 1 + sumEffect(s, (e) => e.type === 'giantSpeed');
-export const giantCritChance = (s: GameState) => Math.min(0.5, sumEffect(s, (e) => e.type === 'giantCrit'));
+/** Sharpening (coins, up to 50%) + the Shop's Keen Eye, up to 75%. */
+export const giantCritChance = (s: GameState) => Math.min(0.75, Math.min(0.5, sumEffect(s, (e) => e.type === 'giantCrit')) + critChance(s));
 /** Workers that can be on the Giant Tree crew. */
 export const crewSlots = (s: GameState) => BALANCE.giant.baseCrew + (s.upgrades.giantCrew ?? 0);
 

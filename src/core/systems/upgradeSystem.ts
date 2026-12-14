@@ -4,6 +4,7 @@ import { addPlot, addWorker, applyRoles, buildNextFloor, buildNextStation, findS
 import { GameState, StationState } from '../types';
 import { recipeUnlockReady } from '../unlocks';
 import { bedsMaxed, hasFreeBed } from '../gear';
+import { count } from '../counters';
 
 export const getLevel = (state: GameState, id: string) => state.upgrades[id] ?? 0;
 
@@ -35,6 +36,7 @@ export function buyUpgrade(state: GameState, id: string): boolean {
   if (!def || !canBuy(state, def)) return false;
   state.coins -= getCost(state, def);
   state.upgrades[id] = getLevel(state, id) + 1;
+  count(state, 'upgrades');
   // Stat upgrades are read from levels by stats.ts; only builders / unlocks act here.
   const e = def.effect;
   if (e.type === 'addWorker') addWorker(state);

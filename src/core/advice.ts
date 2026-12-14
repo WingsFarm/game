@@ -10,6 +10,7 @@ import { crewSlots, carryCapacity, chopMult, growthMult, truckLoad, truckPriceMu
 import { kindCap, productionBlocked } from './storage';
 import { stationStatus } from './systems/stationSystem';
 import { getLevel, hasRoom, isMaxed, isVisible } from './systems/upgradeSystem';
+import { critMult } from './modifiers';
 import { waitingAt } from './systems/logistics';
 import { isNight } from './systems/daySystem';
 import { GameState, Phase } from './types';
@@ -59,7 +60,7 @@ export function roleEffect(state: GameState, roleId: string | null): string {
     case 'planter':
       return `replants a stump in ${fmt(BALANCE.worker.replantTime / bonus)}s each`;
     case 'giant': {
-      const dps = BALANCE.giant.workerDps * giantDamageMult(state) * giantSpeedMult(state) * (1 + giantCritChance(state) * (BALANCE.giant.crit.mult - 1));
+      const dps = BALANCE.giant.workerDps * giantDamageMult(state) * giantSpeedMult(state) * (1 + giantCritChance(state) * (critMult(state) - 1));
       return `+${fmt(dps)} damage/s each on the Giant Tree`;
     }
     default:

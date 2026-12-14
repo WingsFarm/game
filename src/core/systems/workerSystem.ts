@@ -11,6 +11,8 @@ import { canRun } from './stationSystem';
 import { chooseTask, releaseTask, taskBuilding } from './taskSystem';
 import { chopPlot, replantPlot } from './treeSystem';
 import { gearMult } from '../gear';
+import { count } from '../counters';
+import { critAverage, critChance } from '../modifiers';
 import { giantPlayable } from '../giant';
 
 /**
@@ -96,7 +98,12 @@ function work(state: GameState, w: WorkerState, dt: number) {
   }
   if (t.kind === 'chop') {
     const plot = state.plots.find((p) => p.id === t.plotId)!;
-    if (chopPlot(plot, BALANCE.worker.chopRate * chopMult(state) * roleMult(w, 'chop') * gearMult(state, w, 'chop') * dt)) finish(state, w);
+    // Shop crits work out on average for continuous chopping.
+    const effort = BALANCE.worker.chopRate * chopMult(state) * roleMult(w, 'chop') * gearMult(state, w, 'chop') * critAverage(state, critChance(state)) * dt;
+    if (chopPlot(plot, effort)) {
+      count(state, 'fell');
+      finish(state, w);
+    }
   } else if (t.kind === 'replant') {
     const plot = state.plots.find((p) => p.id === t.plotId)!;
     if (replantPlot(plot, (dt / BALANCE.worker.replantTime) * roleMult(w, 'replant'))) finish(state, w);

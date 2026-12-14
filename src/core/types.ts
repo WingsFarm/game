@@ -154,8 +154,11 @@ export interface MetaState {
   /** Global upgrade id -> level (config/globalUpgrades.ts). */
   global: Record<string, number>;
   lifetime: { diamondsEarned: number; diamondsSpent: number };
-  /** Achievement ids already claimed. */
+  /** Milestone ids already claimed (config/missions.ts; the field keeps its old name for saves). */
   achievements: string[];
+  /** Lifetime activity counters (core/counters.ts) that daily / weekly missions measure. */
+  counters: Record<string, number>;
+  missions: MissionsState;
   /** Daily login reward: last claim (local YYYY-MM-DD) and streak day (1..7). */
   daily: { lastDate: string; streak: number };
   /** Giant Trees felled over every run. */
@@ -167,6 +170,29 @@ export interface MetaState {
   /** Rewarded ads watched today (daily cap). */
   ads: { date: string; watched: number };
   settings: Record<string, string | number | boolean>;
+}
+
+/** One rolled daily / weekly task: its target and reward are fixed when it's rolled. */
+export interface MissionSlot {
+  id: string;
+  /** Counter value when rolled (progress = counter - base). */
+  base: number;
+  target: number;
+  reward: number;
+  /** Completion was reported (analytics, once). */
+  done: boolean;
+  claimed: boolean;
+}
+
+/**
+ * Missions (core/missions.ts). Daily tasks are rolled for a local date, weekly ones for the week's
+ * Monday; a new date / week rolls new ones. Milestones are claimed once (meta.achievements).
+ */
+export interface MissionsState {
+  daily: { key: string; tasks: MissionSlot[]; chest: boolean };
+  weekly: { key: string; tasks: MissionSlot[] };
+  /** Milestones whose completion was already reported. */
+  milestonesDone: string[];
 }
 
 /** The standing Giant Tree (config/giantTrees.ts) and what earlier ones unlocked. */

@@ -1,195 +1,126 @@
 import Phaser from 'phaser';
-import { ACHIEVEMENTS } from '../config/achievements';
 import { BALANCE } from '../config/balance';
-import { GLOBAL_UPGRADES, GlobalUpgradeDef } from '../config/globalUpgrades';
+import { GLOBAL_UPGRADES, GlobalUpgradeDef, ModifierUnit, UPGRADE_GROUPS } from '../config/globalUpgrades';
 import { RESOURCE_BY_ID } from '../config/resources';
-import { SCREEN } from '../config/screens';
 import { onGameEvent } from '../core/events';
-import { adsLeft, buyWarp, claimAchievement, claimDaily, dailyStatus, dateKey, isClaimed, previewWarp, rewardAd } from '../core/meta';
-import { buyGlobalUpgrade, getModifier, globalUpgradeCost, grantDiamonds } from '../core/modifiers';
-import { GameState, WorkerState } from '../core/types';
+import { adsLeft, buyWarp, claimDaily, dailyStatus, dateKey, previewWarp, rewardAd } from '../core/meta';
+import { tasksBadge } from '../core/missions';
+import { buyGlobalUpgrade, getModifier, globalUpgradeCost, grantDiamonds, modifierAtNextLevel } from '../core/modifiers';
+import { GameState } from '../core/types';
 import { ads } from '../platform/ads';
 import { purchases } from '../platform/purchases';
-import { createText } from '../render/text';
-import { makeButton } from '../render/ui/Button';
-import { icon, nine, PAPER_TEXT, useArt } from '../render/ui/skin';
-import { WorkerSpot } from '../render/views/WorkerView';
-import { COLORS } from '../render/visuals';
-import { ScreenScene } from './ScreenScene';
+import { CardListScene, fmt } from './CardListScene';
 
-const W = SCREEN.width;
-const X = 10;
-const CW = W - 2 * X;
-const CARD_H = 40;
-const GAP = 4;
-const SECTION_H = 20;
-const HEADER_H = 58;
-const BTN_W = 70;
+type Tab = 'upgrades' | 'diamonds';
 
-type Tab = 'shop' | 'achievements';
-
-/** Icon per global upgrade's modifier. */
+/** Icon per Shop upgrade's modifier. */
 const MOD_ICON: Record<string, string> = {
-  income: 'icon_coins', birdFrequency: 'icon_bird', birdValue: 'icon_bird', offlineHours: 'icon_moon_clock',
-  storage: 'icon_nav_warehouse', orderSlots: 'icon_nav_city', startWorkers: 'icon_worker',
+  income: 'icon_coins', birdFrequency: 'icon_bird', birdValue: 'icon_bird', rareBird: 'icon_bird', offlineHours: 'icon_moon_clock',
+  storage: 'icon_nav_warehouse', orderSlots: 'icon_nav_city', startWorkers: 'icon_worker', critChance: 'icon_giant', critDamage: 'icon_giant',
+  workerSpeed: 'icon_worker', tapPower: 'icon_upgrade', bushYield: 'icon_nav_forest', bushGrowth: 'icon_nav_forest',
 };
 
-/** Current total effect of a global upgrade, for its card. */
-function effectText(s: GameState, u: GlobalUpgradeDef): string {
-  const v = getModifier(s, u.modifier);
-  if (u.modifier === 'offlineHours') return `+${v}h`;
-  if (u.modifier === 'orderSlots' || u.modifier === 'startWorkers') return `+${v}`;
-  return `+${Math.round(v * 100)}%`;
+/** A modifier total as shown on its card. */
+function valueText(unit: ModifierUnit, v: number): string {
+  const r = (x: number) => Math.round(x * 100) / 100;
+  switch (unit) {
+    case 'hours':
+      return `+${r(v)}h`;
+    case 'flat':
+      return `+${r(v)}`;
+    case 'mult':
+      return `+${r(v)}x`;
+    default:
+      return `+${Math.round(v * 100)}%`;
+  }
 }
 
-const fmt = (n: number) => (n >= 10000 ? `${Math.round(n / 1000)}k` : String(Math.round(n)));
-
 /**
- * Shop: diamonds (premium currency) and what they buy. Tabs: Shop (free diamonds, global upgrades,
- * time warp, diamond packs) and Achievements. Every diamond spend goes through a "Spend X?" confirm.
- * The list is rebuilt when anything it shows changes (balance, levels, claims, date, tab).
+ * Shop: diamonds (premium currency) and what they buy. Tabs: Upgrades (permanent power / bird /
+ * economy upgrades, each card "now -> next") and Diamonds (free diamonds, time warp, gifts, packs).
+ * Missions moved to the Tasks screen (a button in the Free diamonds section leads there).
  */
-export class ShopScene extends ScreenScene {
-  private tab: Tab = 'shop';
-  private art = false;
-  private content: Phaser.GameObjects.GameObject[] = [];
-  private modal: Phaser.GameObjects.GameObject[] = [];
-  private key = '';
+export class ShopScene extends CardListScene<Tab> {
   private busy = false;
-  /** Scroll to the top on the next rebuild (screen opened or tab switched). */
-  private toTop = true;
-  /** Scroll position held while the confirm dialog is open. */
-  private modalScroll: number | null = null;
 
   constructor() {
     super('shop');
   }
 
+  protected defaultTab(): Tab {
+    return 'upgrades';
+  }
+
   protected build() {
-    this.art = useArt(this);
-    this.content = [];
-    this.modal = [];
-    this.key = '';
+    super.build();
     this.busy = false;
-    this.toTop = true;
-    this.modalScroll = null;
-    this.cameras.main.setBackgroundColor(0x4b2a1e);
-    this.worldH = this.shopHeight();
     const off = onGameEvent((name) => {
       if (name === 'diamonds_earned' || name === 'diamonds_spent') this.key = '';
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, off);
   }
 
-  protected workerSpot(_w: WorkerState): WorkerSpot | null {
-    return null;
+  protected headerTitle() {
+    return `${this.ctx.state.meta.diamonds} diamonds`;
   }
 
-  private shopHeight() {
-    const cards = 3 + GLOBAL_UPGRADES.length + BALANCE.diamonds.warps.length + BALANCE.diamonds.packs.length;
-    return HEADER_H + 5 * SECTION_H + cards * (CARD_H + GAP) + 16;
+  protected tabs() {
+    return [
+      { id: 'upgrades' as const, label: 'Upgrades', icon: 'icon_upgrade' },
+      { id: 'diamonds' as const, label: 'Diamonds', icon: 'icon_diamond' },
+    ];
   }
 
-  protected refresh() {
-    if (this.modalScroll !== null) this.cameras.main.scrollY = this.modalScroll;
+  protected listKey() {
     const s = this.ctx.state;
     const today = dateKey(new Date());
-    const key = [this.tab, today, s.meta.diamonds, JSON.stringify(s.meta.global), s.meta.achievements.length, s.meta.daily.lastDate,
-      adsLeft(s.meta, today), this.busy, ACHIEVEMENTS.map((a) => Math.min(a.target, Math.floor(a.progress(s)))).join(',')].join('|');
-    // Never rebuild under a finger: a tap must land on the button it started on.
-    if (key === this.key || this.input.activePointer.isDown) return;
-    this.key = key;
-    this.rebuild(s, today);
+    return [today, s.meta.diamonds, JSON.stringify(s.meta.global), s.meta.daily.lastDate, adsLeft(s.meta, today), this.busy, tasksBadge(s)].join('|');
   }
 
-  // --- Layout -------------------------------------------------------------------------------------
-
-  private rebuild(s: GameState, today: string) {
-    this.content.forEach((o) => o.destroy());
-    this.content = [];
-    let y = this.header(s);
-    if (this.tab === 'shop') {
-      y = this.section(y, 'Free diamonds');
-      y = this.dailyCard(y, s, today);
-      y = this.adCard(y, s, today);
-      y = this.section(y, 'Global upgrades (permanent)');
-      for (const u of GLOBAL_UPGRADES) y = this.upgradeCard(y, s, u);
-      y = this.section(y, 'Time warp');
-      for (const w of BALANCE.diamonds.warps) y = this.warpCard(y, s, w.hours, w.cost);
-      y = this.section(y, 'Gift boxes');
-      y = this.card(y, 'icon_gift', 'Worker gear gifts', 'Hats, shirts, boots, axes: open them in the House', {
-        text: 'House', enabled: true, style: 'secondary', onPress: () => this.game.events.emit('ui:goto', 'house'),
-      });
-      y = this.section(y, purchases.isMock ? 'Diamond packs (test store, no payment)' : 'Diamond packs');
-      for (const p of BALANCE.diamonds.packs) y = this.packCard(y, p.id, p.diamonds, p.price);
-    } else {
-      y = this.section(y, `Achievements ${s.meta.achievements.length}/${ACHIEVEMENTS.length}`);
-      for (const a of ACHIEVEMENTS) y = this.achievementCard(y, s, a.id);
+  protected rebuild(y: number): number {
+    const s = this.ctx.state;
+    if (this.tab === 'upgrades') {
+      for (const g of UPGRADE_GROUPS) {
+        y = this.section(y, g.label);
+        for (const u of GLOBAL_UPGRADES) if (u.group === g.id) y = this.upgradeCard(y, s, u);
+      }
+      return y;
     }
-    this.worldH = Math.max(SCREEN.view.h, y + 12);
-    this.cameras.main.setBounds(0, 0, W, this.worldH);
-    // The zoomed layout camera's top is not scrollY 0: overshoot and let the bounds clamp it.
-    if (this.toTop) this.cameras.main.scrollY = -1e6;
-    this.toTop = false;
-  }
-
-  private add2<T extends Phaser.GameObjects.GameObject>(o: T): T {
-    this.content.push(o);
-    return o;
-  }
-
-  private header(s: GameState): number {
-    this.add2(this.art ? nine(this, X, 6, CW, 46, 'ui_panel_popup') : this.add.rectangle(X, 6, CW, 46, COLORS.uiChip).setOrigin(0, 0));
-    if (this.art) this.add2(icon(this, X + 18, 20, 'icon_diamond'));
-    this.add2(createText(this, X + 32, 20, `${s.meta.diamonds} diamonds`, this.art ? PAPER_TEXT.title : '#ffffff').setOrigin(0, 0.5));
-    const tabs: [Tab, string, string][] = [['shop', 'Shop', 'icon_nav_shop'], ['achievements', 'Achievements', 'icon_trophy']];
-    tabs.forEach(([id, label, ic], i) => {
-      const b = makeButton(this, X + 8 + i * 110, 30, i ? 116 : 100, 18, label, () => this.setTab(id), {
-        style: this.tab === id ? 'active' : 'secondary', icon: ic, iconPos: 'left', textSize: 8,
-      });
-      b.objects.forEach((o) => this.add2(o));
+    const today = dateKey(new Date());
+    y = this.section(y, 'Free diamonds');
+    y = this.dailyCard(y, s, today);
+    y = this.adCard(y, s, today);
+    y = this.card(y, 'icon_trophy', 'Tasks', 'Daily, weekly and milestone rewards', {
+      text: tasksBadge(s) ? 'Claim!' : 'Open', enabled: true, style: tasksBadge(s) ? 'primary' : 'secondary', onPress: () => this.goTo('tasks'),
     });
-    return HEADER_H;
-  }
-
-  private setTab(t: Tab) {
-    if (this.tab === t) return;
-    this.tab = t;
-    this.key = '';
-    this.toTop = true;
-  }
-
-  private section(y: number, label: string): number {
-    this.add2(createText(this, X + 2, y + SECTION_H / 2 + 1, label.toUpperCase(), '#f3e2bd', 8).setOrigin(0, 0.5));
-    return y + SECTION_H;
-  }
-
-  /** A card with icon, title, subtitle and an optional right-hand button. Returns the next y. */
-  private card(
-    y: number,
-    ic: string,
-    title: string,
-    sub: string,
-    btn: { text: string; gem?: boolean; enabled: boolean; onPress: () => void; style?: 'primary' | 'secondary' } | null,
-    extra?: (cy: number) => void,
-  ): number {
-    this.add2(this.art ? nine(this, X, y, CW, CARD_H, 'ui_panel_popup') : this.add.rectangle(X, y, CW, CARD_H, COLORS.uiChip).setOrigin(0, 0));
-    if (this.art) this.add2(icon(this, X + 18, y + CARD_H / 2, ic));
-    const tx = this.art ? X + 34 : X + 8;
-    this.add2(createText(this, tx, y + 14, title, this.art ? PAPER_TEXT.title : '#ffffff').setOrigin(0, 0.5));
-    this.add2(createText(this, tx, y + 28, sub, this.art ? PAPER_TEXT.body : COLORS.muted, 8).setOrigin(0, 0.5));
-    if (btn) {
-      const b = makeButton(this, X + CW - BTN_W - 7, y + 9, BTN_W, 22, btn.text, btn.onPress, {
-        style: btn.style ?? 'primary', icon: btn.gem ? 'icon_diamond' : undefined, iconPos: 'left', textSize: 8, tapOnRelease: true,
-      });
-      b.setEnabled(btn.enabled);
-      b.objects.forEach((o) => this.add2(o));
-    }
-    extra?.(y + CARD_H / 2);
-    return y + CARD_H + GAP;
+    y = this.section(y, 'Time warp');
+    for (const w of BALANCE.diamonds.warps) y = this.warpCard(y, s, w.hours, w.cost);
+    y = this.section(y, 'Gift boxes');
+    y = this.card(y, 'icon_gift', 'Worker gear gifts', 'Hats, shirts, boots, axes: open them in the House', {
+      text: 'House', enabled: true, style: 'secondary', onPress: () => this.goTo('house'),
+    });
+    y = this.section(y, purchases.isMock ? 'Diamond packs (test store, no payment)' : 'Diamond packs');
+    for (const p of BALANCE.diamonds.packs) y = this.packCard(y, p.id, p.diamonds, p.price);
+    return y;
   }
 
   // --- Cards --------------------------------------------------------------------------------------
+
+  private upgradeCard(y: number, s: GameState, u: GlobalUpgradeDef): number {
+    const level = s.meta.global[u.id] ?? 0;
+    const cost = globalUpgradeCost(s, u.id);
+    const now = valueText(u.unit, getModifier(s, u.modifier));
+    const ic = MOD_ICON[u.modifier] ?? 'icon_upgrade';
+    if (u.placeholder) return this.card(y, ic, u.name, `${u.desc}: coming soon`, { text: 'Soon', enabled: false, onPress: () => {} }, undefined, true);
+    if (cost === null) return this.card(y, ic, `${u.name}  MAX`, `${u.desc} ${now}`, { text: 'MAX', enabled: false, onPress: () => {} });
+    const next = valueText(u.unit, modifierAtNextLevel(s, u.id));
+    return this.card(y, ic, `${u.name}  Lv ${level}/${u.maxLevel}`, `${u.desc} ${now} -> ${next}`, {
+      text: String(cost), gem: true, enabled: cost <= s.meta.diamonds,
+      onPress: () => this.confirm(`Spend ${cost} diamonds?`, [`${u.name} -> Lv ${level + 1}`, u.info, `${u.desc}: ${now} -> ${next}`], 'Spend', () => {
+        if (buyGlobalUpgrade(this.ctx.state, u.id)) this.ctx.save();
+      }),
+    });
+  }
 
   private dailyCard(y: number, s: GameState, today: string): number {
     const d = dailyStatus(s.meta, today);
@@ -214,20 +145,6 @@ export class ShopScene extends ScreenScene {
         if (ok && rewardAd(this.ctx.state, dateKey(new Date())) > 0) this.ctx.save();
       },
     });
-  }
-
-  private upgradeCard(y: number, s: GameState, u: GlobalUpgradeDef): number {
-    const level = s.meta.global[u.id] ?? 0;
-    const cost = globalUpgradeCost(s, u.id);
-    return this.card(y, MOD_ICON[u.modifier] ?? 'icon_upgrade', `${u.name}  Lv ${level}/${u.maxLevel}`, `${u.desc}  (now ${effectText(s, u)})`,
-      cost === null
-        ? { text: 'MAX', enabled: false, onPress: () => {} }
-        : {
-          text: String(cost), gem: true, enabled: cost <= s.meta.diamonds,
-          onPress: () => this.confirm(`Spend ${cost} diamonds?`, [`${u.name} -> Lv ${level + 1}`, u.desc], 'Spend', () => {
-            if (buyGlobalUpgrade(this.ctx.state, u.id)) this.ctx.save();
-          }),
-        });
   }
 
   private warpCard(y: number, s: GameState, hours: number, cost: number): number {
@@ -258,68 +175,5 @@ export class ShopScene extends ScreenScene {
         }
       }),
     });
-  }
-
-  private achievementCard(y: number, s: GameState, id: string): number {
-    const a = ACHIEVEMENTS.find((x) => x.id === id)!;
-    const claimed = isClaimed(s, id);
-    const p = Math.min(a.target, a.progress(s));
-    const done = p >= a.target;
-    return this.card(y, 'icon_trophy', a.name, a.desc,
-      claimed
-        ? { text: 'Claimed', enabled: false, onPress: () => {} }
-        : { text: `+${a.diamonds}`, gem: true, enabled: done, onPress: () => {
-          if (claimAchievement(this.ctx.state, id)) this.ctx.save();
-        } },
-      (cy) => {
-        if (claimed) return;
-        // Progress bar under the button.
-        const bx = X + CW - BTN_W - 7;
-        const by = cy + 13;
-        this.add2(this.add.rectangle(bx, by, BTN_W, 3, 0x21101b).setOrigin(0, 0));
-        this.add2(this.add.rectangle(bx, by, Math.max(1, Math.round((BTN_W * p) / a.target)), 3, done ? 0x6fb34f : 0xe0a83a).setOrigin(0, 0));
-        this.add2(createText(this, bx - 4, cy, `${fmt(p)}/${fmt(a.target)}`, this.art ? PAPER_TEXT.body : COLORS.muted, 8).setOrigin(1, 0.5));
-      });
-  }
-
-  // --- Confirm dialog -----------------------------------------------------------------------------
-
-  /**
-   * Modal "Spend X?" step over the visible part of the list (world coords: the zoomed layout camera
-   * doesn't suit scroll-factor-0 objects). Swallows taps and holds the scroll until Cancel / OK.
-   */
-  private confirm(title: string, lines: string[], ok: string, onOk: () => void) {
-    this.closeModal();
-    const cam = this.cameras.main;
-    this.modalScroll = cam.scrollY;
-    const top = cam.midPoint.y - SCREEN.view.h / 2;
-    const vh = SCREEN.view.h;
-    const cw = 280;
-    const ch = 70 + lines.length * 13;
-    const cx = (W - cw) / 2;
-    const cy = top + (vh - ch) / 2;
-    const push = <T extends Phaser.GameObjects.GameObject>(o: T): T => {
-      (o as unknown as Phaser.GameObjects.Components.Depth).setDepth?.(60);
-      this.modal.push(o);
-      return o;
-    };
-    push(this.add.rectangle(0, top, W, vh, 0x000000, 0.55).setOrigin(0, 0).setInteractive());
-    push(this.art ? nine(this, cx, cy, cw, ch, 'ui_panel_popup') : this.add.rectangle(cx, cy, cw, ch, COLORS.uiChip).setOrigin(0, 0));
-    if (this.art) push(icon(this, cx + 20, cy + 18, 'icon_diamond'));
-    push(createText(this, W / 2, cy + 18, title, this.art ? PAPER_TEXT.title : '#ffffff').setOrigin(0.5, 0.5));
-    lines.forEach((l, i) => push(createText(this, W / 2, cy + 36 + i * 13, l, this.art ? PAPER_TEXT.body : COLORS.muted, 8).setOrigin(0.5, 0.5)));
-    const by = cy + ch - 30;
-    const cancel = makeButton(this, cx + 16, by, 110, 22, 'Cancel', () => this.closeModal(), { style: 'secondary' });
-    const yes = makeButton(this, cx + cw - 126, by, 110, 22, ok, () => {
-      this.closeModal();
-      onOk();
-    });
-    [...cancel.objects, ...yes.objects].forEach((o) => push(o));
-  }
-
-  private closeModal() {
-    this.modal.forEach((o) => o.destroy());
-    this.modal = [];
-    this.modalScroll = null;
   }
 }

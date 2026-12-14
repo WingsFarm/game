@@ -1,4 +1,5 @@
 import { GLOBAL_UPGRADE_BY_ID, GLOBAL_UPGRADES, ModifierId } from '../config/globalUpgrades';
+import { BALANCE } from '../config/balance';
 import { emitGameEvent } from './events';
 import { GameState } from './types';
 
@@ -13,13 +14,30 @@ export function getModifier(state: GameState, id: ModifierId): number {
   return total;
 }
 
-/** 1 + bonus, for percentage modifiers (income, storage, bird value / frequency). */
+/** 1 + bonus, for percentage modifiers (income, storage, bird value / frequency, tap power...). */
 export const modMult = (state: GameState, id: ModifierId) => 1 + getModifier(state, id);
+
+/** A modifier's total one level further up an upgrade (Shop card: "now -> next"). */
+export function modifierAtNextLevel(state: GameState, upgradeId: string): number {
+  const u = GLOBAL_UPGRADE_BY_ID[upgradeId];
+  return u ? getModifier(state, u.modifier) + u.perLevel : 0;
+}
+
+// --- Power upgrades: the numbers the game reads -------------------------------------------------
+
+/** Crit chance on chops (tap and worker) from the Shop; the Giant adds its own Sharpening (stats.ts). */
+export const critChance = (state: GameState) => Math.min(0.75, getModifier(state, 'critChance'));
+/** Damage x on a crit: base (BALANCE.giant.crit.mult) + Heavy Swing. Shared by chops and the Giant. */
+export const critMult = (state: GameState) => BALANCE.giant.crit.mult + getModifier(state, 'critDamage');
+/** Average multiplier from crits at a chance (for continuous work: workers, the Giant crew). */
+export const critAverage = (state: GameState, chance: number) => 1 + chance * (critMult(state) - 1);
+/** Every player tap (chop, replant, grow, station work, Giant) x this. */
+export const tapPower = (state: GameState) => modMult(state, 'tapPower');
 
 export function globalUpgradeCost(state: GameState, id: string): number | null {
   const u = GLOBAL_UPGRADE_BY_ID[id];
   const level = state.meta.global[id] ?? 0;
-  if (!u || level >= u.maxLevel) return null;
+  if (!u || u.placeholder || level >= u.maxLevel) return null;
   return Math.ceil(u.cost * Math.pow(u.costScale, level));
 }
 
@@ -44,6 +62,6 @@ export function buyGlobalUpgrade(state: GameState, id: string): boolean {
   const cost = globalUpgradeCost(state, id);
   if (cost === null || !spendDiamonds(state, cost, 'global_upgrade', id)) return false;
   state.meta.global[id] = (state.meta.global[id] ?? 0) + 1;
-  emitGameEvent('global_upgrade_bought', { id, level: state.meta.global[id] });
+  emitGameEvent('shop_upgrade_bought', { id, level: state.meta.global[id], cost });
   return true;
 }

@@ -7,6 +7,7 @@ import { truckLoad, truckPriceMult } from '../stats';
 import { addStock, stockOf, storageCap, kindOf, kindStock } from '../storage';
 import { GameState } from '../types';
 import { modMult } from '../modifiers';
+import { count } from '../counters';
 import { currentRecipe, stationStatus } from './stationSystem';
 
 /**
@@ -28,7 +29,7 @@ export function updateTruck(state: GameState, dt: number) {
     const n = Math.min(room, stockOf(state, p.id));
     if (n <= 0) continue;
     addStock(state, p.id, -n);
-    coins += sell(state, basePrice(p.id), n);
+    coins += sell(state, basePrice(p.id), n, p.id);
     room -= n;
   }
   let raw = BALANCE.truck.rawLoad;
@@ -38,7 +39,7 @@ export function updateTruck(state: GameState, dt: number) {
     const n = Math.min(raw, Math.floor(stockOf(state, res)));
     if (n <= 0 || !rawSurplus(state, res)) continue;
     addStock(state, res, -n);
-    coins += sell(state, basePrice(res), n);
+    coins += sell(state, basePrice(res), n, res);
     raw -= n;
   }
   if (room === truckLoad(state) && raw === BALANCE.truck.rawLoad) return; // nothing loaded: keep waiting
@@ -48,11 +49,14 @@ export function updateTruck(state: GameState, dt: number) {
 }
 
 /** Selling: coins and stats for n units at a base price (times any golden-bird boost). */
-export function sell(state: GameState, price: number, n: number): number {
+export function sell(state: GameState, price: number, n: number, res?: string): number {
   const coins = Math.round(price * truckPriceMult(state) * boostMult(state) * modMult(state, 'income') * n);
   state.coins += coins;
   state.stats.sold += n;
   state.stats.earned += coins;
+  count(state, 'sold', n);
+  count(state, 'earned', coins);
+  if (res) count(state, `sold:${res}`, n);
   return coins;
 }
 

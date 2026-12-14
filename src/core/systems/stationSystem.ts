@@ -8,6 +8,7 @@ import { addStock, kindOf, kindPending, kindStock, pendingOf, productionBlocked,
 import { GameState, Phase, StationState } from '../types';
 import { isRecipeLocked } from '../unlocks';
 import { gearMult } from '../gear';
+import { count } from '../counters';
 
 /** Why a station is or isn't working. Shown on the station and drives worker choices. */
 export type StationStatus =
@@ -97,7 +98,10 @@ export function workStation(state: GameState, st: StationState, seconds: number)
   st.job.progress += seconds * stationSpeed(state, st);
   if (st.job.progress >= recipe.time) {
     const dock = state.buildings[st.building].dock;
-    for (const [res, n] of Object.entries(recipe.output)) addItems(dock, res, n);
+    for (const [res, n] of Object.entries(recipe.output)) {
+      addItems(dock, res, n);
+      count(state, `made:${res}`, n);
+    }
     st.job = null;
   }
   return true;

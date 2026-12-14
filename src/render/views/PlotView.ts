@@ -38,6 +38,8 @@ export interface PlotHooks {
   open(plotId: number): void;
   /** Tapped logs leave the plot: fly them to the log pile. */
   flyLogs(x: number, y: number, frame: string, n: number): void;
+  /** Seconds of growth one tap skips (for the floating "-1s"). */
+  growSeconds(): number;
 }
 
 /** Tree id whose logs are `res` (for the lying-log sprite). */
@@ -95,7 +97,8 @@ export class PlotView {
     onTap(this.hit, () => {
       const result = hooks.tap(plot.id);
       if (result === 'replant') this.shake();
-      if (result === 'grow') this.growFx();
+      if (result === 'grow') this.growFx(hooks.growSeconds());
+      if (result === 'crit') this.critFx();
       if (result === 'haul') this.tapHauled = true;
       if (result === 'full') this.note(plot.logs > 0 ? 'Haul the logs first' : 'Warehouse full');
     });
@@ -224,7 +227,7 @@ export class PlotView {
   }
 
   /** A tap on a growing tree: it springs up, green leaves burst out, a floating "-1s" and a pop. */
-  private growFx() {
+  private growFx(seconds: number) {
     const tree = this.tree;
     const s = this.scene;
     if (tree) {
@@ -250,9 +253,23 @@ export class PlotView {
         onComplete: () => leaf.destroy(),
       });
     }
-    const t = createText(s, this.x + 14, this.y - 44, '-1s', '#7ed957').setOrigin(0.5, 1).setDepth(20);
+    const label = `-${Number.isInteger(seconds) ? seconds : seconds.toFixed(1)}s`;
+    const t = createText(s, this.x + 14, this.y - 44, label, '#7ed957').setOrigin(0.5, 1).setDepth(20);
     s.tweens.add({ targets: t, y: t.y - 18, alpha: 0, duration: 750, ease: 'Quad.easeOut', onComplete: () => t.destroy() });
     playSound('grow');
+  }
+
+  /** A chop tap that crit (Shop: Keen Eye): a gold "CRIT!" pops up and the tree jolts. */
+  private critFx() {
+    const s = this.scene;
+    const t = createText(s, this.x - 12, this.y - 60, 'CRIT!', '#ffd54a').setOrigin(0.5, 1).setDepth(20).setScale(1.4);
+    s.tweens.add({ targets: t, y: t.y - 20, scale: 1, alpha: 0, duration: 800, ease: 'Quad.easeOut', onComplete: () => t.destroy() });
+    const tree = this.tree;
+    if (tree) {
+      s.tweens.killTweensOf(tree);
+      tree.x = this.x;
+      s.tweens.add({ targets: tree, x: this.x + 3, duration: 40, yoyo: true, repeat: 2, onComplete: () => (tree.x = this.x) });
+    }
   }
 
   private note(text: string) {

@@ -328,6 +328,7 @@ export const NAV_ICONS: Record<string, string> = {
   city: 'icon_nav_city',
   region: 'icon_nav_region',
   shop: 'icon_nav_shop',
+  tasks: 'icon_trophy',
   forest: 'icon_nav_forest',
   sawmill: 'icon_nav_sawmill',
   workshop: 'icon_nav_workshop',

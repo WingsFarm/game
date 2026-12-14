@@ -1,4 +1,3 @@
-import { ACHIEVEMENT_BY_ID, ACHIEVEMENTS } from '../config/achievements';
 import { BALANCE } from '../config/balance';
 import { emitGameEvent } from './events';
 import { addWorker, createInitialState } from './GameState';
@@ -11,29 +10,10 @@ import { grantFreeGift } from './gear';
 const D = BALANCE.diamonds;
 
 /**
- * Diamond sources and sinks other than global upgrades (core/modifiers.ts): achievements, daily login
+ * Diamond sources and sinks other than Shop upgrades (core/modifiers.ts) and missions (core/missions.ts): daily login
  * streak, rewarded-ad cap, time warp, and the start of a new run. Pure: dates come in as local
  * 'YYYY-MM-DD' strings (platform code passes today), so tests and the balance simulator can drive it.
  */
-
-// --- Achievements ------------------------------------------------------------------------------
-
-export const isClaimed = (s: GameState, id: string) => s.meta.achievements.includes(id);
-
-export function achievementReady(s: GameState, id: string): boolean {
-  const a = ACHIEVEMENT_BY_ID[id];
-  return !!a && !isClaimed(s, id) && a.progress(s) >= a.target;
-}
-
-export function claimAchievement(s: GameState, id: string): boolean {
-  if (!achievementReady(s, id)) return false;
-  s.meta.achievements.push(id);
-  grantDiamonds(s, ACHIEVEMENT_BY_ID[id].diamonds, 'achievement');
-  emitGameEvent('achievement_claimed', { id });
-  return true;
-}
-
-export const readyAchievements = (s: GameState) => ACHIEVEMENTS.filter((a) => achievementReady(s, a.id));
 
 // --- Daily login streak --------------------------------------------------------------------------
 
@@ -152,9 +132,9 @@ export function buyWarp(s: GameState, hours: number): WarpResult | null {
 
 // --- Shop badge -----------------------------------------------------------------------------------
 
-/** Something to do in the Shop: a free reward, a claimable achievement or an affordable upgrade. */
+/** Something to do in the Shop: a free reward or an affordable upgrade (missions have their own badge). */
 export function shopBadge(s: GameState, today: string): boolean {
-  if (dailyStatus(s.meta, today).ready || adsLeft(s.meta, today) > 0 || readyAchievements(s).length > 0) return true;
+  if (dailyStatus(s.meta, today).ready || adsLeft(s.meta, today) > 0) return true;
   if (Object.values(s.meta.gifts.free).some((n) => n > 0)) return true;
   return GLOBAL_UPGRADES.some((u) => {
     const c = globalUpgradeCost(s, u.id);

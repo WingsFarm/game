@@ -3,7 +3,7 @@ import { FOREST, INSIDE_SCALE, PLOT_SLOTS } from '../config/layout';
 import { DESIGN_VIEW_H, SCREEN } from '../config/screens';
 import { TREES, treesFor } from '../config/trees';
 import { UPGRADES } from '../config/upgrades';
-import { tapPlot } from '../core/actions';
+import { growPerTap, tapPlot } from '../core/actions';
 import { buyUpgrade, canBuy, isMaxed } from '../core/systems/upgradeSystem';
 import { isTreeLocked } from '../core/unlocks';
 import { Phase, WorkerState } from '../core/types';
@@ -196,6 +196,7 @@ export class PlotsScene extends ScreenScene {
           tap: (id) => this.ownerTap(id, tapPlot(state, id)),
           open: (id) => this.game.events.emit('ui:plot', id),
           flyLogs: (x, y, frame, n) => this.flyLogs(x, y, frame, n),
+          growSeconds: () => growPerTap(state),
         });
         this.plotViews.set(plot.id, view);
       }
