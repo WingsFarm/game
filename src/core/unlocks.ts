@@ -1,4 +1,5 @@
 import { BALANCE } from '../config/balance';
+import { BUILDINGS } from '../config/buildings';
 import { isLockedResource } from '../config/products';
 import { RECIPE_BY_ID, RecipeDef, RECIPES } from '../config/recipes';
 import { TREES } from '../config/trees';
@@ -22,9 +23,21 @@ export function isTreeLocked(state: GameState, treeId: string): boolean {
 export const recipeUnlock = (recipeId: string) =>
   UPGRADES.find((u) => u.effect.type === 'unlockRecipe' && u.effect.recipe === recipeId);
 
-/** Locked while it makes a locked product, or while its unlock isn't bought. */
+/** Building a station type stands in (the first one with that type on a floor). */
+const stationBuilding = (type: string) => Object.values(BUILDINGS).find((b) => b.floors?.some((f) => f.includes(type)))?.id;
+
+/** Stations the recipe's building still needs before it can be picked (0 = enough). */
+export function recipeStationsMissing(state: GameState, r: RecipeDef): number {
+  const need = BALANCE.recipeStations[r.id] ?? 0;
+  const building = stationBuilding(r.station);
+  if (!need || !building) return 0;
+  return Math.max(0, need - state.stations.filter((s) => s.building === building).length);
+}
+
+/** Locked while it makes a locked product, while its building has too few stations, or while its unlock isn't bought. */
 export function isRecipeLocked(state: GameState, r: RecipeDef): boolean {
   if (Object.keys(r.output).some(isLockedResource)) return true;
+  if (recipeStationsMissing(state, r) > 0) return true;
   const g = giantForRecipe(r.id);
   if (g) return !state.giant.felled.includes(g.id) && (state.upgrades[`recipe_${r.id}`] ?? 0) < 1;
   const u = recipeUnlock(r.id);

@@ -1,4 +1,5 @@
 import { BALANCE } from '../config/balance';
+import { STATION_TYPES } from '../config/stations';
 import { STORAGE_ID } from '../config/buildings';
 import { INSIDE_DOOR_X, interiorDockX, WAREHOUSE } from '../config/layout';
 import { PRODUCTS } from '../config/products';
@@ -15,7 +16,7 @@ import { updateGoals } from './goals';
 import { dateKey } from './meta';
 import { critAverage, critChance, offlineEfficiency, offlineMaxSeconds, overnightBonusShare } from './modifiers';
 import { sellPrice } from './prices';
-import { cartCapacity, cartLoadTime, chopMult, growthMult, roleMult, stationSpeed, tripCapacity, truckLoad, workerSpeed } from './stats';
+import { cartCapacity, cartLoadTime, chopMult, growthMult, roleMult, stationSpeed, truckLoad, workerSpeed } from './stats';
 import { kindCap, kindOf } from './storage';
 import { mapDoorX } from './street';
 import { CART_BUILDING, CART_DEST, cartDropSpot, cartHomeSpot, pushSpeed } from './systems/cartSystem';
@@ -30,9 +31,9 @@ import { GameState } from './types';
  * Offline progress: a throughput model, not a replay of every worker.
  *
  * 1. Steady rates per stage come from the state at save time (offlineRates): logs per second from the
- *    plots (growth, chopping, replanting, the cart), and per station its batches per second, its haul
- *    cost (trips between its dock / tray and the warehouse, from path distance and walk speed) and the
- *    crew's hauling hours. The chain's throughput is whatever its bottleneck allows.
+ *    plots (growth, chopping, replanting, the cart), and per station its batches per second and the
+ *    worker time a batch costs (a worker runs each station; inputs and output go to and from the
+ *    warehouse at once). The chain's throughput is whatever its bottleneck allows.
  * 2. Those rates run in BALANCE.offline.chunk-second steps (runChunk) so the warehouse caps and the
  *    truck are checked as time passes.
  * 3. Nothing is wasted: each unit made is counted once, as either stored (shelf room), sold by the
@@ -52,8 +53,8 @@ export interface StationRate {
   batches: number;
   /** Chain step: 1 for stations fed by logs, 1 + the deepest input's step otherwise. */
   depth: number;
-  /** Hauling worker-seconds one batch costs (tray run for each input, dock -> warehouse for the output). */
-  haul: number;
+  /** Worker-seconds one batch costs: running it, plus part of the walk over to the station. */
+  work: number;
 }
 
 export interface OfflineRates {
@@ -62,8 +63,8 @@ export interface OfflineRates {
   /** Logs per second the plots could grow, before workers and the cart limit them. */
   logsMax: Record<string, number>;
   stations: StationRate[];
-  /** Hauling worker-seconds per second left for the stations after the forest and the cart. */
-  haulBudget: number;
+  /** Generalist worker-seconds per second left for the stations after the forest and the cart. */
+  workBudget: number;
   /** Crew damage per second on the Giant Tree (0 without a playable giant or crew). */
   giantDps: number;
 }
@@ -82,10 +83,9 @@ export function pathDistance(state: GameState, a: string, aSpot: number, b: stri
   return insideLeg(a, aSpot) + Math.abs(mapDoorX(state, a) - mapDoorX(state, b)) + insideLeg(b, bSpot);
 }
 
-/** Round trip (s) for a hauler between the warehouse drop and a building's dock, with pickup and drop. */
-function haulTrip(state: GameState, building: string, speed: number): number {
-  const d = pathDistance(state, STORAGE_ID, WAREHOUSE.dropX, building, interiorDockX + 16);
-  return (2 * d) / speed + BALANCE.worker.pickupTime + BALANCE.worker.depositTime;
+/** Seconds a worker walks to a station between batches: part of the way from the warehouse. */
+function stationWalk(state: GameState, building: string, speed: number): number {
+  return (BALANCE.offline.forestWalk * pathDistance(state, STORAGE_ID, WAREHOUSE.dropX, building, interiorDockX)) / speed;
 }
 
 /** Round trip (s) of the Forest cart: pushed to the Sawmill, unloaded, pushed back. */
@@ -130,10 +130,9 @@ export function offlineRates(state: GameState): OfflineRates {
   // Worker pools (worker-seconds per second). Specialists only do their role; generalists anything.
   let ljEffort = 0; // lumberjacks: chop effort per second
   let planters = 0; // planters: replants per second
-  let haulTime = 0; // haulers
-  let genTime = 0; // generalists
+  let haulTime = 0; // haulers (the cart only)
+  let genTime = 0; // generalists (the only ones who run stations)
   let genEffortSum = 0;
-  let capTime = 0; // sum of time x carry capacity over everyone who hauls
   let anyHauler = false;
   for (const w of state.workers) {
     const tasks = allowedTasks(state, w);
@@ -145,30 +144,23 @@ export function offlineRates(state: GameState): OfflineRates {
     } else if (tasks.includes('chop')) ljEffort += effort(w) * awake;
     else if (tasks.includes('replant')) planters += (roleMult(w, 'replant') / BALANCE.worker.replantTime) * awake;
     else if (tasks.includes('haul')) haulTime += awake;
-    if (tasks.includes('haul')) {
-      anyHauler = true;
-      capTime += awake * tripCapacity(state, w);
-    }
+    if (tasks.includes('haul')) anyHauler = true;
   }
   const genEffort = genTime > 0 ? genEffortSum / (genTime / awake) : 0; // effort per generalist-second
 
-  const haulCap = capTime > 0 ? capTime / (haulTime + genTime || 1) : BALANCE.worker.capacity;
-
-  // Stations: batch rate, chain depth, haul cost per batch.
+  // Stations: batch rate (one worker at it), chain depth, worker time per batch.
   const speed = workerSpeed(state);
   const stations: StationRate[] = [];
   for (const st of state.stations) {
     if (st.off) continue;
     const recipe = currentRecipe(state, st);
     if (!recipe) continue;
-    const trip = haulTrip(state, st.building, speed);
-    let haul = 0;
-    // A tray run per input from the warehouse (even saws: the cart only tops their trays up), and the
-    // output from the dock to the warehouse. Both go as items come: about tripBatches a trip.
-    const per = BALANCE.offline.tripBatches;
-    haul += (Object.keys(recipe.input).length * trip) / Math.min(BALANCE.trayBatches, per);
-    for (const n of Object.values(recipe.output)) haul += (n * trip) / Math.min(haulCap, n * per);
-    stations.push({ id: st.id, recipe, batches: stationSpeed(state, st) / recipe.time, depth: 0, haul });
+    const time = recipe.time / stationSpeed(state, st);
+    // A worker re-picks a task after each batch: often the same station, sometimes after a walk.
+    const work = time + stationWalk(state, st.building, speed) / BALANCE.offline.tripBatches;
+    // Stations only run while someone works them: not at night (auto stations would run on).
+    const share = STATION_TYPES[st.type].auto ? 1 : awake;
+    stations.push({ id: st.id, recipe, batches: share / time, depth: 0, work });
   }
   setDepths(stations);
 
@@ -186,11 +178,11 @@ export function offlineRates(state: GameState): OfflineRates {
     chopNeed[tree.log] = tree.chopEffort / tree.logs;
     perTree[tree.log] = tree.logs;
   }
-  // Hauling the stations need at full speed, as far as inputs allow: an hour of the plots' logs plus
-  // the stock on hand (a bench with no boards coming needs no haulers).
+  // Worker time the stations need at full speed, as far as inputs allow: an hour of the plots' logs
+  // plus the stock on hand (a bench with no boards coming needs nobody).
   const flow: Bag = { ...state.stock };
   for (const [log, n] of Object.entries(logsMax)) add(flow, log, n * 3600);
-  const stationHaul = anyHauler ? stationPass(stations, flow, 3600, 1, {}, {}, planTargets(stations, flow, 3600)).haul / 3600 : 0;
+  const stationWork = stationPass(stations, flow, 3600, 1, {}, {}, planTargets(stations, flow, 3600)).work / 3600;
   // Seconds a generalist walks to the Forest for a task: part of the way from the warehouse.
   const forestWalk = (BALANCE.offline.forestWalk * pathDistance(state, STORAGE_ID, WAREHOUSE.dropX, CART_BUILDING, cartHomeSpot())) / speed;
   const cartCost = cartTrip(state) / Math.max(1, cartCapacity(state)); // worker-seconds per log
@@ -212,14 +204,17 @@ export function offlineRates(state: GameState): OfflineRates {
     const trees = (effortLeft > 0 ? effortLeft / Math.max(1e-9, effort) : 0) * (replants);
     return (effortLeft > 0 ? effortLeft / genEffort : 0) + replantLeft * (BALANCE.worker.replantTime + forestWalk) + trees * forestWalk;
   };
-  /** The crew can grow, cart and haul this many logs per second while the stations run at share g. */
+  /**
+   * The crew can grow and cart this many logs per second while the stations run at share g. Haulers
+   * only push the cart; generalists cover the forest, the stations and the rest of the cart.
+   */
   const fits = (logs: Bag, g: number) => {
-    const gen = forestTime(logs);
+    const gen = forestTime(logs) + g * stationWork;
     if (gen > genTime + 1e-12) return false;
     const total = Object.values(logs).reduce((a, n) => a + n, 0);
-    // Nobody who hauls: the owner pushes the cart (and nobody feeds the stations).
+    // Nobody who hauls: the owner pushes the cart.
     if (!anyHauler) return total <= ownerCart + 1e-12;
-    return total * cartCost + g * stationHaul <= haulTime + genTime - gen + 1e-12;
+    return gen + Math.max(0, total * cartCost - haulTime) <= genTime + 1e-12;
   };
   const scaled = (bag: Bag, k: number, plus: Bag = {}) => {
     const out: Bag = { ...plus };
@@ -242,10 +237,10 @@ export function offlineRates(state: GameState): OfflineRates {
   for (const [log, max] of Object.entries(logsMax)) extra[log] = Math.max(0, max - (base[log] ?? 0));
   const h = solve((x) => fits(scaled(extra, x, base), g));
   const logs = scaled(extra, h, base);
-  const haulBudget = g * stationHaul;
+  const workBudget = g * stationWork;
 
   const giantDps = giantPlayable(state) ? crewDps(state) : 0;
-  return { logs, logsMax, stations, haulBudget, giantDps };
+  return { logs, logsMax, stations, workBudget, giantDps };
 }
 
 /** Chain step of each station: logs are step 0, a station is one past its deepest input's makers. */
@@ -289,13 +284,13 @@ type Plan = Map<string, number>;
 
 /**
  * Stations for one chunk: in chain order, each step shares its inputs among its stations. `s` scales
- * every station (the hauling bottleneck). With `targets`, a contested input goes first to what the
+ * every station (the worker-time bottleneck). With `targets`, a contested input goes first to what the
  * next steps will use (each station up to its target), and only then, in proportion, to the rest:
  * boards make the legs a chair waits for before more seats, as online (stationSystem overShare).
- * Mutates pool / produced / consumed; returns the hauling worker-seconds used and the batches run.
+ * Mutates pool / produced / consumed; returns the worker-seconds used and the batches run.
  */
 function stationPass(stations: StationRate[], pool: Bag, dt: number, s: number, produced: Bag, consumed: Bag, targets?: Plan) {
-  let haul = 0;
+  let work = 0;
   const done: Plan = new Map();
   /** Run each station of a step for up to want(st) batches, inputs shared in proportion. */
   const run = (step: StationRate[], want: (st: StationRate) => number) => {
@@ -315,7 +310,7 @@ function stationPass(stations: StationRate[], pool: Bag, dt: number, s: number, 
         add(pool, res, batches * q);
         add(produced, res, batches * q);
       }
-      haul += batches * st.haul;
+      work += batches * st.work;
       done.set(st.id, (done.get(st.id) ?? 0) + batches);
     }
   };
@@ -333,7 +328,7 @@ function stationPass(stations: StationRate[], pool: Bag, dt: number, s: number, 
     run(step, first);
     run(step, (st) => full(st) - (done.get(st.id) ?? 0));
   }
-  return { haul, done };
+  return { work, done };
 }
 
 /**
@@ -378,7 +373,7 @@ interface ChunkOptions {
 
 /**
  * dt seconds of offline production on `pool` (the warehouse stock). Logs come in, stations run as far
- * as their inputs and the haulers allow, the truck sells auto-sell items, and whatever is past a
+ * as their inputs and the workers allow, the truck sells auto-sell items, and whatever is past a
  * category's shelf cap is sold at the night price.
  */
 export function runChunk(state: GameState, rates: OfflineRates, pool: Bag, dt: number, ledger: OfflineLedger, opts: ChunkOptions = {}) {
@@ -388,10 +383,10 @@ export function runChunk(state: GameState, rates: OfflineRates, pool: Bag, dt: n
     add(pool, log, n * dt);
     add(produced, log, n * dt);
   }
-  // Hauling bottleneck: the largest share of full speed whose hauling fits the crew's hours.
-  const budget = rates.haulBudget * dt;
+  // Worker bottleneck: the largest share of full speed whose station work fits the crew's hours.
+  const budget = rates.workBudget * dt;
   const targets = planTargets(rates.stations, pool, dt);
-  const trial = (s: number) => stationPass(rates.stations, { ...pool }, dt, s, {}, {}, targets).haul <= budget + 1e-9;
+  const trial = (s: number) => stationPass(rates.stations, { ...pool }, dt, s, {}, {}, targets).work <= budget + 1e-9;
   const s = solve(trial);
   stationPass(rates.stations, pool, dt, s, produced, consumed, targets);
   for (const [res, n] of Object.entries(produced)) add(ledger.produced, res, n);

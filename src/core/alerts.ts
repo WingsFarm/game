@@ -1,5 +1,4 @@
 import { BUILDINGS } from '../config/buildings';
-import { STATION_TYPES } from '../config/stations';
 import { GROWN, STUMP, TREES } from '../config/trees';
 import { UPGRADES } from '../config/upgrades';
 import { stationsIn } from './GameState';
@@ -28,8 +27,8 @@ export function buildingAlerts(state: GameState, id: string): BuildingAlerts {
   if (def.kind === 'processor') {
     for (const st of stationsIn(state, id)) {
       const s = stationStatus(state, st);
-      if (s.kind === 'waiting' || s.kind === 'fetch' || s.kind === 'noRecipe' || (s.kind === 'ready' && st.workers.length === 0 && !STATION_TYPES[st.type].auto)) idle = true;
-      if (s.kind === 'full' || s.kind === 'dockFull') full = true;
+      if (s.kind === 'waiting' || s.kind === 'noRecipe' || (s.kind === 'noWorker' && !s.coming)) idle = true;
+      if (s.kind === 'full') full = true;
     }
   } else if (def.kind === 'plots') {
     const plots = state.plots.filter((p) => TREES[p.tree].building === id);

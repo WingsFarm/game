@@ -115,7 +115,7 @@ export function rawSurplus(state: GameState, res: string): boolean {
     const r = currentRecipe(state, st);
     if (!r || !(res in r.input)) return false;
     const k = stationStatus(state, st).kind;
-    return k === 'ready' || k === 'working' || k === 'waiting' || k === 'fetch';
+    return k === 'working' || k === 'waiting' || k === 'noWorker';
   });
 }
 

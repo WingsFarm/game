@@ -5,20 +5,21 @@ import Phaser from 'phaser';
 import { BUILDINGS, stationSlots } from '../config/buildings';
 import { FLOOR_HEIGHT, INSIDE_SCALE, INTERIOR } from '../config/layout';
 import { SCREEN } from '../config/screens';
-import { tapDock, tapStation } from '../core/actions';
+import { tapStation } from '../core/actions';
+import { RECIPE_BY_ID } from '../config/recipes';
+import { resourceIcon } from '../render/ui/rows';
 import { builtFloors, findStation, stationsIn } from '../core/GameState';
 import { buyUpgrade, canBuy, getCost, isMaxed } from '../core/systems/upgradeSystem';
 import { WorkerState } from '../core/types';
 import { createText, UIText } from '../render/text';
 import { Button, makeButton } from '../render/ui/Button';
-import { isBlocked, onTap } from '../render/ui/input';
-import { PileView } from '../render/views/PileView';
+import { isBlocked } from '../render/ui/input';
 import { StationView } from '../render/views/StationView';
 import { buildingSky, gableRoof, propTile } from '../render/views/BuildingShell';
 import { WorkerSpot } from '../render/views/WorkerView';
 import { STATION_TYPES } from '../config/stations';
 import { UPGRADES } from '../config/upgrades';
-import { PAPER_TEXT, PROPS_ATLAS, useProps } from '../render/ui/skin';
+import { icon, PAPER_TEXT, PROPS_ATLAS, useArt, useProps } from '../render/ui/skin';
 import { BUILDING_ART, BUILDING_LOOK, BuildingArt, COLORS, INTERIOR_COLORS, STATION_ART } from '../render/visuals';
 import { ScreenScene } from './ScreenScene';
 
@@ -27,7 +28,8 @@ type Vis = Phaser.GameObjects.Rectangle | Phaser.GameObjects.Image | Phaser.Game
 
 /**
  * Any processor building (sawmill, workshop, a future smelter): cutaway with floors stacked
- * upward, each a row of station slots. Locked floors show "under construction". Dock by the door.
+ * upward, each a row of station slots. Locked floors show "under construction". Each finished batch
+ * pops a crate out of the door toward the warehouse (just a picture: it's on the shelves already).
  * Everything is derived from buildings.ts floors + layout.ts, so new buildings need no new scene.
  */
 export class ProcessorScene extends ScreenScene {
@@ -36,7 +38,8 @@ export class ProcessorScene extends ScreenScene {
   private emptySlots: Vis[][] = [];
   /** "New Saw" + price button, shown in the next empty slot when the building's addStation upgrade is a slot button. */
   private slotBuy: { title: UIText; button: Button }[] = [];
-  private dock!: PileView;
+  /** Batches each station had finished when last drawn (a new one pops a crate). */
+  private batchesSeen = new Map<string, number>();
   private groundY = 0;
   private floorH = 0;
   private colW = 0;
@@ -137,13 +140,10 @@ export class ProcessorScene extends ScreenScene {
       this.floorOverlays[f] = this.art ? this.scaffolding(this.art, bottom) : this.lockedOverlay(bottom);
     }
 
-    // Ground floor: open door on the left, dock pile next to it (tap = carry to the warehouse).
+    // Ground floor: open door on the left (finished goods pop out of it to the warehouse).
     if (this.art) this.add.image(margin - 6, this.groundY - SLAB, PROPS_ATLAS.key, this.art.door).setOrigin(0, 1).setScale(INSIDE_SCALE).setDepth(1);
     else this.add.rectangle(margin - 4, this.groundY - 44, 10, 44 - SLAB, INTERIOR_COLORS.door).setOrigin(0, 0).setDepth(1);
     if (this.art?.dockDecor) this.add.image(this.dockX(), this.groundY - this.floorH + 74, PROPS_ATLAS.key, this.art.dockDecor).setScale(INSIDE_SCALE).setDepth(1);
-    createText(this, this.dockX(), this.groundY - 74, 'Dock', COLORS.muted, 8).setOrigin(0.5, 1);
-    this.dock = new PileView(this, this.dockX(), this.groundY - SLAB, INSIDE_SCALE);
-    onTap(anchor(`dock:${this.building}`, this.add.zone(this.dockX(), this.groundY - 40, dockW, 70)), () => tapDock(this.ctx.state, this.building));
   }
 
   // --- Pixel-art shell (BUILDING_ART) ----------------------------------------------------------
@@ -271,6 +271,11 @@ export class ProcessorScene extends ScreenScene {
         this.stationViews.set(st.id, view);
       }
       view.update(state, st);
+      if (st.job) this.lastOutput.set(st.id, Object.keys(RECIPE_BY_ID[st.job.recipe].output)[0]);
+      const done = st.batches ?? 0;
+      const seen = this.batchesSeen.get(st.id);
+      if (seen !== undefined && done > seen && st.job === null) this.popCrate(st, view);
+      this.batchesSeen.set(st.id, done);
     }
     const builtSlots = stationsIn(state, this.building).length;
     const buy = this.slotUpgrade();
@@ -294,7 +299,6 @@ export class ProcessorScene extends ScreenScene {
       b.button.setEnabled(canBuy(state, buy!));
     });
     this.floorOverlays.forEach((objs, f) => objs.forEach((o) => o.setVisible(!open(f))));
-    this.dock.update(state.buildings[this.building].dock, BUILDINGS[this.building].dockCapacity);
   }
 
   protected workerSpot(w: WorkerState, i: number): WorkerSpot | null {
@@ -313,9 +317,24 @@ export class ProcessorScene extends ScreenScene {
         return { x: this.slotX(col) + side * (stand + Math.floor(idx / 2) * 10), y: this.floorBottom(s.floor) - SLAB, face: -side };
       }
     }
-    if (t?.kind === 'haul' && w.carrying) return { x: this.dockX() + 16, y: ground, face: -1 };
     return { x: INTERIOR.margin + 8 + (i % 5) * 9, y: ground };
   }
+
+  /** A crate (the output's icon) hops off the station and slides out of the door, then fades. */
+  private popCrate(st: { id: string; slot: number }, view: StationView) {
+    const last = this.lastOutput.get(st.id);
+    if (!last) return;
+    const from = view.anchorPoint();
+    const crate = useArt(this) ? icon(this, from.x, from.y, resourceIcon(last)) : this.add.rectangle(from.x, from.y, 8, 8, 0xc89a5a).setStrokeStyle(1, 0x5a3a1a);
+    crate.setDepth(6);
+    const toX = this.dockX();
+    const toY = this.groundY - SLAB - 8;
+    this.tweens.add({ targets: crate, y: from.y - 10, duration: 160, ease: 'Quad.easeOut' });
+    this.tweens.add({ targets: crate, x: toX, y: toY, delay: 160, duration: 520, ease: 'Quad.easeIn' });
+    this.tweens.add({ targets: crate, alpha: 0, delay: 620, duration: 180, onComplete: () => crate.destroy() });
+  }
+  /** Output of the batch each station ran last (set while a batch runs; the crate shows it). */
+  private lastOutput = new Map<string, string>();
 
   protected entrySpot() {
     return { x: INTERIOR.margin - 10, y: this.groundY - SLAB };

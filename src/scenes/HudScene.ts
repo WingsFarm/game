@@ -38,7 +38,7 @@ import { GameContext, getContext } from '../GameContext';
 import { createText, UIText } from '../render/text';
 import { Button, makeButton } from '../render/ui/Button';
 import { icon, nine, PAPER_TEXT, panel, useArt } from '../render/ui/skin';
-import { currentRecipeRow, recipeListRow, recipeRow, roleRow, Row, sectionRow, stationOffRow, sellSectionRow, truckSellRow, stationUpgradeRow, textRow, treeListRow, upgradeRow, workersSummaryRow } from '../render/ui/rows';
+import { currentRecipeRow, recipeListRow, recipeRow, roleRow, Row, sectionRow, stationOffRow, sellSectionRow, truckSellRow, stationUpgradeRow, textRow, treeListRow, upgradeRow, workerTaskRow, workersSummaryRow } from '../render/ui/rows';
 import { GROWN, STUMP, TREES, treesFor } from '../config/trees';
 import { growthProgress, plannedTree, plantTree } from '../core/systems/treeSystem';
 import { BirdFlyby } from '../render/views/BirdFlyby';
@@ -798,6 +798,8 @@ export class HudScene extends Phaser.Scene {
         return { hints: this.meter.active().map((b) => b.text), suggested: def ? `${def.name} (${upgradePlace(def)})` : null };
       }));
       scrollFrom = y;
+      add(sectionRow(this, y, 'Doing now'));
+      for (let i = 0; i < state.workers.length; i++) add(workerTaskRow(this, y, W, i));
       add(sectionRow(this, y, 'Crew'));
       const helps = (roleId: string) => () => this.meter.active().some((b) => b.role === roleId);
       for (const role of ROLES) {
@@ -848,7 +850,7 @@ export class HudScene extends Phaser.Scene {
       title = `${type.name} · ${BUILDINGS[st.building].name} F${stationSlots(st.building)[st.slot].floor + 1}`;
       add(textRow(this, y, (s) => {
         const cur = findStation(s, spec.id)!;
-        const status = statusText(stationStatus(s, cur), cur.workers.length, type.auto).text;
+        const status = statusText(stationStatus(s, cur)).text;
         return type.auto ? `${status} · runs by itself` : `${status} · workers ${cur.workers.length}/${type.slots}`;
       }));
       if (type.auto && type.choosable) {

@@ -1,30 +1,45 @@
 import { BALANCE } from '../../config/balance';
+import { BUILDINGS } from '../../config/buildings';
 import { GIANT_ID } from '../../config/layout';
+import { RESOURCE_BY_ID } from '../../config/resources';
 import { mapDoorX } from '../street';
 import { ALL_TASKS, ROLE_BY_ID } from '../../config/roles';
 import { STATION_TYPES } from '../../config/stations';
 import { STUMP, TREES } from '../../config/trees';
 import { findStation } from '../GameState';
-import { tripCapacity } from '../stats';
 import { kindOf, kindPending, kindStock, productionBlocked, storageCap } from '../storage';
 import { canFell } from './treeSystem';
-import { GameState, PlotState, Task, TaskKind, WorkerState } from '../types';
-import { batchesAvailable, currentRecipe } from './stationSystem';
-import { haulOptions, sourceBuilding } from './logistics';
+import { GameState, Phase, PlotState, Task, TaskKind, WorkerState } from '../types';
+import { batchesAvailable, currentRecipe, starvedFor } from './stationSystem';
+import { waitingAt } from './logistics';
 import { giantPlayable } from '../giant';
-import { CART_BUILDING, CART_DEST, cartReady, parkCart, unloadCart } from './cartSystem';
+import { CART_BUILDING, CART_DEST, cartLoad, cartReady, cartWhy, parkCart, unloadCart } from './cartSystem';
 
 const W = BALANCE.taskWeights;
+const resName = (id: string) => RESOURCE_BY_ID[id]?.name ?? id;
 
 /** Building a plot is in. */
 export const plotBuilding = (plot: PlotState) => TREES[plot.tree].building;
 
+/** "Sawmill needs Pine Logs" when a station waits for this item, else null. */
+function starvedWhy(state: GameState, res: string): string | null {
+  const st = starvedFor(state, res);
+  return st ? `${BUILDINGS[st.building]?.name ?? st.building} needs ${resName(res)}` : null;
+}
+
 /**
- * Pick the most needed task this worker may do: highest backlog * weight, nearest on ties.
- * Specialists only consider their role's tasks. Claims the target so others pick something else.
+ * Pick the most valuable task this worker may do. Score = backlog x weight (taskWeights), x
+ * BALANCE.tasks.starved when it unblocks a station waiting for its output; nearest wins a tie.
+ *   cart:    the cart is full / logs pile up on the ground (backlog: logs waiting)
+ *   chop:    grown trees whose logs have shelf room (backlog: grown trees)
+ *   replant: stumps (backlog: stumps)
+ *   operate: a station with its inputs on the shelves and room for its output (backlog: batches, max 5)
+ * Specialists only consider their role's tasks. Claims the target so others pick something else, and
+ * notes why it was picked (task.why) for the Workers sheet.
  */
 export function chooseTask(state: GameState, w: WorkerState): Task | null {
   const allowed = allowedTasks(state, w);
+  const boost = BALANCE.tasks.starved;
   let best: { score: number; dist: number; task: Task } | null = null;
   const consider = (score: number, building: string, task: Task) => {
     if (score <= 0) return;
@@ -35,44 +50,37 @@ export function chooseTask(state: GameState, w: WorkerState): Task | null {
     state.plots.filter((p) => p.claimedBy === null && pred(p)).sort((a, b) => a.slot - b.slot);
 
   // Giant crew: chop the Giant Tree (only them; it's their whole job).
-  if (allowed.includes('giant') && giantPlayable(state)) return { kind: 'giant' };
-  // A full cart (or one the player sent) goes first: logs pile up in the Forest while it waits.
+  if (allowed.includes('giant') && giantPlayable(state)) return { kind: 'giant', why: 'Giant crew' };
+
   if (allowed.includes('haul') && cartReady(state)) {
-    const task: Task = { kind: 'cart', leg: 'fetch' };
-    claim(state, w, task);
-    return task;
+    const logs = Object.keys(state.cart.load);
+    const starved = logs.map((r) => starvedWhy(state, r)).find(Boolean);
+    const backlog = cartLoad(state) + waitingAt(state, CART_BUILDING);
+    consider(backlog * W.cart * (starved ? boost : 1), CART_BUILDING, { kind: 'cart', leg: 'fetch', why: starved ?? cartWhy(state) });
   }
   if (allowed.includes('chop')) {
-    // Storage full of a log type: leave those trees standing.
+    // Shelf full of a log type: leave those trees standing.
     const grown = freePlots((p) => canFell(p) && !productionBlocked(state, TREES[p.tree].log));
-    if (grown[0]) consider(grown.length * W.chop, plotBuilding(grown[0]), { kind: 'chop', plotId: grown[0].id });
+    if (grown[0]) {
+      const starved = starvedWhy(state, TREES[grown[0].tree].log);
+      consider(grown.length * W.chop * (starved ? boost : 1), plotBuilding(grown[0]), { kind: 'chop', plotId: grown[0].id, why: starved ?? `${TREES[grown[0].tree].name} ready to chop` });
+    }
   }
   if (allowed.includes('replant')) {
     const stumps = freePlots((p) => p.stage === STUMP);
-    if (stumps[0]) consider(stumps.length * W.replant, plotBuilding(stumps[0]), { kind: 'replant', plotId: stumps[0].id });
+    if (stumps[0]) consider(stumps.length * W.replant, plotBuilding(stumps[0]), { kind: 'replant', plotId: stumps[0].id, why: stumps.length > 1 ? `${stumps.length} stumps` : 'a stump' });
   }
   for (const st of state.stations) {
-    const kind = STATION_TYPES[st.type].task;
-    if (STATION_TYPES[st.type].auto || !allowed.includes(kind) || st.workers.length >= STATION_TYPES[st.type].slots) continue;
-    consider(batchesAvailable(state, st) * W[kind] * outputRoom(state, st.id), st.building, { kind, stationId: st.id });
-  }
-  if (allowed.includes('haul')) {
-    const cap = tripCapacity(state, w);
-    for (const o of haulOptions(state)) {
-      // Tray runs carry a crate: a whole tray load (up to trayBatches batches) per trip, not just what fits in their arms.
-      const amount = Math.min(o.toStation ? Infinity : cap, o.available, o.space);
-      // A station that can't start its next batch gets its inputs first, and among those the one making
-      // what the chain is shortest on (legs before more seats for a chair).
-      const trayWeight = o.toStation ? (o.urgent ? BALANCE.trayUrgency : 1) * (0.2 + 2 * (o.need ?? 0.5)) : 1;
-      consider(Math.min(o.available, o.space) * W.haul * trayWeight, sourceBuilding(state, o.from), {
-        kind: 'haul',
-        from: o.from,
-        to: o.to,
-        resource: o.resource,
-        amount,
-        ...(o.toStation ? { toStation: o.toStation } : {}),
-      });
-    }
+    const def = STATION_TYPES[st.type];
+    const kind = def.task;
+    if (def.auto || !allowed.includes(kind) || st.workers.length >= def.slots) continue;
+    const batches = batchesAvailable(state, st);
+    if (batches <= 0) continue;
+    const r = currentRecipe(state, st)!;
+    const out = Object.keys(r.output)[0];
+    const starved = out ? starvedWhy(state, out) : null;
+    const why = starved ?? `${Object.keys(r.input).map(resName).join(' + ')} on the shelves`;
+    consider(batches * W[kind] * outputRoom(state, st.id) * (starved ? boost : 1), st.building, { kind, stationId: st.id, why });
   }
 
   const task = (best as { task: Task } | null)?.task ?? null;
@@ -81,8 +89,8 @@ export function chooseTask(state: GameState, w: WorkerState): Task | null {
 }
 
 /**
- * 0..1: share of warehouse room left for a station's output. Scarce outputs (e.g. seats while legs pile up)
- * score higher, so workers spread over stations by what the chain needs.
+ * 0..1: share of warehouse room left for a station's output. Scarce outputs score higher, so workers
+ * spread over stations by what the shelves need.
  */
 function outputRoom(state: GameState, stationId: string): number {
   const st = findStation(state, stationId)!;
@@ -132,10 +140,33 @@ export function releaseTask(state: GameState, w: WorkerState) {
 export function taskBuilding(state: GameState, w: WorkerState): string | null {
   const t = w.task;
   if (!t) return null;
-  if (t.kind === 'haul') return w.carrying ? t.to! : sourceBuilding(state, t.from!);
   if (t.kind === 'cart') return t.leg === 'out' ? CART_DEST : CART_BUILDING;
   if (t.kind === 'giant') return GIANT_ID;
   if (t.stationId) return findStation(state, t.stationId)?.building ?? null;
   const plot = state.plots.find((p) => p.id === t.plotId);
   return plot ? plotBuilding(plot) : null;
+}
+
+/** What a worker is doing, in words: "Hauling" + "cart full", "Making Stool" + "Workshop needs ...". */
+export function taskInfo(state: GameState, w: WorkerState): { kind: TaskKind | 'idle' | 'home' | 'sleep'; doing: string; why: string } {
+  if (w.phase === Phase.SLEEPING) return { kind: 'sleep', doing: 'Sleeping', why: 'night' };
+  if (w.phase === Phase.HOMEWARD) return { kind: 'home', doing: 'Going home', why: 'night' };
+  const t = w.task;
+  if (!t) return { kind: 'idle', doing: 'Idle', why: 'nothing to do' };
+  const why = t.why ?? '';
+  switch (t.kind) {
+    case 'cart':
+      return { kind: 'cart', doing: 'Hauling', why };
+    case 'chop':
+      return { kind: 'chop', doing: 'Chopping', why };
+    case 'replant':
+      return { kind: 'replant', doing: 'Replanting', why };
+    case 'giant':
+      return { kind: 'giant', doing: 'Chopping the Giant Tree', why: 'Giant crew' };
+    default: {
+      const st = t.stationId ? findStation(state, t.stationId) : undefined;
+      const r = st ? currentRecipe(state, st) : null;
+      return { kind: t.kind, doing: r ? `Making ${r.name}` : 'At a station', why };
+    }
+  }
 }

@@ -32,20 +32,17 @@ export const stockOf = (state: GameState, resource: string) => state.stock[resou
 /** The resource's category is at capacity. */
 export const isFull = (state: GameState, resource: string) => kindStock(state, kindOf(resource)) >= storageCap(state, resource);
 
-/** Items already produced but not stored yet: on docks, on the forest floor, being carried. */
+/** Items already produced but not stored yet: logs on the forest floor or in the cart (stations store at once). */
 export function pendingOf(state: GameState, resource: string): number {
   let n = 0;
-  for (const b of Object.values(state.buildings)) n += b.dock[resource] ?? 0;
   for (const p of state.plots) if (lyingLog(p) === resource) n += p.logs;
   n += state.cart?.load[resource] ?? 0;
-  // Loads on their way to a station tray aren't coming back to the warehouse.
-  for (const w of state.workers) if (w.carrying?.resource === resource && !w.task?.toStation) n += w.carrying.amount;
   return n;
 }
 
 /**
  * Production of a resource stops while this is true ("storage full"). Counts items on their way to the
- * warehouse too, so whatever gets produced always has room — a dock can never clog with unstorable items.
+ * warehouse too (logs on the ground and in the cart), so whatever gets produced always has room.
  */
 export const productionBlocked = (state: GameState, resource: string) =>
   kindStock(state, kindOf(resource)) + kindPending(state, kindOf(resource)) >= storageCap(state, resource);

@@ -16,18 +16,17 @@ const GP = BALANCE.gifts;
 
 export const itemLevel = (s: GameState, id: string) => s.meta.gear[id] ?? 0;
 
-/** An item's bonus at a level (0 = not owned): a fraction for % stats, whole items for carry. */
+/** An item's bonus at a level (0 = not owned), a fraction. */
 export function itemValue(def: GearDef, level: number): number {
   if (level <= 0) return 0;
-  const v = def.value * (1 + P.levelBonus * (level - 1));
-  return def.slot === 'shirt' ? Math.floor(v) : v;
+  return def.value * (1 + P.levelBonus * (level - 1));
 }
 
-/** "+12% chop speed" / "+2 carry capacity" for a stat value. */
+/** "+12% chop speed" for a stat value. */
 export function statText(stat: GearStat, v: number, short = false): string {
   const slot = SLOTS.find((x) => x.stat === stat)!;
   const name = short ? slot.short : slot.statName;
-  return stat === 'carry' ? `+${v} ${name}` : `+${Math.round(v * 100)}% ${name}`;
+  return `+${Math.round(v * 100)}% ${name}`;
 }
 
 /** An item's bonus at a level (at least 1), as text. */
@@ -40,7 +39,7 @@ export function wornValue(s: GameState, w: WorkerState, slot: GearSlot): number 
   return def ? itemValue(def, itemLevel(s, def.id)) : 0;
 }
 
-/** Bonus from one worker's gear for a stat: a fraction for % stats, items for carry. */
+/** Bonus from one worker's gear for a stat, a fraction. */
 export function gearBonus(s: GameState, w: WorkerState, stat: GearStat): number {
   if (!w.gear) return 0;
   let total = 0;
@@ -49,7 +48,7 @@ export function gearBonus(s: GameState, w: WorkerState, stat: GearStat): number 
 }
 
 /** 1 + bonus, for % stats. */
-export const gearMult = (s: GameState, w: WorkerState, stat: Exclude<GearStat, 'carry'>) => 1 + gearBonus(s, w, stat);
+export const gearMult = (s: GameState, w: WorkerState, stat: GearStat) => 1 + gearBonus(s, w, stat);
 
 /** A worker's total bonuses, one line per stat that has one ("+16% chop"). */
 export function bonusLines(s: GameState, w: WorkerState, short = true): string[] {
@@ -132,7 +131,7 @@ export function autoEquipWorker(s: GameState, workerId: number): number {
 /** How much a worker's role wants a stat (auto-equip all hands the best items out by this, then by hire order). */
 function statWeight(role: string | null, stat: GearStat): number {
   if (role === 'lumberjack' || role === 'giant') return stat === 'chop' ? 3 : 1;
-  if (role === 'hauler') return stat === 'carry' ? 3 : stat === 'speed' ? 2 : 1;
+  if (role === 'hauler') return stat === 'push' ? 3 : stat === 'speed' ? 2 : 1;
   if (role === 'planter') return stat === 'speed' ? 2 : 1;
   return 1;
 }

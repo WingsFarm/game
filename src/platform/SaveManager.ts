@@ -8,6 +8,7 @@ import { RESOURCES } from '../config/resources';
 import { costAt } from '../core/systems/upgradeSystem';
 import { applyRoles, createInitialState, ECON_VERSION, newLook, SAVE_VERSION } from '../core/GameState';
 import { GameState, Phase } from '../core/types';
+import { addStock } from '../core/storage';
 import { StorageAdapter } from './StorageAdapter';
 
 const SAVE_KEY = 'idle-gatherer-save';
@@ -135,13 +136,16 @@ function migrate(saved: Partial<GameState>): GameState {
   state.econ = ECON_VERSION;
   for (let lvl = state.upgrades.addPlot ?? 0; lvl > plotDef.maxLevel; lvl--) state.coins += costAt(plotDef, lvl - 1);
   if ((state.upgrades.addPlot ?? 0) > plotDef.maxLevel) state.upgrades.addPlot = plotDef.maxLevel;
+  absorbHauls(state);
+  // The first furniture goal became the Stool (was the Chair).
+  if ((state.tutorial.goal as string) === 'chair') state.tutorial.goal = 'stool';
   const plotIds = new Set(state.plots.map((p) => p.id));
   // Workers from before looks existed get one now (saved from then on).
   for (const w of state.workers) w.look ??= newLook(state, w.id);
   for (const w of state.workers) {
     const t = w.task;
-    const plotId = t?.plotId ?? (t?.from?.kind === 'plot' ? t.from.id : undefined);
-    if (plotId !== undefined && !plotIds.has(plotId)) Object.assign(w, { task: null, phase: Phase.IDLE, carrying: null, timer: 0 });
+    const plotId = t?.plotId;
+    if (plotId !== undefined && !plotIds.has(plotId)) Object.assign(w, { task: null, phase: Phase.IDLE, timer: 0 });
   }
   applyRoles(state);
   // Wardrobe rework: boots became pants, the three gift boxes one gift (free gifts were counted per box),
@@ -165,4 +169,28 @@ function migrate(saved: Partial<GameState>): GameState {
   // Beds (house update): every existing worker keeps a bed.
   state.house.beds = Math.max(state.house.beds, state.workers.length);
   return state;
+}
+
+/**
+ * Warehouse-hub update: nothing waits between buildings any more. Items on building docks, in station
+ * trays and in workers' hands from an older save go on the warehouse shelves; haul trips are dropped
+ * (the cart is the only hauling now) and workers on auto-run stations from before leave them.
+ */
+function absorbHauls(state: GameState) {
+  type Old = Record<string, unknown> & { dock?: Record<string, number>; tray?: Record<string, number>; carrying?: { resource: string; amount: number } | null };
+  for (const b of Object.values(state.buildings) as unknown as Old[]) {
+    for (const [res, n] of Object.entries(b.dock ?? {})) addStock(state, res, n);
+    delete b.dock;
+  }
+  for (const st of state.stations as unknown as Old[]) {
+    for (const [res, n] of Object.entries(st.tray ?? {})) addStock(state, res, n);
+    delete st.tray;
+  }
+  const ids = new Set(state.workers.map((w) => w.id));
+  for (const st of state.stations) st.workers = st.workers.filter((id) => ids.has(id) && state.workers.find((w) => w.id === id)?.task?.stationId === st.id);
+  for (const w of state.workers as unknown as (Old & GameState['workers'][number])[]) {
+    if (w.carrying) addStock(state, w.carrying.resource, w.carrying.amount);
+    delete w.carrying;
+    if (w.task?.kind === 'haul') Object.assign(w, { task: null, phase: Phase.IDLE, timer: 0 });
+  }
 }

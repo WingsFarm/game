@@ -2,7 +2,7 @@ import { formatNum } from '../../core/format';
 import Phaser from 'phaser';
 import { RecipeDef, recipesFor } from '../../config/recipes';
 import { RESOURCE_BY_ID, RESOURCES, ResourceKind } from '../../config/resources';
-import { GENERALIST_COLOR, ROLES } from '../../config/roles';
+import { GENERALIST_COLOR, ROLE_BY_ID, ROLES } from '../../config/roles';
 import { SCREEN } from '../../config/screens';
 import { UpgradeDef } from '../../config/upgrades';
 import { findStation } from '../../core/GameState';
@@ -25,7 +25,8 @@ import {
   stationMaxed,
   stationUpgradeCost,
 } from '../../core/systems/upgradeSystem';
-import { GameState } from '../../core/types';
+import { GameState, WorkerState } from '../../core/types';
+import { taskInfo } from '../../core/systems/taskSystem';
 import { idleWorkers, roleEffect, unassignedWorkers, upgradeAffects, upgradeChange } from '../../core/advice';
 import { createText, UIText } from '../text';
 import { COLORS, KIND_ICONS, RESOURCE_ICONS, TEXT_STYLE, TREE_ART } from '../visuals';
@@ -97,6 +98,57 @@ export function textRow(scene: Phaser.Scene, y: number, text: (state: GameState)
 
 /** Icons for the role rows (UI kit frames). */
 const ROLE_ICONS: Record<string, string> = { lumberjack: 'icon_log', hauler: 'icon_nav_warehouse', planter: 'icon_tree_pine', giant: 'icon_giant', '': 'icon_worker' };
+
+/**
+ * One worker in the Workers sheet: what they're doing and why ("Hauling - cart full"). Row `index`
+ * shows the index-th worker (hidden when there are fewer).
+ */
+export function workerTaskRow(scene: Phaser.Scene, y: number, w: number, index: number): Row {
+  const H = 18;
+  const art = useArt(scene);
+  const mark = art ? icon(scene, PAD + 10, y + H / 2, 'icon_worker').setDisplaySize(12, 12) : null;
+  const label = createText(scene, PAD + 22, y + 3, '', TEXT_STYLE.color, 9).setWordWrapWidth(w - PAD * 2 - 24);
+  return {
+    height: H,
+    objects: mark ? [mark, label] : [label],
+    update(state) {
+      const wk = state.workers[index];
+      label.setVisible(!!wk);
+      mark?.setVisible(!!wk);
+      if (!wk) return;
+      const t = taskInfo(state, wk);
+      const role = wk.role ? ROLE_BY_ID[wk.role]?.name : null;
+      label.setText(`#${index + 1}${role ? ` ${role}` : ''}: ${t.doing}${t.why ? ` - ${t.why}` : ''}`).setColor(t.kind === 'idle' ? '#f2c94c' : TEXT_STYLE.color);
+      if (mark) mark.setFrame(taskIconName(state, wk)).setDisplaySize(12, 12);
+    },
+  };
+}
+
+/** Icon of what a worker is doing (above their head, Workers sheet): role icons, or a station's output. */
+export function taskIconName(state: GameState, w: WorkerState): string {
+  const t = taskInfo(state, w);
+  switch (t.kind) {
+    case 'chop':
+      return ROLE_ICONS.lumberjack;
+    case 'cart':
+    case 'haul':
+      return ROLE_ICONS.hauler;
+    case 'replant':
+      return ROLE_ICONS.planter;
+    case 'giant':
+      return ROLE_ICONS.giant;
+    case 'idle':
+      return 'icon_idle';
+    case 'home':
+    case 'sleep':
+      return 'icon_moon_clock';
+    default: {
+      const st = w.task?.stationId ? findStation(state, w.task.stationId) : undefined;
+      const r = st ? currentRecipe(state, st) : null;
+      return r ? resourceIcon(Object.keys(r.output)[0]) : 'icon_worker';
+    }
+  }
+}
 
 /**
  * One role in the Workers sheet: icon, name and count, what one more worker there adds in plain numbers,

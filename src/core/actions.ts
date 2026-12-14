@@ -5,8 +5,7 @@ import { findStation } from './GameState';
 import { critChance, critMult, tapPower } from './modifiers';
 import { chopMult, tutorialGrowth } from './stats';
 import { productionBlocked } from './storage';
-import { instantHaul } from './systems/logistics';
-import { fetchOneBatch, stationStatus, workStation } from './systems/stationSystem';
+import { workStation } from './systems/stationSystem';
 import { canFell, chopPlot, growPlot, replantPlot } from './systems/treeSystem';
 import { GameState } from './types';
 
@@ -23,7 +22,7 @@ export const growPerTap = (state: GameState) => BALANCE.click.grow * tapPower(st
  * Player taps — the early-game way to run every stage before workers take over.
  * Plot (its tree): a grown tree is chopped, a stump is replanted (watered) and a growing tree grows
  * a moment faster (watered); never a chop below grown. Lying logs have their own tap
- * (cartLoading.tapLoad). Chop, replant and grow taps scale with tap power.
+ * (cartSystem.tapLoad). Chop, replant and grow taps scale with tap power.
  */
 export function tapPlot(state: GameState, plotId: number, rand: () => number = Math.random): PlotTap {
   const plot = state.plots.find((p) => p.id === plotId);
@@ -52,12 +51,8 @@ export function tapPlot(state: GameState, plotId: number, rand: () => number = M
 export function tapStation(state: GameState, stationId: string): boolean {
   const st = findStation(state, stationId);
   if (!st) return false;
-  // Short on inputs at the station: the tap carries one batch over from the warehouse first.
-  if (stationStatus(state, st).kind === 'fetch') fetchOneBatch(state, st);
   const worked = workStation(state, st, BALANCE.click.process * tapPower(state));
   if (worked) count(state, 'tap');
   return worked;
 }
 
-/** Tap on a building's dock: carry it to the warehouse. */
-export const tapDock = (state: GameState, building: string) => instantHaul(state, { kind: 'dock', id: building }) > 0;

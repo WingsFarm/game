@@ -57,7 +57,7 @@ export function roleEffect(state: GameState, roleId: string | null): string {
       return `+${fmt(perMin)} logs/min each (fells a ${tree.name} in ${fmt(fellSeconds(state, true))}s)`;
     }
     case 'hauler':
-      return `carries ${Math.floor(carryCapacity(state) * bonus)} per trip (others ${Math.floor(carryCapacity(state))})`;
+      return 'pushes the Forest cart, nothing else (stations need no hauling)';
     case 'planter':
       return `replants a stump in ${fmt(BALANCE.worker.replantTime / bonus)}s each`;
     case 'giant': {
@@ -83,7 +83,8 @@ export type BottleneckId =
   | 'treesGrowing' // a saw waits for logs, every tree is still growing
   | 'boardsForBench' // a workbench waits for boards / materials
   | 'partsForBench' // a workbench waits for parts another bench makes
-  | 'needHauler' // inputs sit in the warehouse, nobody brings them / logs pile up in the forest
+  | 'needHauler' // logs pile up in the forest waiting for the cart
+  | 'noWorker' // a station could run but nobody works it
   | 'stumps' // stumps nobody replants
   | 'storageFull' // production stopped: the warehouse is full
   | 'noBed' // can't hire: every bed is taken
@@ -118,9 +119,10 @@ export function bottlenecks(state: GameState): Bottleneck[] {
     if (kind === 'part') out.push({ id: 'partsForBench', text: `Workshop waiting for ${name}: set a bench to make it` });
     else out.push({ id: 'boardsForBench', text: `Workshop waiting for ${name}: speed up the Sawmill?` });
   }
-  const fetching = [...saws, ...benches].filter((s) => s.kind === 'fetch' || s.kind === 'dockFull').length;
-  if (fetching >= 2 || waitingAt(state, 'forest') >= 6)
-    out.push({ id: 'needHauler', text: roles ? 'Goods waiting to be carried: add a Hauler?' : 'Goods waiting to be carried: hire a worker?', role: 'hauler' });
+  const unmanned = [...saws, ...benches].filter((s) => s.kind === 'noWorker' && !s.coming).length;
+  if (unmanned > 0) out.push({ id: 'noWorker', text: `${unmanned} station${unmanned > 1 ? 's' : ''} with nobody at ${unmanned > 1 ? 'them' : 'it'}: hire a worker?` });
+  if (waitingAt(state, 'forest') >= 6)
+    out.push({ id: 'needHauler', text: roles ? 'Logs waiting for the cart: add a Hauler?' : 'Logs waiting for the cart: hire a worker?', role: 'hauler' });
   if (plots.filter((p) => p.stage === STUMP && p.claimedBy === null).length >= 2)
     out.push({ id: 'stumps', text: roles ? 'Stumps waiting to be replanted: add a Planter?' : 'Stumps waiting to be replanted: hire a worker?', role: 'planter' });
   const idle = idleWorkers(state);
@@ -315,7 +317,8 @@ const FIXES: Record<BottleneckId, string[]> = {
   treesGrowing: ['treeGrowth', 'addPlot'],
   boardsForBench: ['addSaw', 'sawmillSpeed'],
   partsForBench: ['addWorkshopStation', 'workshopSpeed'],
-  needHauler: ['carryCapacity', 'workerSpeed', 'hireWorker'],
+  needHauler: ['cartSize', 'workerSpeed', 'hireWorker'],
+  noWorker: ['hireWorker', 'addBed'],
   stumps: ['hireWorker', 'specialization'],
   noBed: ['addBed'],
   idle: [],

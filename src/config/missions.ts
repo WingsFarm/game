@@ -49,8 +49,8 @@ export interface MilestoneDef {
 // --- What's unlocked -------------------------------------------------------------------------------
 
 export const hasSaw = (s: GameState) => stationsIn(s, 'sawmill').length > 0;
-/** The first chair is made (the early goal chain is done): chairs sell, the Village opens. */
-export const madeFirstChair = (s: GameState) => s.tutorial.goal === 'done' || counter(s, 'made:chair') > 0;
+/** The first furniture is made (the early goal chain is done: a stool): the Village opens. */
+export const madeFirstChair = (s: GameState) => s.tutorial.goal === 'done' || counter(s, 'made:stool') > 0 || counter(s, 'made:chair') > 0;
 export const villageOpen = (s: GameState) => s.tutorial.step !== 'waitChair';
 const giantIndex = (s: GameState) => s.giant.index;
 const giantTappable = (s: GameState) => madeFirstChair(s) && giantIndex(s) < GIANTS.length && GIANTS[giantIndex(s)].playable;
@@ -88,7 +88,7 @@ export const MILESTONES: MilestoneDef[] = [
   { id: 'firstSale', name: 'Open for Business', desc: 'Sell your first item', size: 'small', target: 1, progress: (s) => s.stats.sold, icon: 'icon_coins' },
   { id: 'hire1', name: 'First Hire', desc: 'Hire a worker', size: 'small', target: 1, progress: (s) => s.workers.length, icon: 'icon_worker' },
   { id: 'firstSaw', name: 'Sawdust', desc: 'Build a saw in the Sawmill', size: 'small', target: 1, progress: (s) => stationsIn(s, 'sawmill').length, icon: 'icon_nav_sawmill' },
-  { id: 'firstChair', name: 'Have a Seat', desc: 'Make your first chair', size: 'medium', target: 1, progress: (s) => (madeFirstChair(s) ? 1 : 0), icon: 'icon_chair', requires: hasSaw },
+  { id: 'firstChair', name: 'Have a Seat', desc: 'Make your first chair', size: 'medium', target: 1, progress: (s) => (counter(s, 'made:chair') > 0 ? 1 : 0), icon: 'icon_chair', requires: madeFirstChair },
   { id: 'day3', name: 'Settling In', desc: 'Reach day 3', size: 'small', target: 3, progress: (s) => s.day.count, icon: 'icon_moon_clock' },
   { id: 'firstOrder', name: 'Neighbourly', desc: 'Deliver a Village order', size: 'medium', target: 1, progress: (s) => s.city.delivered, icon: 'icon_nav_city', requires: villageOpen },
   { id: 'sold100', name: 'Busy Truck', desc: 'Sell 100 items', size: 'small', target: 100, progress: (s) => s.stats.sold, icon: 'icon_coins' },

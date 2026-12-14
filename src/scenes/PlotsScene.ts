@@ -14,7 +14,7 @@ import { PROPS_ATLAS, useProps } from '../render/ui/skin';
 import { propImage, propTile } from '../render/views/BuildingShell';
 import { LogPileView } from '../render/views/LogPileView';
 import { OwnerView } from '../render/views/OwnerView';
-import { PLOT_LOGS_DX, PLOT_STAND_DX, PlotView } from '../render/views/PlotView';
+import { PLOT_STAND_DX, PlotView } from '../render/views/PlotView';
 import { WorkerSpot } from '../render/views/WorkerView';
 import { COLORS, FOREST_ART } from '../render/visuals';
 import { ScreenScene } from './ScreenScene';
@@ -426,13 +426,11 @@ export class PlotsScene extends ScreenScene {
   protected workerSpot(w: WorkerState, i: number): WorkerSpot | null {
     if (w.at !== this.building) return null;
     const t = w.task;
-    // Carrying logs out: along the path to the pile, then off toward the sawmill.
-    if (w.carrying && t?.kind === 'haul') return { x: FOREST.pileX - 16, y: FOREST.walkY, face: 1 };
-    const plotId = t?.plotId ?? (t?.from?.kind === 'plot' ? t.from.id : undefined);
+    const plotId = t?.plotId;
     const plot = plotId !== undefined ? this.ctx.state.plots.find((p) => p.id === plotId) : undefined;
     if (plot && w.phase !== Phase.IDLE) {
       const s = PLOT_SLOTS[plot.slot];
-      return t?.kind === 'haul' ? { x: s.x + PLOT_LOGS_DX - 14, y: s.y, face: 1 } : { x: s.x + PLOT_STAND_DX, y: s.y, face: 1 };
+      return { x: s.x + PLOT_STAND_DX, y: s.y, face: 1 };
     }
     // Waiting on the path, left of the pile.
     return { x: 20 + (i % 10) * 14, y: FOREST.walkY };

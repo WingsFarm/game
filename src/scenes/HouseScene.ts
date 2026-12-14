@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { HAIR_COLORS, HAIR_STYLES, HAT_COLORS, HATS, SHIRTS, SKIN_TONES } from '../config/appearance';
 import { BALANCE } from '../config/balance';
-import { BUILDINGS } from '../config/buildings';
+import { taskInfo } from '../core/systems/taskSystem';
 import { GEAR_BY_ID, SLOTS } from '../config/gear';
 import { HOME_ID } from '../config/layout';
 import { DESIGN_VIEW_H, SCREEN } from '../config/screens';
@@ -373,9 +373,7 @@ export class HouseScene extends ScreenScene {
     if (w.phase === Phase.SLEEPING) return 'Asleep in bed';
     if (w.phase === Phase.HOMEWARD) return 'Heading home';
     if (inBed(w)) return 'Resting in bed';
-    if (w.carrying) return 'Carrying goods';
-    const at = w.at ? BUILDINGS[w.at]?.name ?? (w.at === 'giant' ? 'Giant Tree' : w.at) : null;
-    if (w.phase === Phase.IDLE) return at ? `Waiting: ${at}` : 'Waiting';
-    return at ? `Working: ${at}` : 'On the road';
+    const t = taskInfo(this.ctx.state, w);
+    return t.kind === 'idle' ? 'Idle: nothing to do' : `${t.doing}${t.why ? ` (${t.why})` : ''}`;
   }
 }

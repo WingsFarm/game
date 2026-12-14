@@ -1,4 +1,3 @@
-import { BALANCE } from './balance';
 
 /**
  * plots: tree plots (trees.ts names the building they grow in).
@@ -14,8 +13,6 @@ export interface BuildingDef {
   floors?: string[][];
   /** processor: slots built at the start (in slot order); upgrades build the rest. */
   startStations?: number;
-  /** processor: items its dock holds. */
-  dockCapacity?: number;
 }
 
 /**
@@ -25,7 +22,7 @@ export interface BuildingDef {
 export const BUILDINGS: Record<string, BuildingDef> = {
   forest: { id: 'forest', name: 'Forest', kind: 'plots' },
   // No saw at the start: building the first one is an early goal (logs go to the truck until then).
-  sawmill: { id: 'sawmill', name: 'Sawmill', kind: 'processor', floors: [['saw', 'saw', 'saw']], startStations: 0, dockCapacity: BALANCE.dockCapacity.sawmill },
+  sawmill: { id: 'sawmill', name: 'Sawmill', kind: 'processor', floors: [['saw', 'saw', 'saw']], startStations: 0 },
   workshop: {
     id: 'workshop',
     name: 'Workshop',
@@ -38,9 +35,8 @@ export const BUILDINGS: Record<string, BuildingDef> = {
       ['bench', 'bench', 'bench'],
       ['bench', 'bench', 'bench'],
     ],
-    // Three benches: they default to Legs, Seat and Backrest, the parts of the first chair.
-    startStations: 3,
-    dockCapacity: BALANCE.dockCapacity.workshop,
+    // One bench at the start: it makes Stools from planks. The Chair line needs three (recipeStations).
+    startStations: 1,
   },
   warehouse: { id: 'warehouse', name: 'Warehouse', kind: 'storage' },
 };

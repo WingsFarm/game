@@ -3,7 +3,8 @@ import Phaser from 'phaser';
 import { RECIPE_BY_ID } from '../../config/recipes';
 import { RESOURCE_BY_ID } from '../../config/resources';
 import { STATION_TYPES } from '../../config/stations';
-import { currentRecipe, jobProgress, StationStatus, stationStatus, trayCap, trayOf } from '../../core/systems/stationSystem';
+import { currentRecipe, jobProgress, StationStatus, stationStatus } from '../../core/systems/stationSystem';
+import { stockOf } from '../../core/storage';
 import { GameState, StationState } from '../../core/types';
 import { createText, UIText } from '../text';
 import { onTap } from '../ui/input';
@@ -20,21 +21,17 @@ const resName = (id: string) => RESOURCE_BY_ID[id]?.name ?? id;
 const DUST_COLORS = [0xe8cf9a, 0xd9b27a, 0xf3e2b8];
 const DUST_EVERY_MS = 60;
 
-/** Short status line under a station's recipe chip. */
-export function statusText(s: StationStatus, workers: number, auto = false): { text: string; color: string } {
+/** Short status line under a station's recipe chip: Working / Waiting for X / Output full / No worker. */
+export function statusText(s: StationStatus): { text: string; color: string } {
   switch (s.kind) {
     case 'working':
       return { text: 'Working', color: COLORS.good };
-    case 'ready':
-      return workers || auto ? { text: 'Starting', color: COLORS.good } : { text: 'Ready - tap or assign', color: '#f2c94c' };
+    case 'noWorker':
+      return s.coming ? { text: 'Worker coming', color: COLORS.good } : { text: 'No worker', color: '#f2c94c' };
     case 'waiting':
-      return { text: `Needs ${resName(s.resource)}`, color: '#f2c94c' };
-    case 'fetch':
-      return { text: `Waiting for ${resName(s.resource)} (hauler)`, color: '#f2c94c' };
+      return { text: `Waiting for ${resName(s.resource)}`, color: '#f2c94c' };
     case 'full':
-      return { text: `Warehouse full: ${resName(s.resource)}`, color: COLORS.full };
-    case 'dockFull':
-      return { text: 'Dock full', color: COLORS.full };
+      return { text: `Output full: ${resName(s.resource)}`, color: COLORS.full };
     case 'noRecipe':
       return { text: 'Pick a recipe', color: '#f2c94c' };
     case 'off':
@@ -57,7 +54,7 @@ export class StationView {
   private nextDust = 0;
   private chipText: UIText;
   private status: UIText;
-  /** Input tray: what haulers have brought (have/room per input). */
+  /** Inputs per batch and what the warehouse holds of them ("Board 2 (5)"). */
   private tray: UIText;
   private bar: ProgressBar;
   private pips: (Phaser.GameObjects.Rectangle | Phaser.GameObjects.Image)[] = [];
@@ -103,7 +100,7 @@ export class StationView {
     this.up = new UpgradeTag(scene, x + 36, floorY - 40, 4.5, onOpen);
     // Wrap inside the station column (~94px) so long statuses never run into the next station.
     this.status = createText(scene, x, chipY + 12, '', undefined, 8).setOrigin(0.5, 0).setDepth(4).setWordWrapWidth(88);
-    this.tray = createText(scene, x, chipY + 34, '', COLORS.muted, 8).setOrigin(0.5, 0).setDepth(4);
+    this.tray = createText(scene, x, chipY + 25, '', COLORS.muted, 8).setOrigin(0.5, 0).setDepth(4);
     this.bar = this.auto ? new ProgressBar(scene, 60, 4) : new ProgressBar(scene, 56, 3);
     const slots = STATION_TYPES[station.type].slots;
     const kit = useArt(scene);
@@ -162,6 +159,11 @@ export class StationView {
     return parts;
   }
 
+  /** Where a finished piece leaves the bench (top of the work surface). */
+  anchorPoint() {
+    return { x: this.x, y: this.floorY - 40 };
+  }
+
   update(state: GameState, st: StationState) {
     this.up.setBadge(canBuyStation(state, st));
     const r = currentRecipe(state, st);
@@ -170,11 +172,11 @@ export class StationView {
     const label = `${choosable ? name : STATION_TYPES[st.type].name}${st.level ? ` L${st.level}` : ''}`;
     this.chipText.setText(this.auto ? label : `${label} ▾`);
     const s = stationStatus(state, st);
-    const { text, color } = statusText(s, st.workers.length, STATION_TYPES[st.type].auto);
+    const { text, color } = statusText(s);
     this.status.setText(text).setColor(color);
-    // Tray: e.g. "Tray: Board 2/2" (inputs of the recipe it runs next).
+    // Inputs straight from the warehouse: e.g. "Uses Board 2 (have 5)".
     const tr = st.off ? null : r;
-    this.tray.setText(tr ? 'Tray: ' + Object.keys(tr.input).map((res) => `${RESOURCE_BY_ID[res]?.name ?? res} ${trayOf(st, res)}/${trayCap(tr, res)}`).join(', ') : '');
+    this.tray.setText(tr ? 'Uses ' + Object.entries(tr.input).map(([res, n]) => `${resName(res)} ${n} (have ${Math.floor(stockOf(state, res))})`).join(', ') : '');
     this.bar.update(this.x, this.floorY - 62, jobProgress(st), this.auto || st.job !== null, 4);
     this.pips.forEach((p, i) => {
       const on = i < st.workers.length;
@@ -196,9 +198,9 @@ export class StationView {
         this.piece.y = this.pieceY - (tap ? INSIDE_SCALE : 0);
       }
     }
-    const throwsDust = this.blade && (this.auto || this.art?.shavings) && !(this.art?.shavings && product);
+    const throwsDust = this.blade && !(this.art?.shavings && product);
     if (running && throwsDust && this.blade && this.scene.time.now >= this.nextDust) {
-      this.nextDust = this.scene.time.now + (this.auto && !this.art?.shavings ? DUST_EVERY_MS : DUST_EVERY_MS * 2.5);
+      this.nextDust = this.scene.time.now + (this.art?.shavings ? DUST_EVERY_MS * 2.5 : DUST_EVERY_MS);
       this.dust(this.blade);
     }
     if (this.spinner && this.art?.spin) {

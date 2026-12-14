@@ -4,16 +4,17 @@ import { addItems } from '../GameState';
 import { cartCapacity, cartSpeedMult, workerSpeed } from '../stats';
 import { addStock } from '../storage';
 import { CartState, GameState, Phase, PlotState } from '../types';
-import { fillTrays, freeSpace, trayRoomFor } from './logistics';
+import { freeSpace, waitingAt } from './logistics';
 import { allowedTasks } from './taskSystem';
 import { lyingLog } from './treeSystem';
 import { walkTo } from './walking';
 
 /**
- * The Forest's cart (wheelbarrow). Fallen logs roll into it (or a tap throws them in). When it is full,
- * or the player taps "Send now", a hauler walks over and pushes it to the Sawmill: the logs top up the
- * saws' trays and the rest goes to the warehouse stock; then the cart is pushed back. With no worker
- * who hauls (early game, or everyone asleep) the owner pushes it.
+ * The Forest's cart (wheelbarrow), the only hauling in the game. Fallen logs roll into it (or a tap
+ * throws them in). When it is full, logs pile up on the ground (BALANCE.tasks.groundLogs) or the player
+ * taps "Send now", a worker who may haul pushes it to the Sawmill, the logs go on the warehouse
+ * shelves, and the cart is pushed back. With no worker who hauls (early game, or everyone asleep) the
+ * owner pushes it.
  */
 export const CART_BUILDING = 'forest';
 export const CART_DEST = 'sawmill';
@@ -30,15 +31,22 @@ export const cartRoom = (s: GameState) => (s.cart.where === 'home' && s.cart.pus
 
 export const cartFull = (s: GameState) => cartLoad(s) >= cartCapacity(s);
 
+/** Logs on the forest floor have piled up past the threshold: the cart should go even if not full. */
+export const logsPiling = (s: GameState) => waitingAt(s, CART_BUILDING) >= BALANCE.tasks.groundLogs;
+
 /** Waiting at home for someone to push it out. */
-export const cartReady = (s: GameState) => s.cart.where === 'home' && s.cart.pusher === null && cartLoad(s) > 0 && ((cartFull(s) && !s.cart.hold) || s.cart.sendNow);
+export const cartReady = (s: GameState) =>
+  s.cart.where === 'home' && s.cart.pusher === null && cartLoad(s) > 0 && (((cartFull(s) || logsPiling(s)) && !s.cart.hold) || s.cart.sendNow);
+
+/** Why the cart is ready to go (Workers sheet). */
+export const cartWhy = (s: GameState) => (s.cart.sendNow ? 'you sent it' : cartFull(s) ? 'cart full' : 'logs piling up');
 
 /** Move up to `max` logs lying at a plot into the cart (only what the saws / warehouse can take). Returns logs moved. */
 export function loadCart(s: GameState, plot: PlotState, max = Infinity): number {
   const room = cartRoom(s);
   if (room <= 0 || plot.logs <= 0) return 0;
   const res = lyingLog(plot);
-  const space = Math.max(0, freeSpace(s, res) + trayRoomFor(s, res));
+  const space = Math.max(0, freeSpace(s, res));
   const n = Math.floor(Math.min(room, plot.logs, max, space));
   if (n <= 0) return 0;
   plot.logs -= n;
@@ -62,12 +70,9 @@ export function departCart(s: GameState, pusher: number) {
   s.cart.trips++;
 }
 
-/** At the Sawmill: saw trays first, the rest onto the warehouse shelves. The cart heads back. */
+/** At the Sawmill: the logs go on the warehouse shelves (the saws take them from there). The cart heads back. */
 export function unloadCart(s: GameState) {
-  for (const [res, n] of Object.entries(s.cart.load)) {
-    const rest = fillTrays(s, res, n);
-    if (rest > 0) addStock(s, res, rest);
-  }
+  for (const [res, n] of Object.entries(s.cart.load)) addStock(s, res, n);
   s.cart.load = {};
   s.cart.where = 'back';
   s.cart.timer = 0;

@@ -1,6 +1,5 @@
 import Phaser from 'phaser';
 import { BALANCE } from '../../config/balance';
-import { RESOURCE_BY_ID } from '../../config/resources';
 import { GENERALIST_COLOR, ROLE_BY_ID } from '../../config/roles';
 import { chopMult, roleMult, workerSpeed } from '../../core/stats';
 import { GameState, Phase, WorkerState } from '../../core/types';
@@ -11,6 +10,8 @@ import { FOREST } from '../../config/layout';
 import { findStation } from '../../core/GameState';
 import { giantPlayable } from '../../core/giant';
 import { IdleMotion, IdlePose } from './IdleMotion';
+import { taskIconName } from '../ui/rows';
+import { icon, useArt } from '../ui/skin';
 
 /**
  * Chop strip frame by swing progress (core: the axe lands when the worker's timer wraps): strike right
@@ -23,7 +24,7 @@ const CHOP_FRAMES: [number, number][] = [
   [0.7, 1],
   [1, 2],
 ];
-import { COLORS, TASK_ANIM, WORKER_HEIGHT, WorkerAction, workerAnim, workerLook, workerVisual } from '../visuals';
+import { TASK_ANIM, WORKER_HEIGHT, WorkerAction, workerAnim, workerLook, workerVisual } from '../visuals';
 
 /** Where a screen scene wants a worker drawn. snap = follow exactly (map); otherwise the view walks there. */
 export interface WorkerSpot {
@@ -36,7 +37,6 @@ export interface WorkerSpot {
 
 /** Animation for the worker's phase / task once standing at its spot. */
 function actionFor(w: WorkerState): WorkerAction {
-  if (w.carrying) return 'carry';
   if (w.phase === Phase.MOVING || w.phase === Phase.HOMEWARD) return 'walk';
   if (w.phase === Phase.WORKING && w.task) return TASK_ANIM[w.task.kind];
   return 'idle';
@@ -47,7 +47,6 @@ function actionFor(w: WorkerState): WorkerAction {
  * (a saw waiting for logs would otherwise swing at thin air). Those workers fidget instead.
  */
 function resting(state: GameState, w: WorkerState): boolean {
-  if (w.carrying) return false;
   if (w.phase === Phase.IDLE) return true;
   if (w.phase !== Phase.WORKING || !w.task) return false;
   if (w.task.stationId && (w.task.kind === 'operate' || w.task.kind === 'assemble')) return !findStation(state, w.task.stationId)?.job;
@@ -64,7 +63,9 @@ export class WorkerView {
   /** Role marker: a short colored bar under the feet. */
   private marker: Phaser.GameObjects.Rectangle;
   /** Small colored item above the head while carrying. */
-  private item: Phaser.GameObjects.Rectangle;
+  /** What they're doing, as a small icon above their head (none while asleep / indoors at home). */
+  private taskIcon: Phaser.GameObjects.Image | null = null;
+  private taskIconFrame = '';
   private look: number;
   /** Modular character texture (chars kit) in use, or '' with the old PixelLab sheet. */
   private texKey = '';
@@ -85,7 +86,7 @@ export class WorkerView {
       ? scene.add.sprite(0, 0, '__DEFAULT').setOrigin(0.5, CHAR_ORIGIN_Y).setDepth(5).setScale(scale)
       : createVisual(scene, workerVisual(), 0, 0).setDepth(5).setScale(scale);
     this.marker = scene.add.rectangle(0, 0, 8 * scale, 2 * scale, GENERALIST_COLOR).setOrigin(0.5, 0).setDepth(5);
-    this.item = scene.add.rectangle(0, 0, 4 * scale, 4 * scale, 0xffffff).setStrokeStyle(1, COLORS.outline).setDepth(6).setVisible(false);
+    if (useArt(scene)) this.taskIcon = icon(scene, 0, 0, 'icon_worker').setDepth(6).setDisplaySize(5 * scale, 5 * scale).setAlpha(0.95);
   }
 
   place(x: number, y: number) {
@@ -132,16 +133,23 @@ export class WorkerView {
       this.cart = null;
     }
     this.cart?.update(x + this.facing * FOREST.pushDX * (this.scale / 2), y, this.facing, w.task?.leg === 'out' ? loadFrames(state.cart.load) : []);
-    this.item.setVisible(!!w.carrying);
-    if (w.carrying) {
-      this.item.setFillStyle(RESOURCE_BY_ID[w.carrying.resource]?.color ?? 0xffffff);
-      this.item.setPosition(x, y - (WORKER_HEIGHT + 5) * this.scale);
+    if (this.taskIcon) {
+      const show = w.phase !== Phase.SLEEPING;
+      this.taskIcon.setVisible(show);
+      if (show) {
+        const frame = taskIconName(state, w);
+        if (frame !== this.taskIconFrame) {
+          this.taskIconFrame = frame;
+          this.taskIcon.setFrame(frame).setDisplaySize(5 * this.scale, 5 * this.scale);
+        }
+        this.taskIcon.setPosition(x, y - (WORKER_HEIGHT + 6) * this.scale - (this.pose?.lift ?? 0) * this.scale);
+      }
     }
   }
 
   private animate(state: GameState, w: WorkerState, sprite: Phaser.GameObjects.Sprite, moving: boolean) {
     sprite.setFlipX(this.facing < 0);
-    const action = moving ? (w.carrying ? 'carry' : 'walk') : actionFor(w);
+    const action = moving ? 'walk' : actionFor(w);
     let key = workerAnim(this.look, action);
     if (this.chars && w.look) {
       // Recompose when the role (tool) or the worn gear changes; cached per look + gear.
@@ -187,6 +195,6 @@ export class WorkerView {
     this.cart?.destroy();
     this.body.destroy();
     this.marker.destroy();
-    this.item.destroy();
+    this.taskIcon?.destroy();
   }
 }

@@ -1,7 +1,7 @@
 /** Plain, JSON-serializable game state types. No Phaser imports allowed in core/. */
 
 /**
- * Worker phases. chop/replant/operate/assemble: MOVING -> WORKING. haul: MOVING -> CARRYING -> DELIVERING.
+ * Worker phases. chop/replant/operate/assemble: MOVING -> WORKING. cart: MOVING -> CARRYING -> DELIVERING -> CARRYING.
  * At night: (finish the current task) -> HOMEWARD (walk to the house) -> SLEEPING until morning.
  */
 export const Phase = {
@@ -17,22 +17,18 @@ export type Phase = (typeof Phase)[keyof typeof Phase];
 
 export type TaskKind = 'chop' | 'replant' | 'haul' | 'operate' | 'assemble' | 'giant' | 'cart';
 
-/** Where hauled items are picked up: logs lying at a plot, or a building's dock. */
-/** Where a haul picks up: logs on a plot, a building's dock, or the warehouse stock (feeding a station tray). */
-export type Source = { kind: 'plot'; id: number } | { kind: 'dock'; id: string } | { kind: 'store'; id: string };
-
+/**
+ * TaskKind 'haul' is a permission (who may push the Forest cart), not a task of its own: the cart is
+ * the only hauling there is. Stations take from and give to the warehouse at once.
+ */
 export interface Task {
   kind: TaskKind;
   plotId?: number;
   stationId?: string;
-  /** Haul only. */
-  from?: Source;
-  to?: string;
-  resource?: string;
-  /** Haul only: the station whose input tray gets the load (warehouse -> station). */
-  toStation?: string;
-  /** Haul only: items reserved for this trip. */
-  amount?: number;
+  /** Why it was picked (Workers sheet: "Hauling - cart full"). */
+  why?: string;
+  /** Operate: a batch ran while this worker stood there (the task ends when it's done). */
+  started?: boolean;
   /** Cart only: walking to the cart, pushing it out to the Sawmill, or bringing it back. */
   leg?: 'fetch' | 'out' | 'back';
 }
@@ -115,18 +111,16 @@ export interface StationState {
   off?: boolean;
   /** Batch in progress (inputs already taken from stock). */
   job: { recipe: string; progress: number } | null;
+  /** Batches finished (renderer pops a crate into the warehouse per batch). */
+  batches?: number;
   /** Workers assigned (at most the type's slots). */
   workers: number[];
   /** Per-station upgrade level (speed). */
   level: number;
-  /** Inputs brought from the warehouse by haulers (or a tap); batches start from here only. */
-  tray?: Record<string, number>;
 }
 
 export interface BuildingState {
   id: string;
-  /** Finished items waiting for a hauler to take them to the warehouse. */
-  dock: Record<string, number>;
 }
 
 export interface TruckState {
@@ -144,9 +138,8 @@ export interface WorkerState extends Walker {
   role: string | null;
   phase: Phase;
   task: Task | null;
-  /** Progress timer for WORKING (replant) / pickup / DELIVERING (seconds). */
+  /** Progress timer for WORKING (chop swing, replant) / DELIVERING (cart unload), seconds. */
   timer: number;
-  carrying: { resource: string; amount: number } | null;
   /** Gear worn per slot (item ids from config/gear.ts; owned items live in meta.gear). */
   gear?: Partial<Record<'hat' | 'shirt' | 'pants' | 'tool', string>>;
   /** Name and appearance, rolled once at hire (core/appearance.ts). Looks only. Absent in old saves until loaded. */
@@ -323,7 +316,7 @@ export interface CityState {
 /** Tutorial: waitChair -> openCity -> deliver -> explain -> done (core/city.ts). */
 export type TutorialStep = 'waitChair' | 'openCity' | 'deliver' | 'explain' | 'done';
 /** Early "Next goal" chain (core/goals.ts): chop -> sell -> hire -> saw -> planks -> chair -> done. */
-export type EarlyGoal = 'chop' | 'sell' | 'hire' | 'saw' | 'planks' | 'chair' | 'done';
+export type EarlyGoal = 'chop' | 'sell' | 'hire' | 'saw' | 'planks' | 'stool' | 'done';
 
 /** A frenzy in progress (core/bush.ts). Times in seconds since it started. */
 export interface FrenzyState {

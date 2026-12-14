@@ -153,10 +153,17 @@ export const BALANCE = {
   specialistBonus: 2,
 
   /**
-   * Generalists pick the task with the highest score = backlog * weight.
-   * Backlog units: grown trees, stumps, batches a station can run (max 5), items waiting to be hauled.
+   * A free generalist picks the task with the highest score = backlog x weight x (starved when the task
+   * unblocks a station that waits for its output). Backlog: grown trees, stumps, batches a station can
+   * run (max 5), logs waiting for the cart. core/systems/taskSystem.ts chooseTask.
    */
-  taskWeights: { chop: 3, replant: 2, operate: 2.5, assemble: 3, haul: 1, giant: 1, cart: 1 },
+  taskWeights: { chop: 3, replant: 2, operate: 2.5, assemble: 3, haul: 1, giant: 1, cart: 2 },
+  tasks: {
+    /** Score x this when the task feeds a station that is waiting for it (logs for a saw, boards for a bench). */
+    starved: 2,
+    /** The cart goes (not full) once this many logs lie on the forest floor waiting for room in it. */
+    groundLogs: 4,
+  },
 
   /**
    * growTimes: seconds sapling->young, young->grown. chopEffort: taps (or effort) to fell.
@@ -186,24 +193,25 @@ export const BALANCE = {
 
   /**
    * The Forest's cart (wheelbarrow): fallen logs roll into it; when it's full (or the player taps
-   * "Send now") a hauler pushes it to the Sawmill (saw trays first, the rest to the warehouse) and
-   * back. With nobody who hauls, the owner pushes it (after ownerDelay s). capacity: logs at level 0 (1-3), +perLevel per
+   * "Send now", or logs pile up on the ground: tasks.groundLogs) a worker pushes it to the Sawmill,
+   * where the logs go on the warehouse shelves, and back. The cart is the only hauling in the game:
+   * every station takes its inputs from the warehouse and puts its output there at once. With nobody who hauls, the owner pushes it (after ownerDelay s). capacity: logs at level 0 (1-3), +perLevel per
    * Bigger Cart level. pushSpeed: walk speed while pushing (x worker speed).
    */
   cart: { capacity: 2, perLevel: 1, pushSpeed: 0.85, unloadTime: 1, ownerDelay: 1.5 },
 
-  /** A station's input tray holds this many batches of each input (haulers keep it topped up). */
-  trayBatches: 2,
-  /** Hauls that let a waiting station start count this many times more than a normal haul. */
-  trayUrgency: 4,
-  /** Items a building's dock holds before its stations pause (haulers empty it into the warehouse). */
-  dockCapacity: { sawmill: 12, workshop: 16 } as Record<string, number>,
 
   /** Worker slots per worker-run station type (auto stations need none); per-station upgrade adds speed. */
   stations: {
     slots: {} as Record<string, number>,
     upgrade: { cost: 30, costScale: 1.7, maxLevel: 10, perLevel: 0.25 },
   },
+
+  /**
+   * Recipes that also need this many stations built in their building before they can be picked:
+   * the Chair line (legs, seat, backrest, chair) comes once the Workshop has room for it.
+   */
+  recipeStations: { leg: 3, seat: 3, backrest: 3, chair: 3 } as Record<string, number>,
 
   recipes: {
     // Saw (sawmill), in picker order.
@@ -237,7 +245,8 @@ export const BALANCE = {
     panel: recipe({ veneer: 2, board: 1 }, { panel: 1 }, 5, 6500),
     // Workbench furniture: parts + materials, sold by the truck. Each comes after its parts.
     chair: recipe({ leg: 4, seat: 1, backrest: 1 }, { chair: 1 }, 3),
-    stool: recipe({ leg: 3, seat: 1 }, { stool: 1 }, 2.5, 150),
+    // The first furniture: straight from planks on one Workbench, no parts.
+    stool: recipe({ board: 2 }, { stool: 1 }, 2.5),
     table: recipe({ leg: 4, tableTop: 1 }, { table: 1 }, 5, 900),
     bench: recipe({ leg: 4, slat: 4 }, { bench: 1 }, 4, 1000),
     fence: recipe({ post: 4, slat: 6 }, { fence: 1 }, 5, 1500), // after Fence Post (1100)
@@ -519,7 +528,7 @@ export const BALANCE = {
     /** Recipe unlocks that also need a City level (recipe id -> level). */
     recipeLevels: { table: 2, bench: 2, fence: 3, rockingChair: 3, roofKit: 4, bookshelf: 4, dresser: 5, cabinet: 5, picnicTable: 6 } as Record<string, number>,
     /** Guaranteed first order once the first chair is made (tutorial). No deadline. */
-    tutorialOrder: { res: 'chair', qty: 1, reward: 40, xp: 25 },
+    tutorialOrder: { res: 'stool', qty: 1, reward: 30, xp: 25 },
     /** Starter order offered instead when the Village is opened before the first chair. No deadline. */
     starterOrder: { res: 'pineLog', qty: 3, reward: 12, xp: 25 },
     /** Seconds between ad-paid order refreshes. */

@@ -64,7 +64,6 @@ export function addWorker(state: GameState): WorkerState {
     x: mapDoorX(state, STORAGE_ID),
     at: STORAGE_ID,
     timer: 0,
-    carrying: null,
   };
   worker.look = newLook(state, worker.id);
   state.workers.push(worker);

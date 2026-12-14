@@ -7,16 +7,16 @@ import { pendingOf, stockOf } from './storage';
 import { EarlyGoal, GameState } from './types';
 
 /**
- * Early "Next goal" chain shown on the Base card until the first chair: chop a tree, sell the logs,
- * hire a worker, build a saw, make planks, make a chair. Goals only move forward; each checks the
+ * Early "Next goal" chain shown on the Base card until the first stool: chop a tree, sell the logs,
+ * hire a worker, build a saw, make planks, make a stool (one Workbench, from planks). Goals only move forward; each checks the
  * state, so an older save catches up at once.
  */
-export const EARLY_GOALS: EarlyGoal[] = ['chop', 'sell', 'hire', 'saw', 'planks', 'chair', 'done'];
+export const EARLY_GOALS: EarlyGoal[] = ['chop', 'sell', 'hire', 'saw', 'planks', 'stool', 'done'];
 
 const has = (state: GameState, res: string) => stockOf(state, res) + pendingOf(state, res) > 0;
-/** A chair exists (stock, dock or carried). New products sit on a dock first, so this is always seen. */
-const madeChair = (state: GameState) => has(state, 'chair');
-const madePlanks = (state: GameState) => madeChair(state) || ['board', 'leg', 'seat', 'backrest', 'chair'].some((r) => has(state, r));
+/** A stool was ever made (it may be sold already). */
+const madeStool = (state: GameState) => has(state, 'stool') || (state.meta.counters['made:stool'] ?? 0) > 0;
+const madePlanks = (state: GameState) => madeStool(state) || ['board', 'leg', 'seat', 'backrest', 'chair', 'stool'].some((r) => has(state, r));
 
 /** Is this goal reached? */
 const reached: Record<EarlyGoal, (s: GameState) => boolean> = {
@@ -25,7 +25,7 @@ const reached: Record<EarlyGoal, (s: GameState) => boolean> = {
   hire: (s) => s.workers.length > 0,
   saw: (s) => madePlanks(s) || stationsIn(s, 'sawmill').length > 0,
   planks: madePlanks,
-  chair: madeChair,
+  stool: madeStool,
   done: () => false,
 };
 
@@ -39,21 +39,12 @@ export function updateGoals(state: GameState) {
   state.tutorial.goal = goal;
 }
 
-/** The first chair, step by step: a chair is 4 legs, a seat and a backrest, made on Workbenches. */
-const CHAIR_PARTS: [string, number, string][] = [
-  ['leg', 4, 'Legs'],
-  ['seat', 1, 'Seat'],
-  ['backrest', 1, 'Backrest'],
-];
-function chairHint(state: GameState): string {
+/** The first stool: a Workbench set to Stool, boards on the shelves, someone at the bench. */
+function stoolHint(state: GameState): string {
   const benches = stationsIn(state, 'workshop');
-  const set = (r: string) => benches.some((b) => (!b.off && b.recipe === r) || b.job?.recipe === r);
-  const short = (r: string, n: number) => stockOf(state, r) + pendingOf(state, r) < n;
-  const missing = CHAIR_PARTS.find(([r, n]) => short(r, n) && !set(r));
-  if (missing) return `First chair: set a Workbench to ${missing[2]}`;
-  if (CHAIR_PARTS.every(([r, n]) => !short(r, n)) && !set('chair')) return 'First chair: set a Workbench to Chair';
-  // One worker can't carry everything yet: boards and parts wait on the docks, a tap carries them.
-  return 'First chair: tap the Sawmill and Workshop docks to hurry the parts';
+  if (!benches.some((b) => !b.off && (b.recipe === 'stool' || b.job?.recipe === 'stool'))) return 'First stool: set a Workbench to Stool';
+  if (stockOf(state, 'board') < 2) return 'First stool: the saw is cutting Boards (2 per stool)';
+  return 'First stool: a worker makes it at the Workbench (tap it to help)';
 }
 
 /** Card text for the current early goal, or null once they're done. */
@@ -69,8 +60,8 @@ export function goalText(state: GameState): string | null {
       return `Build a saw in the Sawmill (${formatNum(getCost(state, UPGRADE_BY_ID.addSaw))}c)`;
     case 'planks':
       return 'Make planks: the saw cuts logs into Cut Boards';
-    case 'chair':
-      return chairHint(state);
+    case 'stool':
+      return stoolHint(state);
     default:
       return null;
   }

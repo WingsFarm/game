@@ -69,7 +69,7 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'addBed', name: 'Add a Bed', desc: '+1 bed in the house', sheet: 'house', ...B.addBed, effect: { type: 'addBed' } },
   { id: 'cozyBeds', name: 'Cozy Beds', desc: 'Well rested: walk 5% faster', sheet: 'house', ...B.cozyBeds, effect: { type: 'workerSpeed', perLevel: B.cozyBeds.perLevel } },
   { id: 'workerSpeed', name: 'Movement Speed', desc: 'Workers walk 15% faster', sheet: 'workers', ...B.workerSpeed, effect: { type: 'workerSpeed', perLevel: B.workerSpeed.perLevel } },
-  { id: 'carryCapacity', name: 'Carry Capacity', desc: '+1 per trip', sheet: 'workers', ...B.carryCapacity, effect: { type: 'carryCapacity', perLevel: B.carryCapacity.perLevel } },
+  // Carry Capacity is gone: nothing is carried between buildings any more (the cart is the only hauling).
   { id: 'specialization', name: 'Specialization', desc: 'Assign worker roles', sheet: 'workers', ...B.specialization, effect: { type: 'unlockRoles' } },
 
   { id: 'orderSlots', name: 'Order Board', desc: '+1 village order slot', sheet: 'city', ...B.orderSlots, effect: { type: 'orderSlots', perLevel: B.orderSlots.perLevel } },

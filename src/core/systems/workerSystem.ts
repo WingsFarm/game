@@ -1,14 +1,13 @@
 import { BALANCE } from '../../config/balance';
-import { FOREST, GIANT_CREW_X, HOME_ID, interiorDockX, interiorSlotX, PLOT_SLOTS, WAREHOUSE } from '../../config/layout';
+import { FOREST, GIANT_CREW_X, HOME_ID, interiorDockX, interiorSlotX, PLOT_SLOTS } from '../../config/layout';
 import { SCREEN } from '../../config/screens';
-import { stationSlots, STORAGE_ID } from '../../config/buildings';
+import { stationSlots } from '../../config/buildings';
 import { GROWN, STUMP } from '../../config/trees';
 import { STATION_TYPES } from '../../config/stations';
 import { findStation } from '../GameState';
 import { chopMult, roleMult, workerSpeed } from '../stats';
 import { GameState, Phase, WorkerState } from '../types';
 import { isNight } from './daySystem';
-import { deliver, takeFrom } from './logistics';
 import { canRun } from './stationSystem';
 import { chooseTask, releaseTask, taskBuilding } from './taskSystem';
 import { chopPlot, replantPlot } from './treeSystem';
@@ -21,9 +20,9 @@ import { insideDoor, walkTo as walk } from './walking';
 
 /**
  * Worker state machine, per task:
- *   chop / replant / operate / assemble: IDLE -> MOVING -> WORKING -> IDLE
- *   haul:                                IDLE -> MOVING -> CARRYING -> DELIVERING -> IDLE
+ *   chop / replant / operate / assemble: IDLE -> MOVING -> WORKING -> IDLE (operate: one batch, then choose again)
  *   cart:  IDLE -> MOVING (to the cart) -> CARRYING (push out) -> DELIVERING (unload) -> CARRYING (back) -> IDLE
+ * The cart is the only carrying: stations take from and give to the warehouse at once.
  * Walking (core/systems/walking.ts) crosses each screen to its door edge, the map strip between doors,
  * then the next screen to the spot: nobody teleports, and every leg takes time even off screen.
  * At night a worker takes no new task: once idle it walks home (HOMEWARD) and sleeps until morning.
@@ -62,20 +61,8 @@ export function updateWorkers(state: GameState, dt: number) {
           w.phase = Phase.CARRYING;
           break;
         }
-        if (w.task!.kind === 'haul') {
-          const t = w.task!;
-          const n = takeFrom(state, t.from!, t.resource!, t.amount ?? 0);
-          if (n <= 0) {
-            finish(state, w);
-            break;
-          }
-          w.carrying = { resource: t.resource!, amount: n };
-          w.phase = Phase.CARRYING;
-          w.timer = BALANCE.worker.pickupTime; // stays at the pile for a moment, then walks
-        } else {
-          w.phase = Phase.WORKING;
-          w.timer = 0;
-        }
+        w.phase = Phase.WORKING;
+        w.timer = 0;
         break;
       }
       case Phase.WORKING:
@@ -85,7 +72,7 @@ export function updateWorkers(state: GameState, dt: number) {
         if (w.task!.kind === 'cart') {
           const out = w.task!.leg === 'out';
           const to = out ? CART_DEST : CART_BUILDING;
-          if (!walk(state, w, to, out ? cartDropSpot() : cartHomeSpot(), pushSpeed(state) * (speed / baseSpeed), dt)) break;
+          if (!walk(state, w, to, out ? cartDropSpot() : cartHomeSpot(), pushSpeed(state) * (speed / baseSpeed) * gearMult(state, w, 'push'), dt)) break; // pants + shirt
           if (out) {
             w.phase = Phase.DELIVERING;
             w.timer = 0;
@@ -96,20 +83,12 @@ export function updateWorkers(state: GameState, dt: number) {
           }
           break;
         }
-        if (w.timer > 0) {
-          w.timer -= dt;
-          break;
-        }
-        const to = w.task!.to!;
-        if (walk(state, w, to, insideSpot(state, w, to), speed, dt)) {
-          w.phase = Phase.DELIVERING;
-          w.timer = 0;
-        }
+        finish(state, w); // an old save's haul trip: nothing to carry any more
         break;
       }
       case Phase.DELIVERING: {
         w.timer += dt;
-        if (w.task!.kind === 'cart') {
+        if (w.task?.kind === 'cart') {
           if (w.timer >= BALANCE.cart.unloadTime) {
             unloadCart(state);
             w.task!.leg = 'back';
@@ -118,11 +97,7 @@ export function updateWorkers(state: GameState, dt: number) {
           }
           break;
         }
-        if (w.timer >= BALANCE.worker.depositTime) {
-          if (w.carrying) deliver(state, w.task!.to!, w.carrying.resource, w.carrying.amount, w.task!.toStation);
-          w.carrying = null;
-          finish(state, w);
-        }
+        finish(state, w);
         break;
       }
     }
@@ -152,7 +127,13 @@ function work(state: GameState, w: WorkerState, dt: number) {
     const plot = state.plots.find((p) => p.id === t.plotId)!;
     if (replantPlot(plot, (dt / BALANCE.worker.replantTime) * roleMult(w, 'replant'))) finish(state, w);
   }
-  // operate / assemble: the station system does the work while this worker is WORKING there.
+  else if (t.stationId) {
+    // operate / assemble: the station system does the work while this worker is WORKING there. One
+    // batch, then the worker chooses again (the chain may need them elsewhere now).
+    const st = findStation(state, t.stationId);
+    if (st?.job) t.started = true;
+    else if (t.started) finish(state, w);
+  }
   // giant: core/giant.ts deals the crew's damage while they are WORKING at its base.
 }
 
@@ -168,7 +149,7 @@ function taskStillValid(state: GameState, w: WorkerState): boolean {
     // Auto stations need nobody (a worker from an older save leaves).
     return !!st && !STATION_TYPES[st.type].auto && canRun(state, st);
   }
-  return true;
+  return t.kind === 'cart'; // an old save's haul trip is dropped
 }
 
 function finish(state: GameState, w: WorkerState) {
@@ -176,6 +157,11 @@ function finish(state: GameState, w: WorkerState) {
   w.task = null;
   w.phase = Phase.IDLE;
   w.timer = 0;
+  // Choose the next task at once: whoever is on the spot gets first pick (a worker across the map
+  // won't walk over to the saw this worker just finished a batch on).
+  if (isNight(state)) return;
+  w.task = chooseTask(state, w);
+  if (w.task) w.phase = Phase.MOVING;
 }
 
 /**
@@ -194,14 +180,12 @@ function insideSpot(state: GameState, w: WorkerState, building: string): number 
     return plot ? PLOT_SLOTS[plot.slot].x + FOREST.standDX : undefined;
   }
   if (t.kind === 'giant') return GIANT_CREW_X[w.id % GIANT_CREW_X.length];
-  if (t.stationId && !(t.kind === 'haul' && building === STORAGE_ID)) {
+  if (t.stationId) {
     const st = findStation(state, t.stationId);
     if (!st || st.building !== building) return interiorDockX + 16;
     const slots = stationSlots(building);
     const col = slots.slice(0, st.slot).filter((o) => o.floor === slots[st.slot].floor).length;
     return interiorSlotX(SCREEN.width, col) - 30;
   }
-  if (building === STORAGE_ID) return WAREHOUSE.dropX;
-  if (t.kind === 'haul') return interiorDockX + 16;
   return undefined;
 }

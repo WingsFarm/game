@@ -224,7 +224,7 @@ export class WardrobeUI {
     ui.text(x + 128, y + 64, '->', 'body', 8, 0);
     ui.text(x + 146, y + 64, fmt(next), 'title', 8, 0);
     if (!mine) {
-      const d = stat === 'carry' ? `${diff > 0 ? '+' : ''}${diff}` : `${diff > 0 ? '+' : ''}${Math.round(diff * 100)}%`;
+      const d = `${diff > 0 ? '+' : ''}${Math.round(diff * 100)}%`;
       ui.text(x + cw - 12, y + 64, diff === 0 ? 'same' : `(${d})`, diff > 0 ? UP_COLOR : diff < 0 ? DOWN_COLOR : 'body', 8, 1);
     } else ui.text(x + cw - 12, y + 64, 'equipped', UP_COLOR, 8, 1);
     const by = wearer(s, def.id);

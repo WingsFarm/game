@@ -44,18 +44,27 @@ function base(workers: number, plots: number, upgrades: Record<string, number> =
 function chairs(workers: number, plots: number, upgrades: Record<string, number> = {}): GameState {
   const s = base(workers, plots, upgrades);
   buildNextStation(s, 'sawmill');
-  buildNextStation(s, 'workshop');
+  for (let i = 0; i < 3; i++) buildNextStation(s, 'workshop'); // the Chair line needs 3+ benches
   const benches = stationsIn(s, 'workshop');
   ['leg', 'seat', 'backrest', 'chair'].forEach((r, i) => setRecipe(s, benches[i].id, r));
   s.autoSell.chair = true;
   return s;
 }
 
+/** The first chain: one saw, the starting Workbench on Stools. */
+function stools(workers: number, plots: number, upgrades: Record<string, number> = {}): GameState {
+  const s = base(workers, plots, upgrades);
+  buildNextStation(s, 'sawmill');
+  s.autoSell.stool = true;
+  return s;
+}
+
 const SCENARIOS: Scenario[] = [
   { name: 'early: 2 workers, 2 plots, logs on auto-sell', make: () => Object.assign(base(2, 2), { autoSell: { pineLog: true } }) },
   { name: 'forest: 4 workers, 4 plots, logs on auto-sell', make: () => Object.assign(base(4, 4, { cartSize: 2 }), { autoSell: { pineLog: true } }) },
+  { name: 'stools: 2 workers, 3 plots', make: () => stools(2, 3, { cartSize: 1 }) },
   { name: 'chairs: 6 workers, 6 plots', make: () => chairs(6, 6, { cartSize: 3, warehouseCapacity: 4 }) },
-  { name: 'chairs+: 10 workers, 8 plots, upgrades', make: () => chairs(10, 8, { cartSize: 4, warehouseCapacity: 8, treeGrowth: 6, chopSpeed: 6, sawmillSpeed: 6, workshopSpeed: 6, carryCapacity: 3, truckLoad: 3 }) },
+  { name: 'chairs+: 10 workers, 8 plots, upgrades', make: () => chairs(10, 8, { cartSize: 4, warehouseCapacity: 8, treeGrowth: 6, chopSpeed: 6, sawmillSpeed: 6, workshopSpeed: 6, truckLoad: 3 }) },
 ];
 
 const made = (s: GameState, res: string) => s.meta.counters[`made:${res}`] ?? 0;
@@ -82,6 +91,7 @@ function live(s: GameState, seconds: number, active = true) {
   const coins0 = s.coins;
   const fell0 = s.meta.counters.fell ?? 0;
   const chairs0 = made(s, 'chair');
+  const stools0 = made(s, 'stool');
   const boards0 = made(s, 'board');
   const B = BALANCE.birds;
   const birdEvery = (B.minInterval + B.maxInterval) / 2;
@@ -100,7 +110,7 @@ function live(s: GameState, seconds: number, active = true) {
       s.stats.earned += pouch;
     }
   }
-  return { coins: s.coins - coins0, logs: ((s.meta.counters.fell ?? 0) - fell0) * 2, chairs: made(s, 'chair') - chairs0, boards: made(s, 'board') - boards0 };
+  return { coins: s.coins - coins0, logs: ((s.meta.counters.fell ?? 0) - fell0) * 2, chairs: made(s, 'chair') - chairs0, stools: made(s, 'stool') - stools0, boards: made(s, 'board') - boards0 };
 }
 
 let failed = false;
@@ -117,6 +127,7 @@ for (const sc of SCENARIOS) {
   console.log(`\n${sc.name}`);
   console.log(`  logs   live ${fmt(l.logs)}  model ${fmt(ledger.produced.pineLog ?? 0)}  (${pct(ledger.produced.pineLog ?? 0, l.logs)})`);
   console.log(`  boards live ${fmt(l.boards)}  model ${fmt(ledger.produced.board ?? 0)}  (${pct(ledger.produced.board ?? 0, l.boards)})`);
+  console.log(`  stools live ${fmt(l.stools)}  model ${fmt(ledger.produced.stool ?? 0)}  (${pct(ledger.produced.stool ?? 0, l.stools)})`);
   console.log(`  chairs live ${fmt(l.chairs)}  model ${fmt(ledger.produced.chair ?? 0)}  (${pct(ledger.produced.chair ?? 0, l.chairs)})`);
 }
 

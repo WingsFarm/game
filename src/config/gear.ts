@@ -8,12 +8,12 @@ import type { Ramp } from './appearance';
  */
 export type GearSlot = 'hat' | 'shirt' | 'pants' | 'tool';
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
-/** What an item improves: craft (station work) %, carry (+items per trip), walk speed %, chop speed %. */
-export type GearStat = 'craft' | 'carry' | 'speed' | 'chop';
+/** What an item improves: craft (station work) %, push (cart push speed) %, walk speed %, chop speed %. */
+export type GearStat = 'craft' | 'push' | 'speed' | 'chop';
 
 export const SLOTS: { id: GearSlot; name: string; stat: GearStat; statName: string; short: string }[] = [
   { id: 'hat', name: 'Hat', stat: 'craft', statName: 'craft speed', short: 'craft' },
-  { id: 'shirt', name: 'Shirt', stat: 'carry', statName: 'carry capacity', short: 'carry' },
+  { id: 'shirt', name: 'Shirt', stat: 'push', statName: 'cart push speed', short: 'cart' },
   { id: 'pants', name: 'Pants', stat: 'speed', statName: 'walk speed', short: 'walk' },
   { id: 'tool', name: 'Tool', stat: 'chop', statName: 'chop speed', short: 'chop' },
 ];
@@ -45,7 +45,7 @@ export interface GearDef {
   name: string;
   slot: GearSlot;
   rarity: Rarity;
-  /** Bonus at level 1: a fraction for % stats (0.05 = +5%), items for carry. */
+  /** Bonus at level 1: a fraction (0.05 = +5%). */
   value: number;
   /** House kit icon frame. */
   icon: string;
@@ -67,10 +67,10 @@ export const GEAR: GearDef[] = [
   G('hat', 'rare', 'Knit Beanie', 0.1, { slot: 'hat', strip: 'beanie', ramp: BLUE }),
   G('hat', 'epic', 'Ranger Hat', 0.16, { slot: 'hat', strip: 'felt', ramp: [0xc4413a, 0x8a3510, 0x4b261d] }),
   G('hat', 'legendary', 'Golden Helmet', 0.28, { slot: 'hat', strip: 'helmet', ramp: GOLD }),
-  G('shirt', 'common', 'Work Tee', 1, { slot: 'shirt', ramp: [0xbec0c6, 0xa59e98, 0x605d62] }),
-  G('shirt', 'rare', 'Flannel Shirt', 1, { slot: 'shirt', ramp: BLUE, plaid: true }),
-  G('shirt', 'epic', 'Padded Jacket', 2, { slot: 'shirt', ramp: RED }),
-  G('shirt', 'legendary', 'Golden Vest', 3, { slot: 'shirt', ramp: [0xefc65a, 0xd49a5c, 0xcd6726] }),
+  G('shirt', 'common', 'Work Tee', 0.08, { slot: 'shirt', ramp: [0xbec0c6, 0xa59e98, 0x605d62] }),
+  G('shirt', 'rare', 'Flannel Shirt', 0.15, { slot: 'shirt', ramp: BLUE, plaid: true }),
+  G('shirt', 'epic', 'Padded Jacket', 0.24, { slot: 'shirt', ramp: RED }),
+  G('shirt', 'legendary', 'Golden Vest', 0.4, { slot: 'shirt', ramp: [0xefc65a, 0xd49a5c, 0xcd6726] }),
   G('pants', 'common', 'Work Pants', 0.05, { slot: 'pants', ramp: [0xe2c58f, 0xd49a5c, 0xa8703c] }),
   G('pants', 'rare', 'Denim Jeans', 0.1, { slot: 'pants', ramp: BLUE }),
   G('pants', 'epic', 'Padded Trousers', 0.16, { slot: 'pants', ramp: RED }),

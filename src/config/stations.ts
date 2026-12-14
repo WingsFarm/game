@@ -15,6 +15,7 @@ export interface StationTypeDef {
 }
 
 export const STATION_TYPES: Record<string, StationTypeDef> = {
-  saw: { id: 'saw', name: 'Saw', task: 'operate', slots: 0, auto: true, choosable: true, defaultRecipe: 'board' },
-  bench: { id: 'bench', name: 'Workbench', task: 'operate', slots: 0, auto: true, choosable: true, defaultRecipe: 'leg' },
+  // A worker runs each station (one at a time); a tap adds a moment of work too.
+  saw: { id: 'saw', name: 'Saw', task: 'operate', slots: 1, choosable: true, defaultRecipe: 'board' },
+  bench: { id: 'bench', name: 'Workbench', task: 'operate', slots: 1, choosable: true, defaultRecipe: 'stool' },
 };

@@ -27,7 +27,7 @@ function forest(workers: number, plots = 4): GameState {
 function chairChain(workers: number, plots = 6): GameState {
   const s = forest(workers, plots);
   buildNextStation(s, 'sawmill');
-  buildNextStation(s, 'workshop');
+  for (let i = 0; i < 3; i++) buildNextStation(s, 'workshop');
   const benches = stationsIn(s, 'workshop');
   ['leg', 'seat', 'backrest', 'chair'].forEach((r, i) => setRecipe(s, benches[i].id, r));
   return s;
