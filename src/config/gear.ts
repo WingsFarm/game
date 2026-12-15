@@ -80,7 +80,16 @@ export const GEAR: GearDef[] = [
   G('tool', 'epic', 'Double-bit Axe', 0.2, { slot: 'tool', metal: [0xbec0c6, 0xcd6726, 0xc4413a, 0x8a3510] }),
   G('tool', 'legendary', 'Golden Axe', 0.35, { slot: 'tool', metal: [0xfcf4dc, 0xefc65a, 0xd49a5c, 0xcd6726] }),
 ];
-export const GEAR_BY_ID: Record<string, GearDef> = Object.fromEntries(GEAR.map((g) => [g.id, g]));
+/**
+ * Outfits only timed events give (config/timedEvents.ts shops). Kept apart from GEAR, so gifts, trips
+ * and Big Orders never roll them.
+ */
+export const EVENT_GEAR: GearDef[] = [
+  { id: 'hat_winter', name: 'Frost Beanie', slot: 'hat', rarity: 'epic', value: 0.2, icon: 'gear_hat_rare', look: { slot: 'hat', strip: 'beanie', ramp: [0xfcf4dc, 0xbec0c6, 0x5886a3] } },
+  { id: 'shirt_winter', name: 'Snowflake Sweater', slot: 'shirt', rarity: 'epic', value: 0.3, icon: 'gear_shirt_rare', look: { slot: 'shirt', ramp: [0xfcf4dc, 0x5886a3, 0x3b6a90], plaid: true } },
+];
+export const ALL_GEAR: GearDef[] = [...GEAR, ...EVENT_GEAR];
+export const GEAR_BY_ID: Record<string, GearDef> = Object.fromEntries(ALL_GEAR.map((g) => [g.id, g]));
 
 /** The gift box and scraps icons (house kit). */
 export const GIFT_ICON = 'gift_box';

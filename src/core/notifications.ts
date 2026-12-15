@@ -3,11 +3,13 @@ import { NOTIF_CATEGORIES, NOTIF_MASTER_KEY, NotifInfo, notifKey, NotifType, NOT
 import { RESOURCES, ResourceKind } from '../config/resources';
 import { counter } from './counters';
 import { expeditionReturns } from './expeditions';
+import { clockOffset } from './clock';
 import { currentGiant, giantEta } from './giant';
 import { dailyStatus, dateKey } from './meta';
 import { offlineMaxSeconds, overnightBonusShare } from './modifiers';
 import { emptyLedger, offlineRates, runChunk } from './offline';
 import { kindCap } from './storage';
+import { eventNotifTimes } from './timedEvents';
 import { GameState, NotifRecord } from './types';
 
 /**
@@ -169,6 +171,15 @@ function candidates(s: GameState, now: number): Candidate[] {
       .filter((r) => r.at >= 0 && r.at * 1000 < N().horizonHours * HOUR)
       .sort((a, b) => a.at - b.at)[0];
     if (next) out.push({ type: 'expedition', at: now + next.at * 1000, due: now + next.at * 1000, info: { dest: next.dest } });
+  }
+
+  if (on('event')) {
+    // Event times are on the game clock, notifications fire on the device's.
+    const off = clockOffset();
+    for (const e of eventNotifTimes(s, now + off)) {
+      const at = e.at - off;
+      if (at - now < N().horizonHours * HOUR) out.push({ type: 'event', at, due: at, until: e.until - off, info: { event: e.name, expiring: e.ending } });
+    }
   }
 
   if (on('daily')) {

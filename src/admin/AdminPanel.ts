@@ -6,6 +6,10 @@ import { EarningsSampler } from '../core/birds';
 import { spawnBush } from '../core/bush';
 import { currentGiant, damageGiant, giantPlayable, nextGiant } from '../core/giant';
 import { applyOfflineProgress, chainIncomePerSecond, emptyLedger, offlineRates, runChunk } from '../core/offline';
+import { eventDefs } from '../config/timedEvents';
+import { gameNow } from '../core/clock';
+import { prestigeOf } from '../core/prestige';
+import { adminClearEvent, adminStartEvent, eventsOf, updateEvents } from '../core/timedEvents';
 import { getCost, isMaxed } from '../core/systems/upgradeSystem';
 import { GameContext } from '../GameContext';
 import { withoutAnalytics } from '../platform/analytics';
@@ -32,7 +36,7 @@ const SECTION_TAB: Record<string, Tab> = {
   storage: 'Buildings', trayBatches: 'Buildings', trayUrgency: 'Buildings', dockCapacity: 'Buildings', stations: 'Buildings', recipes: 'Buildings', products: 'Buildings',
   city: 'Village', missions: 'Village', market: 'Village', bigOrder: 'Village', collection: 'Shop',
   birds: 'Bird', bush: 'Bush', giant: 'Giant Trees', offline: 'Offline',
-  shop: 'Shop', diamonds: 'Shop', gifts: 'Shop',
+  shop: 'Shop', diamonds: 'Shop', gifts: 'Shop', prestige: 'Shop',
 };
 /** Upgrade costs (BALANCE.upgrades.<id>) go to the tab of the sheet they're bought on. */
 const SHEET_TAB: Record<string, Tab> = {
@@ -268,6 +272,11 @@ class AdminPanel {
       <div class="adm-row"><button data-giant ${giant ? '' : 'disabled'}>Fell ${esc(giant?.name ?? '(none playable)')} now${next ? ` · next: ${esc(next.name)}` : ''}</button></div>
       <h4>Bird and Bush</h4>
       <div class="adm-row"><button data-bird="blue">Bird now</button><button data-bird="golden">Golden bird now</button><button data-bush>Bonus Bush now</button></div>
+      <h4>Timed events (this device; also ones that are off)</h4>
+      <div class="adm-row"><select data-ev>${eventDefs().map((d) => `<option value="${esc(d.id)}">${esc(d.name)} (${d.enabled ? 'scheduled' : 'off'})</option>`).join('')}</select>
+        <button data-ev-go="start">Start now</button><button data-ev-go="late">2 h 5 min before its end</button><button data-ev-go="end">End it</button><button data-ev-go="clear">Clear</button><button data-ev-tok>+1000 event coins</button></div>
+      <h4>Prestige</h4>
+      <div class="adm-row"><button data-stars="10">+10 stars</button><button data-stars="100">+100 stars</button></div>
       <h4>Save</h4>
       <div class="adm-row"><button class="red" data-wipe>Reset save (wipe progress)</button></div>
       <div class="adm-out">Cheats send no analytics. Coins and diamonds here don't count as earned.</div>`;
@@ -309,6 +318,31 @@ class AdminPanel {
     on('[data-bush]', () => this.cheat(() => {
       spawnBush(s);
       this.close();
+    }));
+    on('[data-ev-go]', (el) => this.cheat(() => {
+      const def = eventDefs().find((d) => d.id === this.body.querySelector<HTMLSelectElement>('[data-ev]')!.value);
+      if (!def) return 'No event.';
+      const now = gameNow();
+      const go = el.dataset.evGo;
+      if (go === 'clear') {
+        adminClearEvent(s);
+        return 'Events are back on their schedule; progress cleared.';
+      }
+      const ago = go === 'start' ? 0 : go === 'late' ? def.hours * 3600 - 2 * 3600 - 300 : def.hours * 3600 + 1;
+      adminStartEvent(s, def.id, now, ago * 1000);
+      updateEvents(s, now);
+      return `${def.name}: ${go === 'start' ? `running for ${def.hours} h (banner on Base)` : go === 'late' ? '2 h 5 min left' : 'over, its shop is open for a day if you took part'}.`;
+    }));
+    on('[data-ev-tok]', () => this.cheat(() => {
+      const r = eventsOf(s).run;
+      if (!r) return 'No event is running.';
+      r.tokens += 1000;
+      r.earned += 1000;
+      return `Event coins: ${Math.floor(r.tokens)}`;
+    }));
+    on('[data-stars]', (el) => this.cheat(() => {
+      prestigeOf(s).stars += Number(el.dataset.stars);
+      return `Craftsman Stars: ${prestigeOf(s).stars}`;
     }));
     on('[data-wipe]', (el) => {
       if (Date.now() - this.resetArmed > 3000) {

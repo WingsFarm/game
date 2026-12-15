@@ -1,5 +1,6 @@
 import { GLOBAL_UPGRADE_BY_ID, GLOBAL_UPGRADES, ModifierId } from '../config/globalUpgrades';
 import { BALANCE } from '../config/balance';
+import { PRESTIGE_UPGRADES, townFor } from '../config/prestige';
 import { PAGE_BY_ID, PageId } from '../config/collection';
 import { emitGameEvent } from './events';
 import { GameState } from './types';
@@ -16,6 +17,18 @@ export function getModifier(state: GameState, id: ModifierId): number {
     if (level <= 0) continue;
     if (u.modifier === id) total += level * u.perLevel;
     for (const a of u.also ?? []) if (a.modifier === id) total += level * a.perLevel;
+  }
+  const p = state.meta.prestige;
+  if (p) {
+    for (const u of PRESTIGE_UPGRADES) {
+      const level = p.upgrades[u.id] ?? 0;
+      if (level <= 0) continue;
+      if (u.modifier === id) total += level * u.perLevel;
+      for (const a of u.also ?? []) if (a.modifier === id) total += level * a.perLevel;
+    }
+    // The town's own perk.
+    const perk = townFor(p.moves).perk;
+    if (perk?.modifier === id) total += perk.value;
   }
   // Complete pages of the Collection Book.
   for (const page of state.meta.collection?.claimed ?? []) {

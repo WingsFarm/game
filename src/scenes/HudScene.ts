@@ -64,6 +64,10 @@ import { BushFrenzy } from '../render/views/BonusBush';
 import { resetBushOnLoad } from '../core/bush';
 import { currentGiant, formatBig } from '../core/giant';
 import { GIANTS } from '../config/giantTrees';
+import { eventDefs } from '../config/timedEvents';
+import { gameNow } from '../core/clock';
+import { currentTown, offerPrestige } from '../core/prestige';
+import { updateEvents } from '../core/timedEvents';
 
 type SheetSpec = { kind: 'upgrades'; building: string; element?: string } | { kind: 'workers' } | { kind: 'station'; id: string } | { kind: 'plot'; id: number } | { kind: 'truck' };
 
@@ -250,6 +254,8 @@ export class HudScene extends Phaser.Scene {
       if (name === 'collection_started') this.toast(`Your Collection Book: ${data.entries} ${Number(data.entries) === 1 ? 'entry' : 'entries'} so far, ${data.reward}`);
       if (name === 'collection_discovered' && !data.backfill) this.toast(`New in the Collection Book: ${data.name}  ${data.reward}`, 'collection', (n) => `${n} new entries in the Collection Book`);
       if (name === 'collection_page_completed') this.toast(`${data.title} page complete! Claim its reward in the Collection Book`);
+      if (name === 'event_started') this.toast(`${eventDefs().find((d) => d.id === data.id)?.name ?? 'An event'} has begun: tap its banner on Base`);
+      if (name === 'event_completed') this.toast('The event is over! Its shop stays open for a day');
       if (name === 'map_unlocked') this.toast('The Map is open: send workers on expeditions!');
       if (name === 'expedition_returned') this.toast(`Your crew is back from the ${data.name}!${this.screenId === 'region' ? '' : ' See the Map'}`);
       if (name === 'expedition_level_up') this.toast(`Expedition Level ${data.level}!`);
@@ -279,6 +285,12 @@ export class HudScene extends Phaser.Scene {
     this.scene.launch(this.screenId);
     const report = this.registry.get('offlineReport') as OfflineReport | null;
     if (report) this.showPopup(report);
+    // Just moved to a new town (PrestigeScene reloads the game).
+    const p = this.ctx.state.meta.prestige;
+    if (p?.welcome) {
+      delete p.welcome;
+      this.toast(`Welcome to ${currentTown(this.ctx.state).name}! Spend your stars on the Map`);
+    }
     // Bonus birds over every screen (registry 'birds': dev can call .spawnNow()).
     this.registry.set('birds', new BirdFlyby(this, this.ctx));
     // Bonus Bush (a bush standing when the game was closed is gone now).
@@ -325,6 +337,8 @@ export class HudScene extends Phaser.Scene {
       // Collection Book: anything made or obtained for the first time.
       updateCollection(state);
       checkMapUnlock(state);
+      updateEvents(state, gameNow());
+      if (offerPrestige(state)) this.toast('A buyer wants your lumber yard! See the Map');
       this.maybeAskNotifications(state);
     }
     this.updateLockedTabs(state);
@@ -726,7 +740,7 @@ export class HudScene extends Phaser.Scene {
     this.shopBadge.setVisible(this.screenId !== 'shop' && !!this.scene.get('shop') && shopBadge(state, dateKey(new Date())));
     // Tasks bubble: hidden on the Tasks screen and under a sheet; the claimable count twice a second.
     // Not on Tasks (it's there) nor the Shop (it would sit on the first row's buy button).
-    this.tasksBubble.setVisible(this.screenId !== 'tasks' && this.screenId !== 'shop' && this.screenId !== 'collection' && !this.sheet && !this.popup);
+    this.tasksBubble.setVisible(this.screenId !== 'tasks' && this.screenId !== 'shop' && this.screenId !== 'collection' && this.screenId !== 'prestige' && this.screenId !== 'event' && !this.sheet && !this.popup);
     if (this.time.now >= this.nextClaimCheck) {
       this.nextClaimCheck = this.time.now + 500;
       this.tasksBubble.setCount(Object.values(claimable(state)).reduce((a, n) => a + n, 0));

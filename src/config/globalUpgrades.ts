@@ -10,7 +10,9 @@ export type ModifierId =
   | 'income' | 'birdFrequency' | 'birdValue' | 'offlineHours' | 'storage' | 'orderSlots' | 'startWorkers'
   | 'critChance' | 'critDamage' | 'rareBird' | 'workerSpeed' | 'tapPower'
   | 'bushYield' | 'bushGrowth' | 'bushTime' | 'bushLuck'
-  | 'offlineEfficiency' | 'overnightBonus';
+  | 'offlineEfficiency' | 'overnightBonus'
+  // Prestige only (config/prestige.ts).
+  | 'startPlots' | 'giantEarly' | 'orderReward';
 
 /** How a modifier's value reads: pct = +15%, flat = +1, hours = +2h, seconds = +2s, chance = +3% (absolute points), mult = +0.5x. */
 export type ModifierUnit = 'pct' | 'flat' | 'hours' | 'seconds' | 'chance' | 'mult';

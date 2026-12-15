@@ -202,6 +202,10 @@ export interface MetaState {
   };
   /** Daily login reward: last claim (local YYYY-MM-DD) and streak day (1..7). */
   daily: { lastDate: string; streak: number };
+  /** Prestige (core/prestige.ts). Absent until first used. */
+  prestige?: PrestigeMeta;
+  /** Street decorations won in timed events (config/timedEvents.ts DECOR). */
+  decor?: string[];
   /** Giant Trees felled over every run. */
   giantsFelled: number;
   /** Clothing owned (item id -> level, config/gear.ts); scraps (from duplicates) upgrade it. */
@@ -236,6 +240,57 @@ export interface CollectionState {
   found: Record<string, 0 | 1>;
   /** Pages whose reward was claimed (their permanent bonuses count). */
   claimed: string[];
+}
+
+export interface PrestigeMeta {
+  /** Craftsman Stars to spend, and earned in total. */
+  stars: number;
+  total: number;
+  /** Towns left behind (0 = still in the first one). */
+  moves: number;
+  /** Prestige upgrade id -> level (config/prestige.ts). */
+  upgrades: Record<string, number>;
+  /** `moves` of the run whose offer was already reported. */
+  offeredIn?: number;
+  /** Just arrived: greet the player once. */
+  welcome?: boolean;
+}
+
+/** The save's part in one timed event (core/timedEvents.ts). Times are ms. */
+export interface EventRun {
+  id: string;
+  start: number;
+  /** The player opened it: production runs from then on. */
+  joined: boolean;
+  /** Produced up to here. */
+  last: number;
+  /** Event currency to spend, and earned in total (milestones). */
+  tokens: number;
+  earned: number;
+  /** The event Giant: health left, how many fell, damage toward the next drop. */
+  hp: number;
+  felled: number;
+  dropWork: number;
+  /** Goods waiting for a bench, products made, progress of the current batch (0..1). */
+  drops: number;
+  made: number;
+  work: number;
+  upgrades: Record<string, number>;
+  bought: Record<string, number>;
+  /** Milestones claimed so far (in order). */
+  claimed: number;
+  ended: boolean;
+}
+
+/** Timed events: not part of the run (a move keeps it) nor of meta (rewards go there). */
+export interface EventsState {
+  run: EventRun | null;
+  /** Ids of events that are over. */
+  done: string[];
+  /** Latest time seen: an unverified device clock can't go back past it. */
+  lastSeen: number;
+  /** ADMIN: run this event from `start`, whatever its schedule. */
+  test?: { id: string; start: number };
 }
 
 /** A notification by category and time (ms since epoch). */
@@ -410,6 +465,8 @@ export interface GameState {
   version: number;
   /** Wall-clock ms of the last save (offline progress is measured from here). */
   savedAt: number;
+  /** Wall-clock ms this run started (a move to a new town starts a new one). */
+  startedAt?: number;
   coins: number;
   /** Upgrade id -> purchased level. */
   upgrades: Record<string, number>;
@@ -450,6 +507,8 @@ export interface GameState {
   tutorial: { step: TutorialStep; goal?: EarlyGoal };
   /** Expeditions out / back (core/expeditions.ts). Absent until the first one. */
   expeditions?: ExpeditionState;
+  /** Timed events (core/timedEvents.ts). Absent until the first check. */
+  events?: EventsState;
 }
 
 /** Expedition Level, upgrades, collection and the guided first trip (meta: never resets). */

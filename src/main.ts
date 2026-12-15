@@ -27,6 +27,9 @@ import { GiantScene } from './scenes/GiantScene';
 import { FxScene } from './scenes/FxScene';
 import { SettingsScene } from './scenes/SettingsScene';
 import { NotifAskScene } from './scenes/NotifAskScene';
+import { PrestigeScene } from './scenes/PrestigeScene';
+import { EventScene } from './scenes/EventScene';
+import { startClockSync } from './platform/clock';
 import { applyStoredOverrides } from './admin/overrides';
 import { initAdminAccess } from './admin/access';
 
@@ -73,6 +76,8 @@ if (params.has('reset')) {
 
 const saves = new SaveManager(storage);
 startAnalytics();
+// Timed events run on the server's clock where it can be reached.
+startClockSync();
 
 /** One screen scene per building, picked by building kind; scene key = building id. */
 const buildingScenes = Object.values(BUILDINGS).map((b) =>
@@ -108,7 +113,7 @@ const game = new Phaser.Game({
     preBoot: (g) => g.registry.set('saves', saves),
   },
   // Hud draws above whichever screen scene is running; the first-time tutorial overlay is above everything.
-  scene: [BootScene, new MapScene(), new CityScene(), new RegionScene(), ...buildingScenes, new ShopScene(), new TasksScene(), new CollectionScene(), new HouseScene(), new GiantScene(), HudScene, NightScene, FxScene, new BushFrenzyScene(), SettingsScene, NotifAskScene, new TutorialScene()],
+  scene: [BootScene, new MapScene(), new CityScene(), new RegionScene(), ...buildingScenes, new ShopScene(), new TasksScene(), new CollectionScene(), new HouseScene(), new PrestigeScene(), new EventScene(), new GiantScene(), HudScene, NightScene, FxScene, new BushFrenzyScene(), SettingsScene, NotifAskScene, new TutorialScene()],
 });
 
 const rezoom = () => game.scale.setZoom(zoomForWindow());

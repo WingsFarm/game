@@ -9,6 +9,10 @@
  *
  * --no-trips: the bots never send expeditions (a baseline for what expeditions are worth).
  *
+ * --prestige plain|x2: the bots move to a new town as soon as they can, without / with the star-doubling
+ * ad; prints the time to the first move and how much faster later towns are (use --days 14 or more).
+ * --event <id>: that timed event starts on day 2; prints how far each persona gets.
+ *
  * --override file.json: balance overrides in the admin panel's import format (flat "a.b.0": n or nested
  * like balance.ts), applied to every run through src/admin/overrides.ts importOverrides. To try a
  * proposal: --override proposal.json --out <somewhere else>.
@@ -55,6 +59,35 @@ async function worker() {
   process.send!({ ready: true });
 }
 
+const median = (xs: number[]) => {
+  const a = [...xs].sort((x, y) => x - y);
+  return a.length ? (a[Math.floor((a.length - 1) / 2)] + a[Math.ceil((a.length - 1) / 2)]) / 2 : NaN;
+};
+
+/** Time to each move, and town by town the time to the unlock Giant against the first town's. */
+function printTowns(results: Record<string, RunResult[]>) {
+  console.log(`\nPrestige (${process.env.PLAYTEST_PRESTIGE === 'x2' ? 'stars doubled by the ad' : 'stars not doubled'}; medians over runs that got there)`);
+  for (const [p, rs] of Object.entries(results)) {
+    const n = Math.max(0, ...rs.map((r) => r.towns.filter((t) => t.done).length));
+    if (!n) console.log(`  ${p.padEnd(8)} never moved`);
+    for (let i = 0; i < n; i++) {
+      const pairs = rs.filter((r) => r.towns[i]?.done).map((r) => ({ t: r.towns[i], first: r.towns[0] }));
+      const ratio = median(pairs.map((x) => x.t.wall / x.first.wall));
+      console.log(`  ${(i ? '' : p).padEnd(8)} town ${i + 1}: ${pairs.length}/${rs.length} runs, ${(median(pairs.map((x) => x.t.wall)) / 86400).toFixed(1)} days (${(median(pairs.map((x) => x.t.active)) / 3600).toFixed(1)} h played), +${median(pairs.map((x) => x.t.stars))} stars${i ? `, ${Math.round(ratio * 100)}% of the first town's time` : ''}`);
+    }
+  }
+}
+
+function printEvent(results: Record<string, RunResult[]>) {
+  console.log(`\nEvent ${process.env.PLAYTEST_EVENT} (medians)`);
+  for (const [p, rs] of Object.entries(results)) {
+    const ev = rs.map((r) => r.event).filter((e) => !!e);
+    const got = (id: string) => `${id} ${Math.round((ev.reduce((a, e) => a + (e!.bought[id] ?? 0), 0) / Math.max(1, ev.length)) * 10) / 10}`;
+    const items = [...new Set(ev.flatMap((e) => Object.keys(e!.bought)))];
+    console.log(`  ${p.padEnd(8)} earned ${Math.round(median(ev.map((e) => e!.earned)))}, Giants ${median(ev.map((e) => e!.giants))}, milestones ${median(ev.map((e) => e!.milestones))}; bought per run: ${items.map(got).join(', ') || '-'}`);
+  }
+}
+
 async function main() {
   const runs = Number(arg('runs', '50'));
   const days = Number(arg('days', '7'));
@@ -64,6 +97,8 @@ async function main() {
   const out = arg('out', join('reports', `playtest-${today()}`));
   const override = applyOverride(arg('override', '') || undefined);
   mkdirSync(join(out, 'data'), { recursive: true });
+  if (process.argv.includes('--prestige')) process.env.PLAYTEST_PRESTIGE = arg('prestige', 'x2') === 'plain' ? 'plain' : 'x2';
+  if (arg('event', '')) process.env.PLAYTEST_EVENT = arg('event', '');
   if (process.argv.includes('--no-trips')) process.env.PLAYTEST_NO_TRIPS = '1'; // inherited by the workers
 
   // Longest runs first (active / diamond play the most), so the pool ends together.
@@ -119,6 +154,8 @@ async function main() {
     const at = e.unlocked.wall.median === null ? 'never' : `${(e.unlocked.wall.median / 3600).toFixed(1)} h (${(e.unlocked.active.median! / 60).toFixed(0)} min played), ${Math.round(e.unlocked.reached * 100)}% of runs`;
     console.log(`  ${p.padEnd(8)} Map at ${at}\n           per day: ${f(e.tripsPerDay)} trips, ${f(e.coinsPerDay, 0)} coins, ${f(e.logValuePerDay, 0)} in logs, ${f(e.diamondsPerDay)} diamonds, ${f(e.gearPerDay)} outfits, ${f(e.itemsPerDay)} finds | ${((e.shareOfEarned.median ?? 0) * 100).toFixed(1)}% of all coins | Exp. Lv ${f(e.level, 0)}, collection ${f(e.collection, 0)}/12`);
   }
+  if (process.env.PLAYTEST_PRESTIGE) printTowns(results);
+  if (process.env.PLAYTEST_EVENT) printEvent(results);
   console.log(`done in ${Math.round((Date.now() - t0) / 1000)} s; ${failures.length} failed runs. Summary: ${join(out, 'data', 'summary.json')}`);
 }
 

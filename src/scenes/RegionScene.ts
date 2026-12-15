@@ -14,6 +14,9 @@ import {
 import { formatNum } from '../core/format';
 import { ExpeditionRun, WorkerState } from '../core/types';
 import { playSfx } from '../platform/sound';
+import { gameNow } from '../core/clock';
+import { currentTown, nextTown, prestigeBadge, prestigeUnlocked } from '../core/prestige';
+import { currentEvent } from '../core/timedEvents';
 import { anchor } from '../render/anchors';
 import { CHAR_ORIGIN_Y, charAnimKey, charTexture, lookSpec, useChars } from '../render/characters';
 import { backpack, itemIcon, landmark, REGION_PX, terrain } from '../render/regionArt';
@@ -233,13 +236,18 @@ export class RegionScene extends ScreenScene {
     for (const d of dests) this.road(roads, this.posOf(d.from), this.posOf(d.id), destUnlocked(state, d));
 
     this.node(this.add.image(town.x, town.y, landmark(this, 'town')).setScale(REGION_PX), 3);
-    this.tag(town.x, town.y + 25, 'Your town', '#efc65a');
+    this.tag(town.x, town.y + 25, currentTown(state).name, '#efc65a');
 
     for (const f of FUTURE_SPOTS) {
       const p = this.at(f.pos);
-      this.node(this.add.image(p.x, p.y, landmark(this, f.id, true)).setScale(REGION_PX).setAlpha(0.6), 3);
-      this.tag(p.x, p.y + 24, 'Soon', '#b8a99a');
-      this.tap(p, () => this.openInfo(f.name, f.hint));
+      // The next town: moving there is prestige (core/prestige.ts). The event region opens while one runs.
+      const town = f.kind === 'town';
+      const open = town ? prestigeUnlocked(state) : !!currentEvent(state, gameNow());
+      this.node(this.add.image(p.x, p.y, landmark(this, f.id, !open)).setScale(REGION_PX).setAlpha(open ? 1 : 0.6), 3);
+      const label = town ? (open ? 'Move here!' : nextTown(state).name) : open ? 'Event!' : 'Soon';
+      this.tag(p.x, p.y + 24, label, open ? '#a3c55a' : '#b8a99a');
+      if (town && prestigeBadge(state)) this.tag(p.x, p.y - 26, 'STARS', '#efc65a', 5);
+      this.tap(p, () => (town ? this.goTo('prestige') : open ? this.goTo('event') : this.openInfo(f.name, f.hint)));
     }
 
     const { seen, level } = expMeta(state);
@@ -646,7 +654,7 @@ export class RegionScene extends ScreenScene {
     const { state } = this.ctx;
     const m = expMeta(state);
     const trips = expState(state).runs.map((r) => `${r.id}${r.loot ? '!' : ''}`).join(',');
-    const nodesKey = [m.level, giantsFelled(state), m.seen.length, m.tutorial >= 0, trips].join('|');
+    const nodesKey = [m.level, giantsFelled(state), m.seen.length, m.tutorial >= 0, trips, prestigeUnlocked(state), prestigeBadge(state), !!currentEvent(state, gameNow())].join('|');
     if (nodesKey !== this.nodesKey) {
       this.nodesKey = nodesKey;
       this.buildNodes();

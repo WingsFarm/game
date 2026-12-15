@@ -248,7 +248,7 @@ function removeOrder(city: CityState, id: number) {
 /** Hand the items over: takes them from the warehouse, pays coins and reputation. */
 /** Coins an order pays on delivery: its reward x the income modifier (the fixed tutorial order excepted). */
 export const orderPayout = (state: GameState, o: OrderState) =>
-  o.template === TUTORIAL_TEMPLATE ? o.reward : Math.round(o.reward * modMult(state, 'income'));
+  o.template === TUTORIAL_TEMPLATE ? o.reward : Math.round(o.reward * modMult(state, 'income') * modMult(state, 'orderReward'));
 
 export function deliverOrder(state: GameState, id: number): boolean {
   const o = findOrder(state, id);
@@ -264,7 +264,7 @@ export function deliverOrder(state: GameState, id: number): boolean {
   removeOrder(state.city, id);
   state.city.delivered++;
   emitGameEvent('order_delivered', { template: o.template, reward: coins, xp: o.xp, timeTaken: Math.round(o.age), diamonds: o.diamonds ?? 0 });
-  addXp(state, o.xp);
+  addXp(state, Math.round(o.xp * modMult(state, 'orderReward')));
   if (o.template === TUTORIAL_TEMPLATE && state.tutorial.step !== 'done') {
     state.tutorial.step = 'explain';
     delete state.reserve[o.items[0].res];

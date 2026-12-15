@@ -18,6 +18,7 @@
     "test": "vitest run",
     "sim:progress": "rolldown scripts/sim/progressSim.ts --platform node --format cjs --file node_modules/.cache/sim/progressSim.cjs && node node_modules/.cache/sim/progressSim.cjs",
     "sim:offline": "rolldown scripts/sim/offlineSim.ts --platform node --format cjs --file node_modules/.cache/sim/offlineSim.cjs && node node_modules/.cache/sim/offlineSim.cjs",
+    "sim:event": "rolldown scripts/sim/eventSim.ts --platform node --format cjs --file node_modules/.cache/sim/eventSim.cjs && node node_modules/.cache/sim/eventSim.cjs",
     "playtest": "rolldown scripts/playtest/playtest.ts --platform node --format cjs --file node_modules/.cache/playtest/playtest.cjs && node node_modules/.cache/playtest/playtest.cjs",
     "playtest:visual": "node scripts/playtest/visual.mjs"
   },

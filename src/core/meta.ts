@@ -1,6 +1,6 @@
 import { BALANCE } from '../config/balance';
 import { emitGameEvent } from './events';
-import { addWorker, createInitialState } from './GameState';
+import { addPlot, addWorker, createInitialState } from './GameState';
 import { GLOBAL_UPGRADES } from '../config/globalUpgrades';
 import { getModifier, globalUpgradeCost, grantDiamonds, spendDiamonds } from './modifiers';
 import { stepWorld } from './Simulation';
@@ -151,12 +151,17 @@ export function shopBadge(s: GameState, today: string): boolean {
 // --- Runs -----------------------------------------------------------------------------------------
 
 /**
- * A fresh run that keeps the meta (for a future prestige): starting bonuses from global upgrades
- * (extra workers) are applied here.
+ * A fresh run that keeps the meta (core/prestige.ts): starting bonuses from Shop and prestige
+ * upgrades (extra workers and plots) are applied here.
  */
 export function newRun(meta: MetaState, now = Date.now()): GameState {
   const s = createInitialState(now);
   s.meta = meta;
   for (let i = 0; i < getModifier(s, 'startWorkers'); i++) addWorker(s);
+  // Everyone who comes along brings a bed, on top of the usual free ones.
+  s.house.beds += s.workers.length;
+  for (let i = 0; i < getModifier(s, 'startPlots'); i++) addPlot(s, BALANCE.start.plots[0].tree);
+  // The Mayor's guided first order is for new players: regular orders from the start.
+  if (meta.tutorial.done) s.tutorial.step = 'done';
   return s;
 }

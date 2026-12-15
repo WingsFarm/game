@@ -53,7 +53,9 @@ export const truckLoad = (s: GameState) => BALANCE.truck.load + sumEffect(s, (e)
 export const truckPriceMult = (s: GameState) => 1 + sumEffect(s, (e) => e.type === 'truckPrice');
 
 // --- Giant Tree ---
-export const giantDamageMult = (s: GameState) => 1 + sumEffect(s, (e) => e.type === 'giantDamage');
+/** Heavy Axe; on the first Giants of a town also the prestige bonus (Old Hands). */
+export const giantDamageMult = (s: GameState) =>
+  (1 + sumEffect(s, (e) => e.type === 'giantDamage')) * (s.giant.index < BALANCE.prestige.earlyGiants ? modMult(s, 'giantEarly') : 1);
 export const giantSpeedMult = (s: GameState) => 1 + sumEffect(s, (e) => e.type === 'giantSpeed');
 /** Sharpening (coins, up to 50%) + the Shop's Keen Eye, up to 75%. */
 export const giantCritChance = (s: GameState) => Math.min(0.75, Math.min(0.5, sumEffect(s, (e) => e.type === 'giantCrit')) + critChance(s));

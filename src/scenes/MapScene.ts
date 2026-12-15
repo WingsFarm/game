@@ -35,6 +35,9 @@ import { crispScale } from '../render/resolution';
 import { currentGiant, giantPlayable } from '../core/giant';
 import { anchor } from '../render/anchors';
 import { ExpeditionStreet } from '../render/views/ExpeditionStreet';
+import { EventBanner } from '../render/views/EventBanner';
+import { placeDecor } from '../render/eventArt';
+import { currentTown } from '../core/prestige';
 
 interface MapIcons {
   idle: Phaser.GameObjects.Container;
@@ -132,6 +135,7 @@ export class MapScene extends ScreenScene {
   private skylineLit: Phaser.GameObjects.Image | null = null;
   private marketCard!: MarketCard;
   private bigCard!: BigOrderCard;
+  private eventBanner!: EventBanner;
   private book!: BookButton;
   /** Little sky window behind the day card's sun / moon. */
   private dayWindow: Phaser.GameObjects.Rectangle | null = null;
@@ -276,7 +280,7 @@ export class MapScene extends ScreenScene {
     this.skyline = this.add.image(4, G - 30, MAP_ATLAS.key, 'map_skyline').setOrigin(0, 1).setScale(S).setDepth(-6.3);
     this.skylineLit = this.add.image(4, G - 30, MAP_ATLAS.key, 'map_skyline_lit').setOrigin(0, 1).setScale(S).setDepth(-6.25).setAlpha(0);
     this.add.tileSprite(0, G - 6, Math.ceil(W / S), 22, MAP_ATLAS.key, 'map_hills_far').setOrigin(0, 1).setScale(S).setDepth(-6).setTint(0xb8cfe0);
-    this.add.tileSprite(-20, G, Math.ceil((W + 20) / S), 26, MAP_ATLAS.key, 'map_hills_near').setOrigin(0, 1).setScale(S).setDepth(-5);
+    this.add.tileSprite(-20, G, Math.ceil((W + 20) / S), 26, MAP_ATLAS.key, 'map_hills_near').setOrigin(0, 1).setScale(S).setDepth(-5).setTint(currentTown(this.ctx.state).tint ?? 0xffffff);
   }
 
   // --- Ground ---------------------------------------------------------------------------------
@@ -295,9 +299,11 @@ export class MapScene extends ScreenScene {
     const tile = (y: number, frame: string, h: number, depth = 0) =>
       this.add.tileSprite(0, y, Math.ceil(W / S), h, MAP_ATLAS.key, frame).setOrigin(0, 0).setScale(S).setDepth(depth);
     tile(G + 18, 'map_soil', Math.ceil((H - G - 18) / S));
-    tile(G - 4, 'map_grass', 10);
+    // Every town has its own grass and hills.
+    const tint = currentTown(this.ctx.state).tint ?? 0xffffff;
+    tile(G - 4, 'map_grass', 10).setTint(tint);
     tile(G + 4, 'map_path', 8);
-    tile(G + 14, 'map_grass', 10);
+    tile(G + 14, 'map_grass', 10).setTint(tint);
     tile(G + 28, 'map_fence', 9, 1);
     // Decor between buildings and along the verge.
     const decor: [number, number, string][] = [
@@ -305,6 +311,7 @@ export class MapScene extends ScreenScene {
       [20, G + 26, 'map_flowers'], [96, G + 27, 'map_rock'], [176, G + 26, 'map_bush'], [250, G + 26, 'map_flowers'], [330, G + 27, 'map_rock'],
     ];
     for (const [x, y, f] of decor) this.add.image(x, y, MAP_ATLAS.key, f).setOrigin(0.5, 1).setScale(S).setDepth(1);
+    placeDecor(this, this.ctx.state.meta.decor, G + 17, S, 4.5);
     // Snow strips over both grass verges and puddles on the road (faded in by the weather).
     for (const y of [G - 5, G + 13]) this.snowy.push(tile(y, 'map_snow_ground', 10, 0.5).setAlpha(0));
     for (const x of [30, 118, 186, 262, 334]) this.puddles.push(this.add.image(x, G + 8 + (x % 3), MAP_ATLAS.key, 'map_puddle').setScale(S).setDepth(0.5).setAlpha(0));
@@ -576,6 +583,8 @@ export class MapScene extends ScreenScene {
     // What's new today: market prices beside the day card, the Big Order under both.
     this.marketCard = new MarketCard(this, 142, top + 6, W - 148, () => this.goTo('warehouse'));
     this.bigCard = new BigOrderCard(this, 6, top + 33, W - 12, () => this.goTo('city'));
+    // The timed event, between the Collection Book and the Tasks bubble.
+    this.eventBanner = new EventBanner(this, 46, top + 74, W - 112, () => this.goTo('event'));
     // The Collection Book, in the sky on the left (the Tasks bubble starts on the right).
     this.book = new BookButton(this, 24, top + 92, 11, () => this.goTo('collection'));
     // Order card on the soil under the town (tap -> City); the warehouse ETA under it.
@@ -638,6 +647,7 @@ export class MapScene extends ScreenScene {
     this.expeditions.update(state);
     this.marketCard.update(state);
     this.bigCard.update(state);
+    this.eventBanner.update(state);
     this.book.update(state);
     const now = this.time.now;
     const dt = Math.min(0.1, this.game.loop.delta / 1000);

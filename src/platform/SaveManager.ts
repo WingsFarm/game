@@ -61,6 +61,8 @@ function migrate(saved: Partial<GameState>): GameState {
   const state: GameState = {
     version: SAVE_VERSION,
     savedAt: saved.savedAt ?? fresh.savedAt,
+    // Saves from before prestige don't know when they began: counted from now on.
+    startedAt: saved.startedAt ?? saved.savedAt ?? fresh.savedAt,
     coins: saved.coins ?? fresh.coins,
     upgrades: { ...fresh.upgrades, ...saved.upgrades },
     // Only roles that still exist (removed roles would keep counting toward assigned workers).
@@ -108,6 +110,8 @@ function migrate(saved: Partial<GameState>): GameState {
     ...(saved.expeditions ? { expeditions: { runs: Array.isArray(saved.expeditions.runs) ? saved.expeditions.runs : [], nextId: saved.expeditions.nextId ?? 1 } } : {}),
     // Bonus Bush timers / frenzy (a reload must not roll a fresh, short first interval).
     ...(saved.bush ? { bush: { ...saved.bush } } : {}),
+    // Timed events: progress, and the latest time seen.
+    ...(saved.events ? { events: { ...saved.events, run: saved.events.run ?? null, done: saved.events.done ?? [], lastSeen: saved.events.lastSeen ?? 0 } } : {}),
   };
   // Saves from before auto-sell: items the player reserved in the Warehouse become auto-sell off (the
   // reserve now only holds the first Village order's item).

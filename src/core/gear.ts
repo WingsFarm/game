@@ -1,5 +1,5 @@
 import { BALANCE } from '../config/balance';
-import { GEAR, GEAR_BY_ID, GearDef, GearSlot, GearStat, Rarity, RARITIES, rarityRank, SLOT_BY_ID, SLOTS } from '../config/gear';
+import { ALL_GEAR, GEAR, GEAR_BY_ID, GearDef, GearSlot, GearStat, Rarity, RARITIES, rarityRank, SLOT_BY_ID, SLOTS } from '../config/gear';
 import { awayWorkers, crewTotal } from './crew';
 import { emitGameEvent } from './events';
 import { spendDiamonds } from './modifiers';
@@ -65,7 +65,7 @@ export const wearer = (s: GameState, id: string) => [...s.workers, ...awayWorker
 
 /** Owned items for a slot, best first. */
 export const ownedFor = (s: GameState, slot: GearSlot) =>
-  GEAR.filter((g) => g.slot === slot && itemLevel(s, g.id) > 0).sort((a, b) => itemValue(b, itemLevel(s, b.id)) - itemValue(a, itemLevel(s, a.id)) || rarityRank(b.rarity) - rarityRank(a.rarity));
+  ALL_GEAR.filter((g) => g.slot === slot && itemLevel(s, g.id) > 0).sort((a, b) => itemValue(b, itemLevel(s, b.id)) - itemValue(a, itemLevel(s, a.id)) || rarityRank(b.rarity) - rarityRank(a.rarity));
 
 function put(s: GameState, w: WorkerState, slot: GearSlot, id: string | null) {
   if (id !== null) {

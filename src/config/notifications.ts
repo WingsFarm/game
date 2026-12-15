@@ -5,7 +5,7 @@
  * To add a category (expeditions, big-order deadlines...): add it here, add its planner in
  * core/notifications.ts (candidates), and put it in BALANCE.notifications.priority.
  */
-export type NotifType = 'warehouse' | 'giant' | 'orders' | 'expedition' | 'daily';
+export type NotifType = 'warehouse' | 'giant' | 'orders' | 'expedition' | 'daily' | 'event';
 
 /** Details a planner passes to the copy. */
 export interface NotifInfo {
@@ -21,6 +21,8 @@ export interface NotifInfo {
   expiring?: boolean;
   /** expedition: where the crew went. */
   dest?: string;
+  /** event: its name (expiring = the last call before it ends). */
+  event?: string;
   /** daily: what's waiting. */
   daily?: boolean;
   overnight?: boolean;
@@ -78,6 +80,14 @@ export const NOTIF_CATEGORIES: Record<NotifType, NotifCategory> = {
     id: 5,
     title: () => 'Your crew is back!',
     body: (i) => `Your crew is back from the ${i.dest ?? 'expedition'}! Come see what they found.`,
+  },
+  event: {
+    type: 'event',
+    label: 'Events',
+    screen: 'event',
+    id: 6,
+    title: (i) => (i.expiring ? `${i.event}: last call!` : `${i.event} is here!`),
+    body: (i) => (i.expiring ? 'Not much time left, boss. Come spend what we earned!' : 'New wood, new work, and prizes we get nowhere else. Not for long!'),
   },
   daily: {
     type: 'daily',

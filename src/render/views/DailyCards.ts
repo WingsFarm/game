@@ -47,7 +47,7 @@ export class MarketPrices {
 }
 
 /** A paper card whose parts show and hide together. */
-abstract class Card {
+export abstract class Card {
   protected parts: (Phaser.GameObjects.GameObject & { setVisible(v: boolean): unknown })[] = [];
   protected ink: { title: string; body: string };
 

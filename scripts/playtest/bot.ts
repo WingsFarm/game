@@ -49,6 +49,7 @@ import { MILESTONES } from '../../src/config/missions';
 import { GameState } from '../../src/core/types';
 import { crewTotal } from '../../src/core/crew';
 import { expMeta } from '../../src/core/expeditions';
+import { EventLog, playEvent, RunLog, spendStars, startEventFor, tryPrestige } from '../sim/prestigeBot';
 import { BotOptions, buyExpeditionUpgrades, openTrips, sendBeforeLeaving, sendGuided, TripLog, watchMap } from '../sim/expeditionBot';
 
 
@@ -127,6 +128,10 @@ export interface RunResult {
   final: { coins: number; earned: number; diamonds: number; workers: number; plots: number; level: number; giantIndex: number; product: string | null; stations: string[] };
   tutorial: { done: boolean; seconds: number; activeSeconds: number };
   errors: string[];
+  /** --prestige: every town of this save (the last one unfinished). */
+  towns: RunLog[];
+  /** --event: how far the event went. */
+  event: EventLog | null;
 }
 
 // --- Helpers ---------------------------------------------------------------------------------
@@ -165,6 +170,10 @@ const T0 = new Date(2026, 11, 14, 0, 0, 0).getTime();
 
 /** playtest --no-trips: nobody goes on expeditions (the baseline to compare their value with). */
 const NO_TRIPS = process.env.PLAYTEST_NO_TRIPS === '1';
+/** playtest --prestige plain|x2: the bots move to a new town as soon as they can (x2: with the ad). */
+const PRESTIGE = process.env.PLAYTEST_PRESTIGE ?? '';
+/** playtest --event <id>: that event starts on the second morning. */
+const EVENT = process.env.PLAYTEST_EVENT ?? '';
 
 export async function playRun(personaId: PersonaId, run: number, days: number, dt = 0.25): Promise<RunResult> {
   const P = PERSONAS[personaId];
@@ -186,7 +195,7 @@ export async function playRun(personaId: PersonaId, run: number, days: number, d
     orders: { offered: 0, delivered: 0, expired: 0, declined: 0, lockedItems: [], deliveredBeforeDeadline: 0 },
     offline: { coins: 0, seconds: 0, reports: 0 }, activeCoins: 0, expeditions: { trips: [], level: 1, items: 0 }, daily: [], badNumbers: [], saveDiffs: [], upgradeEffect: {},
     final: { coins: 0, earned: 0, diamonds: 0, workers: 0, plots: 0, level: 0, giantIndex: 0, product: null, stations: [] },
-    tutorial: { done: false, seconds: 0, activeSeconds: 0 }, errors: [],
+    tutorial: { done: false, seconds: 0, activeSeconds: 0 }, errors: [], towns: [], event: null,
   };
   const add = (bag: Record<string, number>, k: string, n: number) => {
     if (n) bag[k] = (bag[k] ?? 0) + n;
@@ -261,7 +270,31 @@ export async function playRun(personaId: PersonaId, run: number, days: number, d
       mark(`giant_${id}`);
       R.giants.push({ id, wall: Math.round(clock - giantFrom.t), active: Math.round(active - giantFrom.a), t: Math.round(clock) });
       giantFrom = { t: clock, a: active };
+      const town = R.towns.at(-1);
+      if (town) town.giants[id] = { wall: Math.round(clock - town.at), active: Math.round(active - town.atActive) };
     }
+  }
+
+  // --- Prestige -----------------------------------------------------------------------------------
+  const newTown = (): RunLog => ({ run: R.towns.length + 1, at: Math.round(clock), atActive: Math.round(active), giants: {}, done: false, wall: 0, active: 0, earned: 0, stars: 0 });
+  R.towns.push(newTown());
+  /** Move when possible; true if the run started over. */
+  function prestige(): boolean {
+    if (!PRESTIGE) return false;
+    const earned = Math.round(s.stats.earned);
+    const bank = s.coins;
+    const stars = tryPrestige(s, PRESTIGE === 'x2', Date.now());
+    if (!stars) return false;
+    Object.assign(R.towns.at(-1)!, { done: true, wall: Math.round(clock - R.towns.at(-1)!.at), active: Math.round(active - R.towns.at(-1)!.atActive), earned, stars });
+    add(R.coins.sinks, 'prestige', bank);
+    log('prestige', `moved for ${stars} stars: ${spendStars(s).join(' ')}`);
+    R.towns.push(newTown());
+    giantsSeen = 0;
+    giantFrom = { t: clock, a: active };
+    layoutKey = '';
+    ordersChecked = 0;
+    dayStart.earned -= earned;
+    return true;
   }
 
   // --- Production choices (like a player who reads the recipe list) -------------------------------
@@ -756,7 +789,7 @@ export async function playRun(personaId: PersonaId, run: number, days: number, d
     sessionStart = clock;
     // The views start a fresh earnings sampler when the game opens (after offline income is in).
     sampler = new EarningsSampler();
-    const earned0 = s.stats.earned;
+    let earned0 = s.stats.earned;
     if (P.manages) manage();
     else casualTidy();
     claimEverything();
@@ -780,6 +813,8 @@ export async function playRun(personaId: PersonaId, run: number, days: number, d
           if (grown) tapPlot(s, grown.id, rand);
           else if (giantPlayable(s)) tapGiant(s, rand);
         }
+        // A third of the session in the event.
+        if (EVENT) R.event = playEvent(s, Date.now(), sec % 3 === 0 && rand() < P.tapRate) ?? R.event;
         birds(sec);
         bushes();
         if (sec % 5 === 0) {
@@ -807,6 +842,12 @@ export async function playRun(personaId: PersonaId, run: number, days: number, d
       checkMilestones();
       pacing();
       checkOffers();
+      const before = s.stats.earned;
+      if (prestige()) {
+        R.activeCoins += before - earned0;
+        earned0 = 0;
+        sampler = new EarningsSampler();
+      }
     }
     R.activeCoins += s.stats.earned - earned0;
     for (const r of Object.keys(s.reserve)) delete s.reserve[r];
@@ -863,6 +904,7 @@ export async function playRun(personaId: PersonaId, run: number, days: number, d
           checkMilestones();
           pacing();
         } else clock = start;
+        if (EVENT && day === 1 && k === 0) startEventFor(s, EVENT, Date.now());
         hourly();
         // The player knows roughly when they'll be back: the next session, or tomorrow's first.
         const next = P.sessions[k + 1]?.[0] ?? 24 + P.sessions[0][0];

@@ -25,6 +25,7 @@ export function createInitialState(now = Date.now()): GameState {
   const state: GameState = {
     version: SAVE_VERSION,
     savedAt: now,
+    startedAt: now,
     coins: BALANCE.start.coins,
     upgrades: Object.fromEntries(UPGRADES.map((u) => [u.id, 0])),
     roles: Object.fromEntries(ROLES.map((r) => [r.id, 0])),

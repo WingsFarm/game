@@ -1,4 +1,4 @@
-import { GEAR, GEAR_BY_ID, GearDef, GearSlot, RARITY_BY_ID, SCRAPS_ICON, SLOT_BY_ID, SLOTS } from '../../config/gear';
+import { EVENT_GEAR, GEAR, GEAR_BY_ID, GearDef, GearSlot, RARITY_BY_ID, SCRAPS_ICON, SLOT_BY_ID, SLOTS } from '../../config/gear';
 import { BALANCE } from '../../config/balance';
 import { ROLE_BY_ID } from '../../config/roles';
 import {
@@ -156,7 +156,10 @@ export class WardrobeUI {
       const meta = SLOT_BY_ID[slot];
       const invY = slotY + 70;
       ui.text(p.x + 14, invY, `${meta.name}s  ·  boost ${meta.statName}`, 'title', undefined, 0);
-      GEAR.filter((g) => g.slot === slot).forEach((g, k) => this.itemCell(s, w, g, p.x + 12 + k * 81, invY + 12, g.id === selected, () => this.showWorker(workerId, slot, g.id, page)));
+      // Four cells fit: an event outfit the player won replaces an item not found yet (else the plainest).
+      const items = [...GEAR.filter((g) => g.slot === slot), ...EVENT_GEAR.filter((g) => g.slot === slot && itemLevel(s, g.id) > 0)];
+      while (items.length > 4) items.splice(Math.max(0, items.findIndex((g) => !itemLevel(s, g.id))), 1);
+      items.forEach((g, k) => this.itemCell(s, w, g, p.x + 12 + k * 81, invY + 12, g.id === selected, () => this.showWorker(workerId, slot, g.id, page)));
 
       // Compare panel.
       this.compare(s, w, slot, selected ? GEAR_BY_ID[selected] : null, p.x + 12, invY + 104, p.w - 24, page);

@@ -54,6 +54,10 @@ export abstract class CardListScene<Tab extends string> extends ScreenScene {
   /** Lay out the list from y (below the header); returns the bottom y. */
   protected abstract rebuild(y: number): number;
   protected abstract headerTitle(): string;
+  /** The currency this screen spends (header and confirm dialog). */
+  protected headerIcon(x: number, y: number): Phaser.GameObjects.Image | null {
+    return this.art ? icon(this, x, y, 'icon_diamond') : null;
+  }
   protected abstract tabs(): { id: Tab; label: string; icon: string; badge?: number }[];
 
   protected build() {
@@ -96,7 +100,8 @@ export abstract class CardListScene<Tab extends string> extends ScreenScene {
 
   private header(): number {
     this.add2(this.art ? nine(this, X, 6, CW, 46, 'ui_panel_popup') : this.add.rectangle(X, 6, CW, 46, COLORS.uiChip).setOrigin(0, 0));
-    if (this.art) this.add2(icon(this, X + 18, 20, 'icon_diamond'));
+    const head = this.headerIcon(X + 18, 20);
+    if (head) this.add2(head);
     this.add2(createText(this, X + 32, 20, this.headerTitle(), this.art ? PAPER_TEXT.title : '#ffffff').setOrigin(0, 0.5));
     // The Collection Book.
     if (collectionOpen(this.ctx.state)) {
@@ -196,7 +201,8 @@ export abstract class CardListScene<Tab extends string> extends ScreenScene {
     };
     push(this.add.rectangle(0, top, W, vh, 0x000000, 0.55).setOrigin(0, 0).setInteractive());
     push(this.art ? nine(this, cx, cy, cw, ch, 'ui_panel_popup') : this.add.rectangle(cx, cy, cw, ch, COLORS.uiChip).setOrigin(0, 0));
-    if (this.art) push(icon(this, cx + 20, cy + 18, 'icon_diamond'));
+    const head = this.headerIcon(cx + 20, cy + 18);
+    if (head) push(head);
     push(createText(this, W / 2, cy + 18, title, this.art ? PAPER_TEXT.title : '#ffffff').setOrigin(0.5, 0.5));
     lines.forEach((l, i) => push(createText(this, W / 2, cy + 36 + i * 13, l, this.art ? PAPER_TEXT.body : COLORS.muted, 8).setOrigin(0.5, 0.5)));
     const by = cy + ch - 30;

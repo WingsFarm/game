@@ -732,6 +732,49 @@ export const BALANCE = {
     /** Daily reward / Overnight Bonus reminder at this local hour. */
     dailyHour: 9,
     /** When two compete for the same slot, the earlier in this list wins. */
-    priority: ['giant', 'expedition', 'orders', 'warehouse', 'daily'] as string[],
+    priority: ['event', 'giant', 'expedition', 'orders', 'warehouse', 'daily'] as string[],
+    /** "Last call" this many hours before a timed event ends. */
+    eventLeadHours: 2,
+  },
+
+  /**
+   * Prestige, "Move to a new town" (core/prestige.ts). Tuned with the playtest bots (--prestige),
+   * assuming most players double the stars with the ad.
+   */
+  prestige: {
+    /** Felling this Giant Tree puts the move on offer. */
+    unlockGiant: 'cherry',
+    /** Stars: mult x (coins earned this run / per) ^ power, + giant per Giant felled, + village per level above 1. */
+    stars: { coins: { mult: 2, per: 100000, power: 0.4 }, giant: 2, village: 1 },
+    /** Rewarded ad: stars x this. */
+    adMult: 2,
+    /** Travel money: coins a new town starts with, so a short first visit can already hire and build. */
+    startCoins: 1000,
+    /** Old Hands works on this many first Giants of a town. */
+    earlyGiants: 3,
+    upgrades: {
+      income: { perLevel: 0.2, cost: 3, costScale: 1.45, maxLevel: 15 },
+      giant: { perLevel: 0.6, cost: 3, costScale: 1.6, maxLevel: 8 },
+      worker: { perLevel: 1, cost: 6, costScale: 2.5, maxLevel: 3 },
+      plot: { perLevel: 1, cost: 4, costScale: 2, maxLevel: 4 },
+      orders: { perLevel: 0.15, cost: 3, costScale: 1.6, maxLevel: 8 },
+      offline: { perLevel: 1, cost: 4, costScale: 1.8, maxLevel: 4 },
+      offlineEfficiency: { perLevel: 0.05 },
+    },
+    /** Time to fell unlockGiant again in the second town, as a share of the first time (simulator). */
+    comeback: { plain: 0.7, doubled: 0.6 },
+  },
+
+  /** Timed events (core/timedEvents.ts); each event's own numbers are in config/timedEvents.ts. */
+  events: {
+    /** Damage a second per helper, and per tap, on the event's Giant. */
+    crewDps: 1,
+    tapDamage: 2,
+    /** Longest absence that still produces. */
+    maxAwayHours: 8,
+    /** After the end the shop stays open this long. */
+    shopGraceHours: 24,
+    /** Seconds per production step. */
+    step: 5,
   },
 };
