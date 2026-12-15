@@ -24,6 +24,7 @@ import { HouseScene } from './scenes/HouseScene';
 import { GiantScene } from './scenes/GiantScene';
 import { FxScene } from './scenes/FxScene';
 import { SettingsScene } from './scenes/SettingsScene';
+import { NotifAskScene } from './scenes/NotifAskScene';
 import { applyStoredOverrides } from './admin/overrides';
 import { initAdminAccess } from './admin/access';
 
@@ -105,7 +106,7 @@ const game = new Phaser.Game({
     preBoot: (g) => g.registry.set('saves', saves),
   },
   // Hud draws above whichever screen scene is running; the first-time tutorial overlay is above everything.
-  scene: [BootScene, new MapScene(), new CityScene(), new RegionScene(), ...buildingScenes, new ShopScene(), new TasksScene(), new HouseScene(), new GiantScene(), HudScene, NightScene, FxScene, new BushFrenzyScene(), SettingsScene, new TutorialScene()],
+  scene: [BootScene, new MapScene(), new CityScene(), new RegionScene(), ...buildingScenes, new ShopScene(), new TasksScene(), new HouseScene(), new GiantScene(), HudScene, NightScene, FxScene, new BushFrenzyScene(), SettingsScene, NotifAskScene, new TutorialScene()],
 });
 
 const rezoom = () => game.scale.setZoom(zoomForWindow());

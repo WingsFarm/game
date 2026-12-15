@@ -92,6 +92,8 @@ export default defineConfig({
         // Room for the Phaser chunk (~1.5 MB) as it grows; workbox skips bigger files by default (2 MB).
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         cleanupOutdatedCaches: true,
+        // Notification taps (public/notif-sw.js).
+        importScripts: ['notif-sw.js'],
         // A new service worker takes over at once (even under a page from an older build).
         skipWaiting: true,
         clientsClaim: true,

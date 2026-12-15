@@ -214,6 +214,23 @@ export interface MetaState {
   /** Rewarded ads watched today (daily cap). */
   ads: { date: string; watched: number };
   settings: Record<string, string | number | boolean>;
+  /** Local notifications (core/notifications.ts). Absent until first used. */
+  notifs?: {
+    /** The in-game "want a heads-up?" offer was answered. */
+    asked?: 'granted' | 'denied' | 'later';
+    /** The player came back to an offline report at least once (a moment to offer notifications). */
+    offlineSeen?: boolean;
+    /** Planned at the last pause (cancelled on resume; the ones already due count as sent). */
+    scheduled: NotifRecord[];
+    /** Shown in the last two days (daily cap and gap). */
+    sent: NotifRecord[];
+  };
+}
+
+/** A notification by category and time (ms since epoch). */
+export interface NotifRecord {
+  type: import('../config/notifications').NotifType;
+  at: number;
 }
 
 /** One rolled daily / weekly task: its target and reward are fixed when it's rolled. */

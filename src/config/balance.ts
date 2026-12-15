@@ -601,4 +601,31 @@ export const BALANCE = {
     bushCoins: { cost: 120, costScale: 1.7, maxLevel: 10, perLevel: 0.2 },
     bushBloom: { cost: 200, costScale: 1.9, maxLevel: 5, perLevel: 0.1 },
   },
+  /**
+   * Local notifications (core/notifications.ts plans them when the app goes to the background; the
+   * platform layer schedules them). Hours are local clock hours.
+   */
+  notifications: {
+    /** At most this many per local calendar day (already-sent ones count). */
+    maxPerDay: 2,
+    /** None between quietStart:00 and quietEnd:00; one that would land there moves to quietEnd:00. */
+    quietStart: 22,
+    quietEnd: 8,
+    /** Never two within this many hours of each other. */
+    minGapHours: 3,
+    /** The player just played: nothing fires sooner than this after they leave. */
+    recentMinutes: 45,
+    /** Only plan this far ahead (each pause plans again). */
+    horizonHours: 30,
+    /** Seconds per step when looking ahead for full shelves / ready orders (coarser than BALANCE.offline.chunk: it runs on pause). */
+    planStep: 300,
+    /** A shelf counts as full once it's within this many units of its cap. */
+    fullSlack: 0.5,
+    /** "About to fall": this many minutes before the crew fells the Giant Tree. */
+    giantLeadMinutes: 10,
+    /** Daily reward / Overnight Bonus reminder at this local hour. */
+    dailyHour: 9,
+    /** When two compete for the same slot, the earlier in this list wins. */
+    priority: ['giant', 'expedition', 'orders', 'warehouse', 'daily'] as string[],
+  },
 };

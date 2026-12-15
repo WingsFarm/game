@@ -23,6 +23,8 @@ import { TASK_BY_ID } from '../config/missions';
 import { changeRole, findStation, rolesUnlocked } from '../core/GameState';
 import { applyOfflineProgress, doubleOfflineCoins, OfflineReport } from '../core/offline';
 import { ads } from '../platform/ads';
+import { notifications } from '../platform/notifications';
+import { notifAskDue, notifAsked, notifOfflineSeen } from '../core/notifications';
 import { StockSampler, storedResources } from '../core/storage';
 import { truckLoad } from '../core/stats';
 import { setAutoSell } from '../core/prices';
@@ -225,6 +227,8 @@ export class HudScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, offEvents);
     this.game.events.on(Phaser.Core.Events.RESUME, onResume);
     this.game.events.on('ui:goto', onGoto);
+    // A tapped notification opens its screen (a tap that launched the game is replayed now).
+    notifications.setTapHandler((tap) => onGoto(tap.screen));
     this.game.events.on('ui:station', onStation);
     this.game.events.on('ui:plot', onPlot);
     this.game.events.on('ui:truck', onTruck);
@@ -233,6 +237,7 @@ export class HudScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.game.events.off(Phaser.Core.Events.RESUME, onResume);
       this.game.events.off('ui:goto', onGoto);
+      notifications.setTapHandler(null);
       this.game.events.off('ui:station', onStation);
       this.game.events.off('ui:plot', onPlot);
       this.game.events.off('ui:truck', onTruck);
@@ -282,6 +287,7 @@ export class HudScene extends Phaser.Scene {
     if (this.time.now >= this.nextMissionCheck) {
       this.nextMissionCheck = this.time.now + 1000;
       refreshMissions(state, dateKey(new Date()));
+      this.maybeAskNotifications(state);
     }
     this.updateLockedTabs(state);
     const inBuilding = this.inBuilding();
@@ -302,6 +308,14 @@ export class HudScene extends Phaser.Scene {
   }
 
   // --- Screens ---------------------------------------------------------------------------
+
+  /** Offer notifications once, at a calm moment after the first offline return / Giant progress. */
+  private maybeAskNotifications(state: GameState) {
+    if (!notifAskDue(state) || !notifications.supported || this.popup || this.sheet || tutorialActive(state) || this.scene.isActive('NotifAsk')) return;
+    // Already decided at the system level (reinstall, browser setting): nothing to ask.
+    if (notifications.permission !== 'prompt') return notifAsked(state, notifications.permission === 'granted' ? 'granted' : 'denied');
+    this.scene.launch('NotifAsk');
+  }
 
   private inBuilding() {
     return BUILDING_ORDER.includes(this.screenId);
@@ -1034,6 +1048,7 @@ export class HudScene extends Phaser.Scene {
       this.popup?.destroy();
       this.popup = null;
       this.registry.set('offlineReport', null);
+      notifOfflineSeen(this.ctx.state);
     };
     const by = top + h - 34;
     const canDouble = report.coins > 0;

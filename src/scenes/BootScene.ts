@@ -3,7 +3,8 @@ import { GameContext } from '../GameContext';
 import { Simulation } from '../core/Simulation';
 import { installDevTools } from '../devtools';
 import { applyOfflineProgress, awaySeconds } from '../core/offline';
-import { onAppBackground } from '../platform/lifecycle';
+import { onAppBackground, onAppForeground } from '../platform/lifecycle';
+import { notifications } from '../platform/notifications';
 import { SaveManager } from '../platform/SaveManager';
 import { USE_PLACEHOLDERS } from '../config/art';
 import { PIXEL_FONT } from '../render/text';
@@ -68,7 +69,14 @@ export class BootScene extends Phaser.Scene {
         save: () => void saves.save(state).catch((err) => console.warn('Save failed', err)),
       };
       this.registry.set('ctx', ctx);
-      onAppBackground(ctx.save);
+      // Local notifications: back in the game cancels what's pending; leaving plans from the state
+      // (before the save, which keeps the plan for the daily cap).
+      notifications.onResume(state);
+      onAppForeground(() => notifications.onResume(state));
+      onAppBackground(() => {
+        notifications.onPause(state);
+        ctx.save();
+      });
       if (import.meta.env.DEV) installDevTools(ctx);
       // The loading screen goes once the HUD (and the first screen under it) has drawn.
       this.scene.get('Hud').events.once(Phaser.Scenes.Events.CREATE, () => {
