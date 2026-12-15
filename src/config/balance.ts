@@ -417,7 +417,7 @@ export const BALANCE = {
     tapDamage: 1,
     baseCrew: 1,
     /** Workers needed before the first one joins the Giant crew on their own (giant.ts autoCrew). */
-    autoCrewWorkers: 2,
+    autoCrewWorkers: 3,
     crit: { mult: 2 },
     boost: { mult: 2, birdSeconds: 600, adSeconds: 3600, birdChance: 0.12 },
     expectedDps: { oak: 2.2, birch: 6, cherry: 15, maple: 30, bolt: 115, slime: 155 } as Record<string, number>,

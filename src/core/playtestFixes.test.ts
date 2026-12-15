@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BALANCE } from '../config/balance';
 import { SaveManager } from '../platform/SaveManager';
 import { StorageAdapter } from '../platform/StorageAdapter';
 import { bushOf } from './bush';
@@ -63,11 +64,11 @@ describe('playtest 2026-12-15 fixes', () => {
     expect(s.city.orders.find((x) => x.id === o!.id)?.left).toBeCloseTo(left - 10);
   });
 
-  it('M3: one worker joins the Giant crew once, when there are 2+', () => {
-    const one = played(1);
-    updateGiant(one, 1);
-    expect(one.roles.giant ?? 0).toBe(0);
-    const s = played(2);
+  it('M3: one worker joins the Giant crew once, from autoCrewWorkers on', () => {
+    const few = played(BALANCE.giant.autoCrewWorkers - 1);
+    updateGiant(few, 1);
+    expect(few.roles.giant ?? 0).toBe(0);
+    const s = played(BALANCE.giant.autoCrewWorkers);
     updateGiant(s, 1);
     expect(s.roles.giant).toBe(1);
     expect(s.workers.filter((w) => w.role === 'giant')).toHaveLength(1);
