@@ -18,7 +18,6 @@ export type UpgradeEffect =
   | { type: 'unlockRecipe'; recipe: string } // the recipe can be picked at its stations
   | { type: 'chopSpeed'; perLevel: number } // +x chop power (taps and workers)
   | { type: 'workerSpeed'; perLevel: number } // +x% move speed
-  | { type: 'carryCapacity'; perLevel: number } // +x items per trip
   | { type: 'cartSize'; perLevel: number } // +x logs in the Forest cart
   | { type: 'cartSpeed'; perLevel: number } // +x push speed of the Forest cart
   | { type: 'cartLoadTime'; perLevel: number } // -x of the cart's loading wait (no hauler)

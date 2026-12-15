@@ -1,3 +1,4 @@
+import { updateLimits } from './limits';
 import { BALANCE } from '../config/balance';
 import { updateBoost } from './birds';
 import { updateBigOrder } from './bigOrder';
@@ -29,6 +30,7 @@ export function stepWorld(state: GameState, dt: number) {
   updateCity(state, dt);
   updateBigOrder(state, dt);
   updateGoals(state);
+  updateLimits(state);
 }
 
 /**

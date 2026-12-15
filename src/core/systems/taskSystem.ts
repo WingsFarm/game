@@ -10,7 +10,7 @@ import { findStation } from '../GameState';
 import { kindOf, kindPending, kindStock, productionBlocked, storageCap } from '../storage';
 import { canFell } from './treeSystem';
 import { GameState, Phase, PlotState, Task, TaskKind, WorkerState } from '../types';
-import { batchesAvailable, currentRecipe, starvedFor } from './stationSystem';
+import { batchesAvailable, currentRecipe, outputCovered, starvedFor, yieldsInputs } from './stationSystem';
 import { waitingAt } from './logistics';
 import { giantPlayable } from '../giant';
 import { CART_BUILDING, CART_DEST, cartLoad, cartReady, cartWhy, parkCart, unloadCart } from './cartSystem';
@@ -75,12 +75,14 @@ export function chooseTask(state: GameState, w: WorkerState): Task | null {
     const kind = def.task;
     if (def.auto || !allowed.includes(kind) || st.workers.length >= def.slots) continue;
     const batches = batchesAvailable(state, st);
-    if (batches <= 0) continue;
+    if (batches <= 0 || yieldsInputs(state, st)) continue;
     const r = currentRecipe(state, st)!;
     const out = Object.keys(r.output)[0];
     const starved = out ? starvedWhy(state, out) : null;
     const why = starved ?? `${Object.keys(r.input).map(resName).join(' + ')} on the shelves`;
-    consider(batches * W[kind] * outputRoom(state, st.id) * (starved ? boost : 1), st.building, { kind, stationId: st.id, why });
+    // The next step has plenty of this already: work there first (chain balance).
+    const covered = !starved && Object.keys(r.output).every((res) => outputCovered(state, res));
+    consider(batches * W[kind] * outputRoom(state, st.id) * (starved ? boost : 1) * (covered ? BALANCE.tasks.surplus : 1), st.building, { kind, stationId: st.id, why });
   }
 
   const task = (best as { task: Task } | null)?.task ?? null;

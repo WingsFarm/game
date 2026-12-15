@@ -1,8 +1,13 @@
+import { emitGameEvent } from '../events';
+import { LIMIT_UPGRADES, limitHit } from '../limits';
 import { BALANCE } from '../../config/balance';
 import { UPGRADE_BY_ID, UpgradeDef } from '../../config/upgrades';
 import { addPlot, addWorker, applyRoles, buildNextFloor, buildNextStation, findStation, freePlotSlot, unbuiltSlots } from '../GameState';
 import { GameState, StationState } from '../types';
-import { recipeUnlockReady } from '../unlocks';
+import { isRecipeLocked, recipeUnlockReady } from '../unlocks';
+import { chainIncomePerSecond } from '../offline';
+import { recipesFor } from '../../config/recipes';
+import { STATION_TYPES } from '../../config/stations';
 import { bedsMaxed, hasFreeBed } from '../gear';
 import { count } from '../counters';
 
@@ -37,7 +42,9 @@ export const isMaxed = (state: GameState, def: UpgradeDef) => getLevel(state, de
 
 /** Prerequisites met (controls whether the upgrade is shown at all). */
 export const isVisible = (state: GameState, def: UpgradeDef) =>
-  !def.requires || getLevel(state, def.requires.upgrade) >= def.requires.level;
+  (!def.requires || getLevel(state, def.requires.upgrade) >= def.requires.level) &&
+  // Capacity upgrades: once their limit has bound (or one was bought already).
+  (!LIMIT_UPGRADES[def.id] || limitHit(state, LIMIT_UPGRADES[def.id]) || getLevel(state, def.id) > 0);
 
 /** False when the upgrade can't apply even if affordable (no free plot / station slot). */
 export function hasRoom(state: GameState, def: UpgradeDef): boolean {
@@ -64,10 +71,35 @@ export function buyUpgrade(state: GameState, id: string): boolean {
   if (e.type === 'addWorker') addWorker(state);
   if (e.type === 'addBed') state.house.beds++;
   if (e.type === 'addPlot') addPlot(state, e.tree);
-  if (e.type === 'addStation') buildNextStation(state, e.building);
+  if (e.type === 'addStation') addStation(state, e.building);
   if (e.type === 'addFloor') buildNextFloor(state, e.building);
   if (e.type === 'unlockRoles') applyRoles(state);
+  emitGameEvent('upgrade_bought', { id, level: state.upgrades[id] });
   return true;
+}
+
+/** Build the next station, on the recipe pickStartRecipe finds. */
+export function addStation(state: GameState, building: string) {
+  const st = buildNextStation(state, building);
+  if (st) pickStartRecipe(state, st);
+}
+
+/**
+ * A station the player just bought starts on the recipe that earns the chain the most (measured with
+ * the offline model), so it supports the line already set up instead of taking its boards. Ties keep
+ * the default (GameState buildNextStation).
+ */
+function pickStartRecipe(state: GameState, st: StationState) {
+  if (!STATION_TYPES[st.type].choosable || !state.meta.tutorial.done) return;
+  const first = st.recipe;
+  let best = { recipe: first, income: chainIncomePerSecond(state) };
+  for (const r of recipesFor(st.type)) {
+    if (r.id === first || isRecipeLocked(state, r)) continue;
+    st.recipe = r.id;
+    const income = chainIncomePerSecond(state);
+    if (income > best.income * 1.001) best = { recipe: r.id, income };
+  }
+  st.recipe = best.recipe;
 }
 
 // --- Per-station upgrade (speed) ---------------------------------------------------------

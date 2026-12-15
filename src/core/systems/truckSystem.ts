@@ -1,3 +1,4 @@
+import { noteLimit } from '../limits';
 import { BALANCE } from '../../config/balance';
 import { bigWants } from '../bigOrder';
 import { boostMult } from '../birds';
@@ -33,6 +34,8 @@ export function updateTruck(state: GameState, dt: number) {
     coins += sell(state, basePrice(p.id), n, p.id);
     room -= n;
   }
+  // Furniture left behind for lack of room: Truck Load matters now.
+  if (room <= 0 && PRODUCTS.some((p) => autoSellable(state, p.id) && stockOf(state, p.id) >= 1)) noteLimit(state, 'truck');
   let raw = BALANCE.truck.rawLoad;
   for (const { id: res, kind } of RESOURCES) {
     if (raw <= 0) break;

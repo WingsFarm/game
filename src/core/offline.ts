@@ -57,6 +57,8 @@ export interface StationRate {
   depth: number;
   /** Worker-seconds one batch costs: running it, plus part of the walk over to the station. */
   work: number;
+  /** Share of full speed it keeps with nobody at it (BALANCE.stations.unmannedRate; 1 = auto station, needs nobody). */
+  unmanned: number;
 }
 
 export interface OfflineRates {
@@ -163,7 +165,8 @@ export function offlineRates(state: GameState): OfflineRates {
     const work = time + stationWalk(state, st.building, speed) / BALANCE.offline.tripBatches;
     // Stations only run while someone works them: not at night (auto stations would run on).
     const share = STATION_TYPES[st.type].auto ? 1 : awake;
-    stations.push({ id: st.id, recipe, batches: share / time, depth: 0, work });
+    const unmanned = STATION_TYPES[st.type].auto ? 1 : state.meta.tutorial.done ? BALANCE.stations.unmannedRate : 0;
+    stations.push({ id: st.id, recipe, batches: share / time, depth: 0, work, unmanned });
   }
   setDepths(stations);
 
@@ -185,7 +188,10 @@ export function offlineRates(state: GameState): OfflineRates {
   // plus the stock on hand (a bench with no boards coming needs nobody).
   const flow: Bag = { ...state.stock };
   for (const [log, n] of Object.entries(logsMax)) add(flow, log, n * 3600);
-  const stationWork = stationPass(stations, flow, 3600, 1, {}, {}, planTargets(stations, flow, 3600)).work / 3600;
+  const targets = planTargets(stations, flow, 3600);
+  const fullWork = stationPass(stations, { ...flow }, 3600, 1, {}, {}, targets).work / 3600;
+  // What the chain itself needs; the rest (fullWork - stationWork) only makes spare goods.
+  const stationWork = targets ? stationPass(stations, { ...flow }, 3600, 1, {}, {}, targets, 0).work / 3600 : fullWork;
   // Seconds a generalist walks to the Forest for a task: part of the way from the warehouse.
   const forestWalk = (BALANCE.offline.forestWalk * pathDistance(state, STORAGE_ID, WAREHOUSE.dropX, CART_BUILDING, cartHomeSpot())) / speed;
   const cartCost = cartTrip(state) / Math.max(1, cartCapacity(state)); // worker-seconds per log
@@ -211,8 +217,8 @@ export function offlineRates(state: GameState): OfflineRates {
    * The crew can grow and cart this many logs per second while the stations run at share g. Haulers
    * only push the cart; generalists cover the forest, the stations and the rest of the cart.
    */
-  const fits = (logs: Bag, g: number) => {
-    const gen = forestTime(logs) + g * stationWork;
+  const fits = (logs: Bag, g: number, spare = 0) => {
+    const gen = forestTime(logs) + g * stationWork + spare * (fullWork - stationWork);
     if (gen > genTime + 1e-12) return false;
     const total = Object.values(logs).reduce((a, n) => a + n, 0);
     // Nobody who hauls: the owner pushes the cart.
@@ -235,12 +241,14 @@ export function offlineRates(state: GameState): OfflineRates {
   }
   const g = solve((x) => fits(scaled(useful, x), x));
   const base = scaled(useful, g);
+  // ...then spare goods from stations the chain doesn't need at full speed...
+  const r = g >= 1 ? solve((x) => fits(base, 1, x)) : 0;
   // ...then the crew's spare time chops the rest (it fills the shelves, the overflow is sold).
   const extra: Bag = {};
   for (const [log, max] of Object.entries(logsMax)) extra[log] = Math.max(0, max - (base[log] ?? 0));
-  const h = solve((x) => fits(scaled(extra, x, base), g));
+  const h = solve((x) => fits(scaled(extra, x, base), g, r));
   const logs = scaled(extra, h, base);
-  const workBudget = g * stationWork;
+  const workBudget = g * stationWork + r * (fullWork - stationWork);
 
   const giantDps = giantPlayable(state) ? crewDps(state) : 0;
   return { logs, logsMax, stations, workBudget, giantDps };
@@ -300,13 +308,15 @@ type Plan = Map<string, number>;
  * every station (the worker-time bottleneck). With `targets`, a contested input goes first to what the
  * next steps will use (each station up to its target), and only then, in proportion, to the rest:
  * boards make the legs a chair waits for before more seats, as online (stationSystem overShare).
+ * `spare` = the crew's share for what goes past the targets: the chain is staffed first, as online
+ * (BALANCE.tasks.surplus), so an extra station never takes hours from the ones the chain needs.
  * Mutates pool / produced / consumed; returns the worker-seconds used and the batches run.
  */
-function stationPass(stations: StationRate[], pool: Bag, dt: number, s: number, produced: Bag, consumed: Bag, targets?: Plan) {
+function stationPass(stations: StationRate[], pool: Bag, dt: number, s: number, produced: Bag, consumed: Bag, targets?: Plan, spare = s) {
   let work = 0;
   const done: Plan = new Map();
   /** Run each station of a step for up to want(st) batches, inputs shared in proportion. */
-  const run = (step: StationRate[], want: (st: StationRate) => number) => {
+  const run = (step: StationRate[], want: (st: StationRate) => number, share0 = s) => {
     const demand: Bag = {};
     for (const st of step) for (const [res, q] of Object.entries(st.recipe.input)) add(demand, res, want(st) * q);
     const share: Bag = {};
@@ -323,7 +333,9 @@ function stationPass(stations: StationRate[], pool: Bag, dt: number, s: number, 
         add(pool, res, batches * q);
         add(produced, res, batches * q);
       }
-      work += batches * st.work;
+      // Only the staffed part of the batches costs worker time (the rest is the unmanned trickle).
+      const eff = runShare(st, share0);
+      work += eff > 0 ? (batches * st.work * staffedShare(st, share0)) / eff : 0;
       done.set(st.id, (done.get(st.id) ?? 0) + batches);
     }
   };
@@ -332,17 +344,22 @@ function stationPass(stations: StationRate[], pool: Bag, dt: number, s: number, 
     while (j < stations.length && stations[j].depth === stations[i].depth) j++;
     const step = stations.slice(i, j);
     i = j;
-    const full = (st: StationRate) => st.batches * dt * s;
+    const full = (st: StationRate) => st.batches * dt * runShare(st, s);
     if (!targets) {
       run(step, full);
       continue;
     }
-    const first = (st: StationRate) => Math.min(full(st), (targets.get(st.id) ?? Infinity) * s);
+    const first = (st: StationRate) => Math.min(full(st), (targets.get(st.id) ?? Infinity) * runShare(st, s));
     run(step, first);
-    run(step, (st) => full(st) - (done.get(st.id) ?? 0));
+    run(step, (st) => Math.max(0, st.batches * dt * runShare(st, spare) - (done.get(st.id) ?? 0)), spare);
   }
   return { work, done };
 }
+
+/** Share of full speed a station runs at when the crew covers share s of it: the crew's part plus the trickle on the rest. */
+const runShare = (st: StationRate, s: number) => s + (1 - s) * st.unmanned;
+/** The part of runShare a worker stands for (auto stations: none). */
+const staffedShare = (st: StationRate, s: number) => (st.unmanned >= 1 ? 0 : s);
 
 /**
  * How many batches each station should get first, so the chain stays balanced: a station whose output
@@ -399,9 +416,11 @@ export function runChunk(state: GameState, rates: OfflineRates, pool: Bag, dt: n
   // Worker bottleneck: the largest share of full speed whose station work fits the crew's hours.
   const budget = rates.workBudget * dt;
   const targets = planTargets(rates.stations, pool, dt);
-  const trial = (s: number) => stationPass(rates.stations, { ...pool }, dt, s, {}, {}, targets).work <= budget + 1e-9;
-  const s = solve(trial);
-  stationPass(rates.stations, pool, dt, s, produced, consumed, targets);
+  const trial = (s: number, spare: number) => stationPass(rates.stations, { ...pool }, dt, s, {}, {}, targets, spare).work <= budget + 1e-9;
+  // The chain first; spare goods only with hours left over.
+  const s = solve((x) => trial(x, targets ? 0 : x));
+  const spare = !targets ? s : s >= 1 ? solve((x) => trial(1, x)) : 0;
+  stationPass(rates.stations, pool, dt, s, produced, consumed, targets, spare);
   for (const [res, n] of Object.entries(produced)) add(ledger.produced, res, n);
   for (const [res, n] of Object.entries(consumed)) add(ledger.consumed, res, n);
   if (opts.estimate) return;
@@ -534,7 +553,7 @@ export const awaySeconds = (savedAt: number, now: number) => (Number.isFinite(sa
  */
 export function simulateOffline(state: GameState, seconds: number, from?: number): OfflineLedger {
   const ledger = emptyLedger();
-  const rates = offlineRates(state);
+  let rates = offlineRates(state);
   const pool: Bag = { ...state.stock };
   const stock0: Bag = { ...state.stock };
   const chunk = BALANCE.offline.chunk;
@@ -610,12 +629,12 @@ export function applyOfflineProgress(state: GameState, away: number, now = Date.
   const bigDone = !!big && !state.city.big;
   tickBig(state, away);
 
-  // World clocks: days pass, weather moves on, orders age, a sales boost runs out.
+  // World clocks: days pass, weather moves on, a sales boost runs out. Order deadlines only run live.
   const D = BALANCE.day;
   state.day.count += Math.floor(seconds / (D.length + D.nightMax + D.sleepTime));
   updateWeather(state, seconds);
   updateBoost(state, seconds);
-  updateCity(state, seconds);
+  updateCity(state, seconds, false);
 
   const truckCoins = Math.round(ledger.truckCoins);
   const overflowCoins = Math.round(ledger.overflowCoins);

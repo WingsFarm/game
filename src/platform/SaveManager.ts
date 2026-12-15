@@ -4,7 +4,7 @@ import { STATION_TYPES } from '../config/stations';
 import { BALANCE } from '../config/balance';
 import { PLOT_SLOTS } from '../config/layout';
 import { TREES } from '../config/trees';
-import { RESOURCES } from '../config/resources';
+import { defaultAutoSell } from '../core/prices';
 import { costAt } from '../core/systems/upgradeSystem';
 import { applyRoles, createInitialState, ECON_VERSION, newLook, SAVE_VERSION } from '../core/GameState';
 import { GameState, Phase } from '../core/types';
@@ -103,6 +103,8 @@ function migrate(saved: Partial<GameState>): GameState {
     reserve: { ...saved.reserve },
     autoSell: { ...saved.autoSell },
     tutorial: { ...fresh.tutorial, ...saved.tutorial },
+    // Bonus Bush timers / frenzy (a reload must not roll a fresh, short first interval).
+    ...(saved.bush ? { bush: { ...saved.bush } } : {}),
   };
   // Saves from before auto-sell: items the player reserved in the Warehouse become auto-sell off (the
   // reserve now only holds the first Village order's item).
@@ -131,7 +133,7 @@ function migrate(saved: Partial<GameState>): GameState {
   // the old defaults (furniture, Pine Logs, Cut Boards on) for items they never switched.
   if ((saved.econ ?? 0) < 1) {
     state.upgrades.addPlot = Math.min(plotDef.maxLevel, Math.max(state.upgrades.addPlot ?? 0, state.plots.length - 1));
-    for (const r of RESOURCES) if (state.autoSell[r.id] === undefined && (r.kind === 'product' || r.id === 'pineLog' || r.id === 'board')) state.autoSell[r.id] = true;
+    for (const [res, on] of Object.entries({ ...defaultAutoSell(), pineLog: true, board: true })) if (state.autoSell[res] === undefined) state.autoSell[res] = on;
   }
   state.econ = ECON_VERSION;
   for (let lvl = state.upgrades.addPlot ?? 0; lvl > plotDef.maxLevel; lvl--) state.coins += costAt(plotDef, lvl - 1);

@@ -3,16 +3,18 @@ import { BUILDINGS, stationSlots, STORAGE_ID } from '../config/buildings';
 import { PLOT_SLOTS } from '../config/layout';
 import { mapDoorX } from './street';
 import { ALWAYS_ROLES, ROLES } from '../config/roles';
-import { recipesFor } from '../config/recipes';
+import { RecipeDef, recipesFor } from '../config/recipes';
 import { STATION_TYPES } from '../config/stations';
 import { UPGRADES } from '../config/upgrades';
 import { GameState, Phase, PlotState, StationState, WorkerState } from './types';
 import { isRecipeLocked } from './unlocks';
 import { freshWeather } from './systems/weatherSystem';
 import { GIANTS } from '../config/giantTrees';
+import { RESOURCE_BY_ID } from '../config/resources';
 import { crewSlots } from './stats';
 import { lookSeed, rollLook } from './appearance';
 import { freshCart } from './systems/cartSystem';
+import { defaultAutoSell } from './prices';
 
 /** Bump when the save format changes incompatibly (and handle it in SaveManager). */
 export const SAVE_VERSION = 5;
@@ -27,7 +29,7 @@ export function createInitialState(now = Date.now()): GameState {
     upgrades: Object.fromEntries(UPGRADES.map((u) => [u.id, 0])),
     roles: Object.fromEntries(ROLES.map((r) => [r.id, 0])),
     plots: [],
-    buildings: Object.fromEntries(Object.keys(BUILDINGS).map((id) => [id, { id, dock: {} }])),
+    buildings: Object.fromEntries(Object.keys(BUILDINGS).map((id) => [id, { id }])),
     stations: [],
     stock: {},
     truck: { timer: 0, trips: 0, lastSale: 0 },
@@ -46,7 +48,7 @@ export function createInitialState(now = Date.now()): GameState {
     boost: { mult: 1, left: 0 },
     city: { xp: 0, level: 1, orders: [], nextOrderIn: BALANCE.city.firstArrival, nextId: 1, unseen: false, refreshIn: 0, delivered: 0 },
     reserve: {},
-    autoSell: {},
+    autoSell: defaultAutoSell(),
     econ: ECON_VERSION,
     tutorial: { step: 'waitChair' },
   };
@@ -126,15 +128,21 @@ export function buildNextStation(state: GameState, building: string): StationSta
 
 /**
  * Recipe for a new choosable station: the first unlocked one nobody else in the building makes
- * (a fresh workshop starts on Legs + Seat, the next bench takes Backrest, then Chair...).
+ * that is furniture (else the type's default: Stool).
  */
 function firstFreeRecipe(state: GameState, building: string, type: string): string | null {
   const def = STATION_TYPES[type];
   if (!def.choosable) return def.defaultRecipe ?? null;
   const used = new Set(stationsIn(state, building).map((s) => s.recipe));
-  const free = recipesFor(type).find((r) => !isRecipeLocked(state, r) && !used.has(r.id));
+  // Standalone furniture only: a part (Legs, Seat...) alone would pile up, and a Chair would wait for
+  // parts nobody makes, until the whole line is set up (the player does that on the stations).
+  const free = recipesFor(type).find((r) => !isRecipeLocked(state, r) && !used.has(r.id) && standalone(r));
   return free?.id ?? def.defaultRecipe ?? null;
 }
+
+/** Makes furniture from materials alone (no parts in, no part out). */
+const standalone = (r: RecipeDef) =>
+  Object.keys(r.output).every((res) => RESOURCE_BY_ID[res]?.kind === 'product') && Object.keys(r.input).every((res) => RESOURCE_BY_ID[res]?.kind !== 'part');
 
 /** Build every remaining slot up to the end of the next floor. */
 export function buildNextFloor(state: GameState, building: string) {

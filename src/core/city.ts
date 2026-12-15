@@ -344,13 +344,18 @@ const ordersRunning = (state: GameState) => state.tutorial.step === 'explain' ||
 
 // --- Simulation step ------------------------------------------------------------------------
 
-export function updateCity(state: GameState, dt: number) {
+/**
+ * `live` = the game is open. While it's closed (offline progress) order deadlines don't run: a
+ * deadline counts only play time, so an order offered just before leaving can still be delivered.
+ * New orders still arrive (they wait, with their full deadline, for the player's return).
+ */
+export function updateCity(state: GameState, dt: number, live = true) {
   const city = state.city;
   city.played = (city.played ?? 0) + dt;
   if (state.tutorial.step === 'waitChair') startTutorial(state);
   city.refreshIn = Math.max(0, city.refreshIn - dt);
 
-  for (const o of [...city.orders]) {
+  if (live) for (const o of [...city.orders]) {
     o.age += dt;
     if (!o.deadline) continue;
     o.left -= dt;

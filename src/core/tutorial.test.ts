@@ -4,18 +4,19 @@ import { GROWN } from '../config/trees';
 import { growPerTap } from './actions';
 import { createInitialState } from './GameState';
 import { updateTrees } from './systems/treeSystem';
-import { skipTutorial, startTutorial, TUTORIAL_STEPS, updateTutorial } from './tutorial';
+import { ackTutorialStep, skipTutorial, startTutorial, TUTORIAL_STEPS, updateTutorial } from './tutorial';
 import { GameState } from './types';
 
 const NOW = new Date(2026, 11, 14, 9, 0, 0).getTime();
 const MAP = { screen: 'map', sheet: null };
 
-/** Everything but the tutorial's own bookkeeping (and the cart's tutorial hold). */
+/** Everything but the tutorial's own bookkeeping (the cart's hold, the Stool's auto-sell switch it holds back). */
 function economy(s: GameState) {
   const c = structuredClone(s);
   const { tutorial: _t, ...meta } = c.meta;
   const { hold: _h, ...cart } = c.cart;
-  return { ...c, meta, cart };
+  const { stool: _st, ...autoSell } = c.autoSell;
+  return { ...c, meta, cart, autoSell };
 }
 
 describe('tutorial skip', () => {
@@ -30,6 +31,23 @@ describe('tutorial skip', () => {
     expect(s.meta.tutorial.done).toBe(true);
     expect(s.cart.hold).toBeFalsy();
     expect(economy(s)).toEqual(before);
+    // Furniture auto-sells by default: a skip gives the Stool its switch back (or keeps what the player set).
+    if (i <= TUTORIAL_STEPS.findIndex((d) => d.id === 'autosell')) expect(s.autoSell.stool).toBe(true);
+  });
+});
+
+describe('AUTO SELL step', () => {
+  it('starts with the Stool held back; its OK turns it on and moves on', () => {
+    const s = createInitialState(NOW);
+    expect(s.autoSell.stool).toBe(true);
+    startTutorial(s, NOW);
+    expect(s.autoSell.stool).toBe(false);
+    const i = TUTORIAL_STEPS.findIndex((d) => d.id === 'autosell');
+    s.meta.tutorial.step = i;
+    updateTutorial(s, MAP, NOW + 1000);
+    ackTutorialStep(s, NOW + 2000);
+    expect(s.autoSell.stool).toBe(true);
+    expect(s.meta.tutorial.step).toBe(i + 1);
   });
 });
 

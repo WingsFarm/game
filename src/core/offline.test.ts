@@ -44,13 +44,44 @@ function expectBalanced(stock0: Record<string, number>, s: GameState, l: ReturnT
 }
 
 describe('offline progress', () => {
-  it('0 workers -> 0 production', () => {
+  it('0 workers and no unmanned trickle -> 0 production', () => {
+    const rate = BALANCE.stations.unmannedRate;
+    BALANCE.stations.unmannedRate = 0;
+    try {
+      const s = chairChain(0);
+      s.stock = { pineLog: 10, board: 10 };
+      const ledger = simulateOffline(s, 8 * H);
+      expect(total(ledger.produced)).toBe(0);
+      expect(total(ledger.consumed)).toBe(0);
+      expect(s.stock).toEqual({ pineLog: 10, board: 10 });
+    } finally {
+      BALANCE.stations.unmannedRate = rate;
+    }
+  });
+
+  it('0 workers: stations only trickle through the stock on hand (no logs come in)', () => {
     const s = chairChain(0);
     s.stock = { pineLog: 10, board: 10 };
+    const stock0 = { ...s.stock };
     const ledger = simulateOffline(s, 8 * H);
-    expect(total(ledger.produced)).toBe(0);
-    expect(total(ledger.consumed)).toBe(0);
-    expect(s.stock).toEqual({ pineLog: 10, board: 10 });
+    expect(ledger.produced.pineLog ?? 0).toBe(0);
+    expect(total(ledger.produced)).toBeGreaterThan(0);
+    expectBalanced(stock0, s, ledger);
+  });
+
+  // Within 1%: the estimate shares the crew's hours over every station's full demand.
+  it.each([1, 2, 3, 4, 6])('a new station never lowers the chain income (%i workers)', (workers) => {
+    for (const saws of [1, 2]) for (const benches of [1, 2, 3, 4]) {
+      const s = forest(workers, 6);
+      for (let i = 0; i < saws; i++) buildNextStation(s, 'sawmill');
+      for (let i = 0; i < benches; i++) buildNextStation(s, 'workshop');
+      const before = estimatedDailyIncome(s);
+      for (const building of ['sawmill', 'workshop']) {
+        const next = structuredClone(s);
+        buildNextStation(next, building);
+        expect(estimatedDailyIncome(next), `${saws} saws, ${benches} benches, +${building}`).toBeGreaterThanOrEqual(before * 0.99);
+      }
+    }
   });
 
   it('short absences do nothing', () => {

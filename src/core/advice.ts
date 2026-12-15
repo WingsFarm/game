@@ -6,10 +6,12 @@ import { GROWN, STUMP, TREES } from '../config/trees';
 import { UPGRADE_BY_ID, UPGRADES, UpgradeDef, UpgradeEffect } from '../config/upgrades';
 import { RECIPE_BY_ID } from '../config/recipes';
 import { rolesUnlocked, stationsIn } from './GameState';
-import { crewSlots, carryCapacity, chopMult, growthMult, truckLoad, truckPriceMult, workerSpeed, buildingSpeedMult, orderSlots, giantDamageMult, giantSpeedMult, giantCritChance } from './stats';
+import { STATION_TYPES } from '../config/stations';
+import { chainIncomePerSecond } from './offline';
+import { crewSlots, chopMult, growthMult, truckLoad, truckPriceMult, workerSpeed, buildingSpeedMult, orderSlots, giantDamageMult, giantSpeedMult, giantCritChance } from './stats';
 import { kindCap, productionBlocked } from './storage';
 import { stationStatus } from './systems/stationSystem';
-import { getCost, getLevel, hasRoom, isMaxed, isVisible } from './systems/upgradeSystem';
+import { addStation, getCost, getLevel, hasRoom, isMaxed, isVisible } from './systems/upgradeSystem';
 import { critMult } from './modifiers';
 import { waitingAt } from './systems/logistics';
 import { isNight } from './systems/daySystem';
@@ -201,10 +203,6 @@ export function upgradeChange(state: GameState, def: UpgradeDef): UpgradeChange 
       const [a, b] = at((s) => workerSpeed(s) / BALANCE.worker.speed);
       return pair('Walk speed', [pct(a), pct(b)]);
     }
-    case 'carryCapacity': {
-      const [a, b] = at((s) => carryCapacity(s));
-      return pair('Carry per trip', [fmt(a), fmt(b)]);
-    }
     case 'buildingSpeed': {
       const r = e.building === 'sawmill' ? RECIPE_BY_ID.board : RECIPE_BY_ID.leg;
       const [a, b] = at((s) => r.time / buildingSpeedMult(s, e.building));
@@ -268,6 +266,32 @@ export function upgradeChange(state: GameState, def: UpgradeDef): UpgradeChange 
   }
 }
 
+/** Worker-run stations (auto stations need nobody). */
+const staffedStations = (state: GameState) => state.stations.filter((st) => !STATION_TYPES[st.type].auto).length;
+
+let staffCache: { key: string; note: string } | null = null;
+
+/**
+ * A new station with no one to run it: "No one to run it - hire first (+3% income)" when there are
+ * already at least as many worker-run stations as workers + 1. The change is measured: the chain's
+ * income (offline model, with the unmanned trickle) with and without the station. Null otherwise.
+ */
+export function staffingNote(state: GameState, def: UpgradeDef): string | null {
+  const e = def.effect;
+  if ((e.type !== 'addStation' && e.type !== 'addFloor') || !hasRoom(state, def)) return null;
+  if (staffedStations(state) < state.workers.length + 1) return null;
+  const key = [def.id, state.stations.length, state.workers.length, state.plots.length, Object.values(state.upgrades).reduce((a, b) => a + b, 0)].join('|');
+  if (staffCache?.key === key) return staffCache.note;
+  const now = chainIncomePerSecond(state);
+  const next = structuredClone(state);
+  addStation(next, e.building);
+  const gain = now > 0 ? (chainIncomePerSecond(next) - now) / now : 0;
+  const pctText = `${gain >= 0 ? '+' : ''}${Math.round(gain * 100)}%`;
+  const note = `No one to run it - hire first (${pctText} income)`;
+  staffCache = { key, note };
+  return note;
+}
+
 /** Who/what an upgrade affects, for the card's last line. */
 export function upgradeAffects(def: UpgradeDef): string {
   const e = def.effect;
@@ -277,7 +301,6 @@ export function upgradeAffects(def: UpgradeDef): string {
     case 'growthSpeed':
       return 'every tree plot';
     case 'workerSpeed':
-    case 'carryCapacity':
       return 'every worker';
     case 'addWorker':
     case 'addBed':

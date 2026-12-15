@@ -2,13 +2,20 @@ import { formatNum } from '../core/format';
 import Phaser from 'phaser';
 import { BALANCE } from '../config/balance';
 import { BUILDINGS, stationSlots } from '../config/buildings';
-import { RecipeDef, recipesFor } from '../config/recipes';
+import { RECIPE_BY_ID, RecipeDef, recipesFor } from '../config/recipes';
+
+/** First time a capacity limit binds (core/limits.ts): its upgrade shows up in the shop from now on. */
+const LIMIT_TOASTS: Record<string, string> = {
+  storage: 'Storage full! Bigger Warehouse is now in the Warehouse upgrades',
+  truck: 'Truck full! Truck Load is now in the Warehouse upgrades',
+  cart: 'Logs pile up at the cart: Quick Loading is now in its upgrades',
+};
 import { RESOURCE_BY_ID, RESOURCE_GROUPS } from '../config/resources';
 import { ROLES } from '../config/roles';
 import { BUILDING_ORDER, NAV, RES, SCREEN, WORLDS } from '../config/screens';
 import { BottleneckMeter, suggestedUpgrade, upgradePlace } from '../core/advice';
 import { STATION_TYPES } from '../config/stations';
-import { UPGRADES } from '../config/upgrades';
+import { UPGRADE_BY_ID, UPGRADES } from '../config/upgrades';
 import { buildingAlerts } from '../core/alerts';
 import { cityBadge, cityOpened, finishTutorial, mapUnlocked } from '../core/city';
 import { onGameEvent } from '../core/events';
@@ -122,8 +129,8 @@ export class HudScene extends Phaser.Scene {
   private boostChip!: Phaser.GameObjects.Container;
   /** Warehouse only: [Storage | Sell] switch; Sell = the truck's sell list as a full-height page under it. */
   private sellSwitch!: { storage: Button; sell: Button };
-  /** Toasts that came during the tutorial, shown once it ends. */
-  private heldToasts: string[] = [];
+  /** Toasts waiting their turn (one at a time; held during the tutorial). Same key = merged. */
+  private heldToasts: { key: string; text: string; n: number }[] = [];
   private nextHeldToast = 0;
   private boostText!: UIText;
   private art = false;
@@ -227,8 +234,13 @@ export class HudScene extends Phaser.Scene {
       if (name === 'big_order_expired') this.toast(`Out of time: the ${data.title} went ahead without us`);
       if (name === 'giant_felled') this.toast(`TIMBER! The ${GIANTS[Number(data.index)]?.name ?? 'giant'} fell: new trees and recipes unlocked`);
       if (name === 'city_level_up') this.toast(`Village level ${data.level}! The village grows: bigger orders, new unlocks`);
-      if (name === 'mission_completed' && data.type !== 'milestone') this.toast(`Task done: ${TASK_BY_ID[String(data.id)]?.text(this.missionTarget(String(data.id))) ?? 'claim it in Tasks'}`);
-      if (name === 'mission_completed' && data.type === 'milestone') this.toast('Milestone reached! Claim it in Tasks');
+      if (name === 'mission_completed' && data.type !== 'milestone') this.toast(`Task done: ${TASK_BY_ID[String(data.id)]?.text(this.missionTarget(String(data.id))) ?? 'claim it in Tasks'}`, 'task', (n) => `${n} tasks done: claim them in Tasks`);
+      if (name === 'mission_completed' && data.type === 'milestone') this.toast('Milestone reached! Claim it in Tasks', 'milestone', (n) => `${n} milestones reached! Claim them in Tasks`);
+      if (name === 'upgrade_bought' && UPGRADE_BY_ID[String(data.id)]?.effect.type === 'unlockRecipe') {
+        const r = RECIPE_BY_ID[(UPGRADE_BY_ID[String(data.id)].effect as { recipe: string }).recipe];
+        this.toast(`New recipe: ${r?.name ?? 'unlocked'}`, 'recipe', (n) => `${n} new recipes unlocked`);
+      }
+      if (name === 'limit_hit') this.toast(LIMIT_TOASTS[String(data.limit)] ?? 'Something is full');
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, offEvents);
     this.game.events.on(Phaser.Core.Events.RESUME, onResume);
@@ -265,9 +277,11 @@ export class HudScene extends Phaser.Scene {
     const { state, sim } = this.ctx;
     sim.update(deltaMs / 1000);
     this.registry.set('hudPopup', !!this.popup);
+    // How much of the view an open sheet covers (building screens lift their ground floor above it).
+    this.registry.set('sheetH', this.sheet ? Math.max(0, SCREEN.nav.y - this.sheet.top) : 0);
     if (this.heldToasts.length && !tutorialActive(state) && this.time.now >= this.nextHeldToast) {
       this.nextHeldToast = this.time.now + 2200;
-      this.toast(this.heldToasts.shift()!);
+      this.showToast(this.heldToasts.shift()!.text);
     }
     if (sim.time >= this.nextSample) {
       this.sampler.push(sim.time, state.stock);
@@ -691,7 +705,8 @@ export class HudScene extends Phaser.Scene {
     this.cityBadge.setVisible(this.screenId !== 'city' && cityBadge(state));
     this.shopBadge.setVisible(this.screenId !== 'shop' && !!this.scene.get('shop') && shopBadge(state, dateKey(new Date())));
     // Tasks bubble: hidden on the Tasks screen and under a sheet; the claimable count twice a second.
-    this.tasksBubble.setVisible(this.screenId !== 'tasks' && !this.sheet && !this.popup);
+    // Not on Tasks (it's there) nor the Shop (it would sit on the first row's buy button).
+    this.tasksBubble.setVisible(this.screenId !== 'tasks' && this.screenId !== 'shop' && !this.sheet && !this.popup);
     if (this.time.now >= this.nextClaimCheck) {
       this.nextClaimCheck = this.time.now + 500;
       this.tasksBubble.setCount(Object.values(claimable(state)).reduce((a, n) => a + n, 0));
@@ -715,13 +730,22 @@ export class HudScene extends Phaser.Scene {
     }
   }
 
-  /** Short message above the nav that fades out. */
-  private toast(text: string) {
-    // Nothing pops up over the tutorial: held until it ends (update), the latest few only.
-    if (tutorialActive(this.ctx.state)) {
-      this.heldToasts = [...this.heldToasts.filter((t) => t !== text), text].slice(-2);
+/**
+   * Short message above the nav that fades out. They queue (one every 2.2 s, none over the tutorial);
+   * a burst with the same key becomes one toast, worded by `many` ("3 new recipes unlocked").
+   */
+  private toast(text: string, key = text, many?: (n: number) => string) {
+    const same = this.heldToasts.find((t) => t.key === key);
+    if (same) {
+      same.n++;
+      same.text = many ? many(same.n) : text;
       return;
     }
+    // During the tutorial only the latest few are kept.
+    this.heldToasts = [...this.heldToasts, { key, text, n: 1 }].slice(tutorialActive(this.ctx.state) ? -2 : -6);
+  }
+
+  private showToast(text: string) {
     const t = createText(this, W / 2, SCREEN.nav.y - 18, text, '#ffffff', 8).setOrigin(0.5, 0.5).setDepth(1001);
     const bg = this.add.rectangle(W / 2, SCREEN.nav.y - 18, t.width + 14, 16, 0x21101b, 0.9).setDepth(1000);
     this.tweens.add({ targets: [t, bg], alpha: 0, delay: 1600, duration: 400, onComplete: () => (t.destroy(), bg.destroy()) });

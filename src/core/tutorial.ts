@@ -5,10 +5,11 @@ import { UPGRADE_BY_ID } from '../config/upgrades';
 import { counter } from './counters';
 import { emitGameEvent } from './events';
 import { stationsIn } from './GameState';
-import { autoSellOn } from './prices';
+import { autoSellOn, setAutoSell } from './prices';
 import { chopMult } from './stats';
-import { cartFull, cartLoad } from './systems/cartSystem';
+import { cartFull, cartLoad, sendCart } from './systems/cartSystem';
 import { workersAt, workStation } from './systems/stationSystem';
+import { sellableNow } from './systems/truckSystem';
 import { getCost, isMaxed, tutorialCost } from './systems/upgradeSystem';
 import { GameState } from './types';
 
@@ -138,7 +139,7 @@ export const TUTORIAL_STEPS: TutorialStepDef[] = [
   { id: 'stool', complete: (s) => since(s, 'stools', counter(s, 'made:stool')) },
   // 6. Warehouse > Sell > SELL on Stools: the first coins (the Mayor's Stool stays: truckSystem sellableNow).
   { id: 'sell', complete: (s) => since(s, 'sold', counter(s, 'sold:stool')) },
-  // 7. The AUTO SELL switch, shown (OK, or switching it on).
+  // 7. The AUTO SELL switch: its OK ("Turn it on") switches it on (ackTutorialStep), as does the switch.
   { id: 'autosell', ack: true, complete: (s) => autoSellOn(s, 'stool') },
   // 8. The Mayor's first order (a Stool): Village > Deliver. Coins and reputation.
   {
@@ -169,6 +170,9 @@ export const TUTORIAL_STEPS: TutorialStepDef[] = [
   { id: 'final', ack: true, complete: () => false },
 ];
 
+/** The item the AUTO SELL step switches on. */
+const AUTOSELL_RES = 'stool';
+
 /** Step time since when the player and the worker are both in the Forest ('watch' step; view state, not saved). */
 let watchFrom = 0;
 
@@ -181,11 +185,21 @@ const stepIndex = (id: string) => TUTORIAL_STEPS.findIndex((d) => d.id === id);
 export function updateTutorialWork(s: GameState, dt: number) {
   if (!tutorialActive(s)) return;
   const step = s.meta.tutorial.step;
+  // Sell step: the cart went early (before all logs were in) and the rest wait in it with nobody to
+  // push it: send it, or the second Stool never comes.
+  if (step === stepIndex('sell') && nothingInReach(s)) sendCart(s);
   const shown: Record<string, boolean> = { sawmill: step > stepIndex('saw'), workshop: step > stepIndex('stool') };
   for (const st of s.stations) {
     if (STATION_TYPES[st.type].auto || workersAt(s, st) > 0) continue;
     if (shown[st.building] || st.job) workStation(s, st, dt);
   }
+}
+
+/** No Stool on its way: none to sell, no batch running, no boards or logs on the shelves for one. */
+function nothingInReach(s: GameState): boolean {
+  if (s.cart.where !== 'home' || s.cart.sendNow || cartLoad(s) <= 0) return false;
+  if (s.stations.some((st) => st.job)) return false;
+  return sellableNow(s, 'stool') < 1 && (s.stock.board ?? 0) < 2 && (s.stock.pineLog ?? 0) < 1;
 }
 
 export const tutorialActive = (s: GameState) => !s.meta.tutorial.done;
@@ -225,6 +239,8 @@ export function startTutorial(s: GameState, now: number) {
     ...s.meta.tutorial, step: 0, done: false, skipped: false, started: -1, stepAt: 0, startAt: now, v: TUTORIAL_VERSION, base: snapshot(s), orderDue: false,
   };
   s.cart.hold = false;
+  // Furniture auto-sells by default (defaultAutoSell); the Stool waits for the AUTO SELL step to show the switch.
+  setAutoSell(s, AUTOSELL_RES, false);
 }
 
 /** Settings > Restart tutorial. */
@@ -250,6 +266,8 @@ export function updateTutorial(s: GameState, v: TutorialView, now: number) {
 
 function end(s: GameState) {
   const t = s.meta.tutorial;
+  // Skipped before the AUTO SELL step: the Stool gets its default back.
+  if (t.step <= stepIndex('autosell')) setAutoSell(s, AUTOSELL_RES, true);
   TUTORIAL_STEPS[t.step]?.leave?.(s);
   s.cart.hold = false;
   t.orderDue = true;
@@ -261,6 +279,7 @@ export function ackTutorialStep(s: GameState, now: number) {
   const t = s.meta.tutorial;
   const def = TUTORIAL_STEPS[t.step];
   if (t.done || !def?.ack) return;
+  if (def.id === 'autosell') setAutoSell(s, AUTOSELL_RES, true);
   if (def.id !== 'final') return completeStep(s, now);
   emitGameEvent('tutorial_step_complete', { step: t.step + 1, id: 'final', seconds: secs(now - t.stepAt), at: secs(now - t.startAt) });
   end(s);
@@ -295,6 +314,8 @@ export const TUTORIAL_TIPS: TipDef[] = [
   { id: 'workshop', when: (s, v) => v.screen === 'workshop' || (v.screen === 'map' && stationsIn(s, 'sawmill').length > 0 && counter(s, 'made:board') > 0) },
   { id: 'village', when: (_s, v) => v.screen === 'city' },
   { id: 'giant', when: (_s, v) => v.screen === 'giant' },
+  // Shown on the Workers sheet (the one tip allowed over a sheet: TutorialScene SHEET_TIPS).
+  { id: 'giantCrew', when: (s, v) => v.sheet === 'workers' && (s.roles.giant ?? 0) > 0 },
   { id: 'tasks', when: (s) => [...s.meta.missions.daily.tasks, ...s.meta.missions.weekly.tasks].some((t) => t.done && !t.claimed) },
 ];
 

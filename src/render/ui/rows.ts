@@ -29,7 +29,7 @@ import {
 } from '../../core/systems/upgradeSystem';
 import { GameState, WorkerState } from '../../core/types';
 import { taskInfo } from '../../core/systems/taskSystem';
-import { idleWorkers, roleEffect, unassignedWorkers, upgradeAffects, upgradeChange } from '../../core/advice';
+import { idleWorkers, roleEffect, staffingNote, unassignedWorkers, upgradeAffects, upgradeChange } from '../../core/advice';
 import { createText, UIText } from '../text';
 import { COLORS, KIND_ICONS, RESOURCE_ICONS, TEXT_STYLE, TREE_ART } from '../visuals';
 import { Button, makeButton } from './Button';
@@ -82,7 +82,9 @@ export function upgradeRow(scene: Phaser.Scene, y: number, w: number, def: Upgra
       else if (!hasRoom(state, def)) cost.setText(`${roomNote(def)} · ${affects}`).setColor(COLORS.muted);
       else {
         const c = getCost(state, def);
-        cost.setText(`${formatNum(c)}c · ${affects}`).setColor(state.coins >= c ? COLORS.good : COLORS.bad);
+        // More stations than the crew can run: say so (with what it would really add) instead of what it affects.
+        const staff = staffingNote(state, def);
+        cost.setText(`${formatNum(c)}c · ${staff ?? affects}`).setColor(staff ? '#f2994a' : state.coins >= c ? COLORS.good : COLORS.bad);
       }
       button.setEnabled(canBuy(state, def));
       button.label.setText(maxed ? 'MAX' : 'BUY');
@@ -181,6 +183,8 @@ export function roleRow(
   const effect = createText(scene, PAD + 28, y + 19, '', COLORS.muted, 9);
   const minus = makeButton(scene, w - PAD - bw * 2 - PAD, y + (H - bh) / 2, bw, bh, '-', () => onChange(-1));
   const plus = makeButton(scene, w - PAD - bw, y + (H - bh) / 2, bw, bh, '+', () => onChange(1));
+  // The Giant crew "+" is the target of the one-time crew tip (TutorialScene).
+  if (roleId === 'giant') anchor('crew:giant', plus.bg);
   if (!roleId) (minus.setVisible(false), plus.setVisible(false));
   return {
     height: H,

@@ -33,6 +33,8 @@ type Vis = Phaser.GameObjects.Rectangle | Phaser.GameObjects.Image | Phaser.Game
  * Everything is derived from buildings.ts floors + layout.ts, so new buildings need no new scene.
  */
 export class ProcessorScene extends ScreenScene {
+  /** Slot buttons sit on the ground floor, right where the sheets open: lift it above them. */
+  protected liftForSheet = true;
   private stationViews = new Map<string, StationView>();
   private floorOverlays: Vis[][] = [];
   private emptySlots: Vis[][] = [];

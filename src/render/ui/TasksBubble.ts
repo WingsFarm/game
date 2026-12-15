@@ -40,7 +40,8 @@ export class TasksBubble {
     parts.push(this.badge);
     const pos = this.load();
     this.root = scene.add.container(pos.x, pos.y, parts).setDepth(depth).setSize(R * 2 + 6, R * 2 + 6);
-    this.root.setInteractive(new Phaser.Geom.Circle(0, 0, R + 4), Phaser.Geom.Circle.Contains);
+    // A container's hit area is measured from its top-left corner (display origin), not its centre.
+    this.root.setInteractive(new Phaser.Geom.Circle(this.root.width / 2, this.root.height / 2, R + 4), Phaser.Geom.Circle.Contains);
     this.root.on('pointerdown', (p: Phaser.Input.Pointer) => {
       const pt = layoutPoint(p);
       this.drag = { px: pt.x, py: pt.y, ox: this.root.x, oy: this.root.y, moved: false };

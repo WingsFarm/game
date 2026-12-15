@@ -21,7 +21,6 @@ export const chopMult = (s: GameState) => 1 + sumEffect(s, (e) => e.type === 'ch
 export const workerSpeed = (s: GameState) =>
   BALANCE.worker.speed * (1 + sumEffect(s, (e) => e.type === 'workerSpeed')) * modMult(s, 'workerSpeed') * tutorialMult(s, 'walk');
 
-export const carryCapacity = (s: GameState) => BALANCE.worker.capacity + sumEffect(s, (e) => e.type === 'carryCapacity');
 
 /** Logs the Forest cart holds before it is pushed to the Sawmill. */
 export const cartCapacity = (s: GameState) =>

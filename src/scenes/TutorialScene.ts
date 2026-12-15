@@ -46,7 +46,12 @@ interface Guide {
   ok?: string;
   /** A sheet belongs to this step (don't close it). */
   sheet?: boolean;
+  /** Over a big target ('view'): the bubble in the middle instead of at its bottom (keeps bottom panels clear). */
+  middle?: boolean;
 }
+
+/** Tips that show over an open sheet (all others wait for a quiet screen). */
+const SHEET_TIPS: Record<string, string> = { giantCrew: 'workers' };
 
 const SCREEN_NAMES: Record<string, string> = { city: 'Village', tasks: 'Tasks' };
 
@@ -125,7 +130,7 @@ function guideFor(id: string, ctx: GameContext, v: TutorialView): Guide {
         text: 'AUTO SELL: switch it on and the truck sells Stools by itself, even while you are away.',
         sheet: true,
         passive: true,
-        ok: 'Got it',
+        ok: 'Turn it on',
       };
     case 'village': {
       const go = hop('city', v, 'The Mayor wants a Stool! Tap Village.');
@@ -158,7 +163,10 @@ function tipGuide(id: string, v: TutorialView): Guide | null {
     case 'village':
       return tip('view', 'The Village orders furniture. Deliveries pay well and grow the village.');
     case 'giant':
-      return tip('view', 'A Giant Tree! Your crew chops it over time: felling it unlocks new trees.');
+      // Middle: the crew panel at the bottom stays visible.
+      return { ...tip('view', 'A Giant Tree! Your crew chops it over time: felling it unlocks new trees.'), middle: true };
+    case 'giantCrew':
+      return { ...tip('crew:giant', 'One worker joined the Giant crew. Tap + to send more: felling it unlocks new trees and recipes.'), sheet: true };
     case 'tasks':
       return tip('tasks:bubble', 'A task is done! Tap the trophy to claim its diamonds.');
     default:
@@ -348,8 +356,10 @@ export class TutorialScene extends Phaser.Scene {
       else if (!rect) return this.hideAll();
       else return this.show(`tip:${this.tip.id}`, this.tip.guide, rect);
     }
-    // Only over a quiet screen: no sheet, no HUD popup.
-    const quiet = !v.sheet && !this.registry.get('hudPopup');
+    // Only over a quiet screen: no sheet (except a sheet tip on its own sheet), no HUD popup.
+    const popup = !!this.registry.get('hudPopup');
+    const quiet = !v.sheet && !popup;
+    const sheetTip = (id: string) => !popup && !!v.sheet && SHEET_TIPS[id] === v.sheet;
     if (quiet) {
       // A bird / bush that showed up while something else was on: only if it's still fresh.
       const event = this.pendingTips.shift();
@@ -358,14 +368,15 @@ export class TutorialScene extends Phaser.Scene {
         this.ctx.save();
         return this.hideAll();
       }
-      for (const def of TUTORIAL_TIPS) {
-        if (s.meta.tutorial.hints.includes(def.id) || !def.when(s, v)) continue;
-        const guide = tipGuide(def.id, v);
-        if (!guide || !this.rectOf(guide.target) || !takeHint(s, def.id)) continue;
-        this.tip = { id: def.id, guide, since: now };
-        this.ctx.save();
-        return this.show(`tip:${def.id}`, guide, this.rectOf(guide.target));
-      }
+    }
+    for (const def of TUTORIAL_TIPS) {
+      if (!quiet && !sheetTip(def.id)) continue;
+      if (s.meta.tutorial.hints.includes(def.id) || !def.when(s, v)) continue;
+      const guide = tipGuide(def.id, v);
+      if (!guide || !this.rectOf(guide.target) || !takeHint(s, def.id)) continue;
+      this.tip = { id: def.id, guide, since: now };
+      this.ctx.save();
+      return this.show(`tip:${def.id}`, guide, this.rectOf(guide.target));
     }
     this.pendingTips = this.pendingTips.filter((t) => !s.meta.tutorial.hints.includes(t.id)).slice(-2);
     this.hideAll();
@@ -488,7 +499,7 @@ export class TutorialScene extends Phaser.Scene {
       if (below && y >= hole.y + hole.h) this.tail.setPosition(tx, y - 4).setAngle(180).setVisible(true);
       if (!below && y + h <= hole.y) this.tail.setPosition(tx, y + h + 4).setAngle(0).setVisible(true);
     } else if (area) {
-      y = Phaser.Math.Clamp(area.y + area.h - h - 16, minY, maxY);
+      y = Phaser.Math.Clamp(g.middle ? area.y + (area.h - h) / 2 : area.y + area.h - h - 16, minY, maxY);
     }
     this.bubble!.setPosition(Math.round(x), Math.round(y)).setVisible(true);
   }

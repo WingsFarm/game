@@ -44,13 +44,35 @@ export abstract class ScreenScene extends Phaser.Scene {
     layoutCamera(cam, SCREEN.view);
     cam.setBackgroundColor(COLORS.sky);
     this.build();
-    const top = this.viewTop();
-    cam.setBounds(0, top, SCREEN.width, Math.max(this.worldH - top, SCREEN.view.h));
+    this.lift = 0;
+    this.setBoundsFor(0);
     cam.scrollY = this.worldH; // clamped: start at the bottom (ground floor)
     if (this.worldH > SCREEN.view.h) this.setupScroll();
   }
 
+  /** Lift the ground floor above an open bottom sheet (building screens: the slot buttons sit low). */
+  protected liftForSheet = false;
+  private lift = 0;
+
+  /** Camera bounds, with `lift` px of room below the world so the bottom can scroll up past the sheet. */
+  private setBoundsFor(lift: number) {
+    const top = this.viewTop();
+    this.cameras.main.setBounds(0, top, SCREEN.width, Math.max(this.worldH - top, SCREEN.view.h) + lift);
+  }
+
+  private updateLift() {
+    const lift = this.liftForSheet ? ((this.registry.get('sheetH') as number | undefined) ?? 0) : 0;
+    if (lift === this.lift) return;
+    const cam = this.cameras.main;
+    // worldView, not scrollY: a zoomed camera's scrollY is offset from the top of what it shows.
+    const atBottom = cam.worldView.bottom >= cam.getBounds().bottom - 2;
+    this.lift = lift;
+    this.setBoundsFor(lift);
+    if (atBottom) cam.scrollY = 1e6; // clamped: the bottom stays in view, above the sheet
+  }
+
   update(_time: number, deltaMs: number) {
+    this.updateLift();
     this.worldSky?.update();
     this.refresh();
     this.syncWorkers(deltaMs / 1000);

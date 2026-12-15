@@ -1,3 +1,4 @@
+import { BALANCE } from '../../config/balance';
 import { RECIPE_BY_ID, RecipeDef, recipesFor } from '../../config/recipes';
 import { STATION_TYPES } from '../../config/stations';
 import { findStation } from '../GameState';
@@ -125,7 +126,10 @@ export function updateStations(state: GameState, dt: number) {
       workStation(state, st, dt);
       continue;
     }
-    if (st.workers.length === 0) continue;
+    if (st.workers.length === 0) {
+      unmanned(state, st, dt);
+      continue;
+    }
     let power = 0;
     const kind = STATION_TYPES[st.type].task;
     for (const id of st.workers) {
@@ -133,7 +137,46 @@ export function updateStations(state: GameState, dt: number) {
       if (w && w.phase === Phase.WORKING && w.task?.stationId === st.id) power += roleMult(w, kind) * gearMult(state, w, 'craft');
     }
     if (power > 0) workStation(state, st, dt * power);
+    else unmanned(state, st, dt);
   }
+}
+
+/**
+ * Nobody working it: a slow trickle (BALANCE.stations.unmannedRate), daytime only (as the crew's
+ * hours: offline.ts uses the same rule). Not during the tutorial (updateTutorialWork runs them).
+ */
+function unmanned(state: GameState, st: StationState, dt: number) {
+  const u = BALANCE.stations.unmannedRate;
+  if (u <= 0 || st.off || yieldsInputs(state, st) || !state.meta.tutorial.done || state.day.phase !== 'day') return;
+  workStation(state, st, dt * u);
+}
+
+/**
+ * The next steps already have enough of this item: its stock covers BALANCE.tasks.bufferBatches
+ * batches of every running station that uses it (and at least one does). End products: never.
+ */
+export function outputCovered(state: GameState, res: string): boolean {
+  let need = 0;
+  for (const st of state.stations) {
+    if (st.off) continue;
+    const q = currentRecipe(state, st)?.input[res];
+    if (q) need += q * BALANCE.tasks.bufferBatches;
+  }
+  return need > 0 && stockOf(state, res) >= need;
+}
+
+/**
+ * This station should leave its inputs alone for now: the next steps have plenty of what it makes,
+ * and another running station needs the same input for something that is still short (a second board
+ * saw must not eat the logs the beam saw waits for).
+ */
+export function yieldsInputs(state: GameState, st: StationState): boolean {
+  const r = currentRecipe(state, st);
+  if (!r || st.job || !Object.keys(r.output).every((res) => outputCovered(state, res))) return false;
+  return state.stations.some((o) => {
+    const or = o === st || o.off ? null : currentRecipe(state, o);
+    return !!or && or.id !== r.id && Object.keys(or.input).some((res) => res in r.input) && !Object.keys(or.output).every((res) => outputCovered(state, res));
+  });
 }
 
 /** Player picks a recipe for a choosable station. The batch in progress finishes first. */

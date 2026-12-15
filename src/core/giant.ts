@@ -2,7 +2,7 @@ import { formatNum } from './format';
 import { BALANCE } from '../config/balance';
 import { GIANTS } from '../config/giantTrees';
 import { emitGameEvent } from './events';
-import { addItems } from './GameState';
+import { addItems, changeRole } from './GameState';
 import { gearMult } from './gear';
 import { critAverage as critAvg, critMult, grantDiamonds, tapPower } from './modifiers';
 import { count } from './counters';
@@ -50,10 +50,24 @@ export const giantEta = (s: GameState) => {
   return dps > 0 ? s.giant.hp / dps : Infinity;
 };
 
+/**
+ * Players who never open the Workers sheet would never staff a crew (and never fell a Giant, so never
+ * unlock its recipes). Once, after the tutorial and with at least BALANCE.giant.autoCrewWorkers
+ * workers, one of them joins the crew; the Workers sheet tip shows where to add more.
+ */
+function autoCrew(s: GameState) {
+  const g = s.giant;
+  if (g.autoCrew || !s.meta.tutorial.done || s.workers.length < BALANCE.giant.autoCrewWorkers) return;
+  g.autoCrew = true;
+  if ((s.roles.giant ?? 0) > 0 || !changeRole(s, 'giant', 1)) return;
+  emitGameEvent('giant_auto_crew', { workers: s.workers.length });
+}
+
 export function updateGiant(s: GameState, dt: number) {
   const g = s.giant;
   if (g.boost > 0) g.boost = Math.max(0, g.boost - dt);
   if (!giantPlayable(s)) return;
+  autoCrew(s);
   g.time += dt;
   const d = giantDps(s) * dt;
   if (d > 0) damageGiant(s, d, 'crew');

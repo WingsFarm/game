@@ -151,8 +151,6 @@ export const BALANCE = {
     insideSpeed: 1.5,
     /** Seconds per axe swing; each swing lands chopRate x swing of effort at once. */
     swing: 1,
-    /** Items per trip before Carry Capacity upgrades. */
-    capacity: 2,
     /** Chop effort per second. */
     chopRate: 1,
     /** Seconds to replant a stump. */
@@ -176,6 +174,13 @@ export const BALANCE = {
     starved: 2,
     /** The cart goes (not full) once this many logs lie on the forest floor waiting for room in it. */
     groundLogs: 4,
+    /**
+     * Chain balance: a station whose output already covers this many batches of every station that
+     * uses it scores x surplus (taskSystem): workers go to the next step instead of piling up boards
+     * while the benches stand empty (more stations never lower the chain's throughput).
+     */
+    bufferBatches: 3,
+    surplus: 0.1,
   },
 
   /**
@@ -218,6 +223,12 @@ export const BALANCE = {
   stations: {
     slots: {} as Record<string, number>,
     upgrade: { cost: 30, costScale: 1.7, maxLevel: 10, perLevel: 0.25 },
+    /**
+     * A worker-run station with nobody at it still works at this share of one worker's speed, in
+     * daytime (stationSystem / offline): a new station never sits dead, so buying one never lowers
+     * income while the crew is busy elsewhere.
+     */
+    unmannedRate: 0.15,
   },
 
   /**
@@ -405,6 +416,8 @@ export const BALANCE = {
     workerDps: 1,
     tapDamage: 1,
     baseCrew: 1,
+    /** Workers needed before the first one joins the Giant crew on their own (giant.ts autoCrew). */
+    autoCrewWorkers: 2,
     crit: { mult: 2 },
     boost: { mult: 2, birdSeconds: 600, adSeconds: 3600, birdChance: 0.12 },
     expectedDps: { oak: 2.2, birch: 6, cherry: 15, maple: 30, bolt: 115, slime: 155 } as Record<string, number>,
@@ -412,7 +425,7 @@ export const BALANCE = {
      * Hit points per giant (config/giantTrees.ts). Each one gates the next tier of furniture, so these
      * pace the income ladder: crew damage keeps running offline, so think in days, not play time.
      */
-    hp: { oak: 25000, birch: 400000, cherry: 2500000, maple: 10000000, bolt: 60000000, slime: 250000000, cotton: 1000000000, crystal: 4000000000 } as Record<string, number>,
+    hp: { oak: 25000, birch: 640000, cherry: 4000000, maple: 10000000, bolt: 60000000, slime: 250000000, cotton: 1000000000, crystal: 4000000000 } as Record<string, number>,
   },
   /**
    * Worker clothing (config/gear.ts). One copy per item: a duplicate from a gift turns into
@@ -507,7 +520,7 @@ export const BALANCE = {
     /** Reward = truck value x a multiplier in this range (templates may narrow it). */
     rewardMult: [1.5, 3] as [number, number],
     /** Seconds to deliver (templates may override). */
-    deadline: [180, 480] as [number, number],
+    deadline: [300, 900] as [number, number],
     /**
      * Orders are sized so making them takes this share of the deadline at the player's estimated
      * production rate (core/city.ts productionRate): doable with time to spare.
@@ -557,9 +570,10 @@ export const BALANCE = {
      * #1 in the tutorial, #2 early on day 1, #3 on day 1, #4 around day 2-3, #5 around day 5-7; past
      * the list each one costs costScale x the last.
      */
-    hireWorker: { cost: 15, costScale: 8, maxLevel: 40, costs: [15, 150, 2500, 80000, 1000000] },
+    // Playtest 2026-12-15: workers #4-5 within the first week; from #6 on, millions (x8 per hire).
+    hireWorker: { cost: 15, costScale: 8, maxLevel: 40, costs: [15, 150, 2500, 25000, 150000, 1200000] },
     /** Beds (2 at the start): one more before each hire from #3 on, about a third of that worker's price. */
-    addBed: { cost: 800, costScale: 8, maxLevel: 10, costs: [800, 25000, 300000] },
+    addBed: { cost: 800, costScale: 8, maxLevel: 10, costs: [800, 8000, 60000] },
     /** House: rested crew walk a little faster (+5% per level). */
     cozyBeds: { cost: 60, costScale: 1.8, maxLevel: 8, perLevel: 0.05 },
     // Giant Tree branch.
@@ -574,7 +588,6 @@ export const BALANCE = {
     /** Cart push speed (+perLevel x) and its loading wait without a hauler (-perLevel x per level). */
     cartSpeed: { cost: 80, costScale: 2.2, maxLevel: 5, perLevel: 0.15 },
     cartLoad: { cost: 40, costScale: 2, maxLevel: 5, perLevel: 0.12 },
-    carryCapacity: { cost: 50, costScale: 1.75, maxLevel: 10, perLevel: 1 },
     chopSpeed: { cost: 20, costScale: 1.65, maxLevel: 20, perLevel: 0.3 },
     treeGrowth: { cost: 25, costScale: 1.55, maxLevel: 20, perLevel: 0.25 },
     /**

@@ -42,10 +42,19 @@ function cameraFor(obj: Bounded): Phaser.Cameras.Scene2D.Camera {
   return cams.cameras.find((c) => c.visible && (filter & c.id) === 0) ?? cams.main;
 }
 
+/** Visible itself and in every container it sits in (a hidden sheet / bubble hides its buttons). */
+function shown(obj: Phaser.GameObjects.GameObject): boolean {
+  type Node = { visible?: boolean; parentContainer: Phaser.GameObjects.GameObject | null };
+  for (let o: Phaser.GameObjects.GameObject | null = obj; o; o = (o as unknown as Node).parentContainer) {
+    if ((o as unknown as Node).visible === false) return false;
+  }
+  return true;
+}
+
 /** World bounds of an object -> screen layout px through the camera that draws it (clipped to its viewport). */
 function screenRect(obj: Bounded): Rect | null {
   const scene = obj.scene;
-  if (typeof obj.getBounds !== 'function' || !obj.active || !scene || !scene.sys.isActive() || (obj as unknown as { visible?: boolean }).visible === false) return null;
+  if (typeof obj.getBounds !== 'function' || !obj.active || !scene || !scene.sys.isActive() || !shown(obj)) return null;
   const cam = cameraFor(obj);
   const b = obj.getBounds();
   const z = cam.zoom;

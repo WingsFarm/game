@@ -1,7 +1,7 @@
 import { BALANCE } from '../config/balance';
 import { PRODUCT_BY_ID } from '../config/products';
 import { RECIPES } from '../config/recipes';
-import { RESOURCE_BY_ID } from '../config/resources';
+import { RESOURCE_BY_ID, RESOURCES } from '../config/resources';
 import { marketMult } from './market';
 import { modMult } from './modifiers';
 import { truckPriceMult } from './stats';
@@ -50,11 +50,15 @@ export const sellPrice = (state: GameState, res: string) => normalPrice(state, r
 export const isFurniture = (res: string) => RESOURCE_BY_ID[res]?.kind === 'product';
 
 /**
- * Auto-sell: the truck sells this whenever it comes (also offline). Off for every item until the
- * player switches it on (Warehouse Sell page); until then selling is by hand (truckSystem sellNow).
+ * Auto-sell: the truck sells this whenever it comes (also offline). Furniture starts on
+ * (defaultAutoSell); everything else is off until the player switches it on (Warehouse Sell page).
  * Non-furniture only goes when no station needs it (truckSystem rawSurplus).
  */
 export const autoSellOn = (state: GameState, res: string): boolean => state.autoSell[res] ?? false;
+
+/** New saves: every furniture item on (the tutorial turns the Stool off for its AUTO SELL step). */
+export const defaultAutoSell = (): Record<string, boolean> =>
+  Object.fromEntries(RESOURCES.filter((r) => r.kind === 'product').map((r) => [r.id, true]));
 
 export function setAutoSell(state: GameState, res: string, on: boolean) {
   state.autoSell[res] = on;

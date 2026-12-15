@@ -271,6 +271,8 @@ export interface GiantState {
   totalTime: number;
   /** Crew damage boost: seconds left at BALANCE.giant.boost.mult. */
   boost: number;
+  /** The first Giant crew member was assigned for the player (giant.ts autoCrew), once per save. */
+  autoCrew?: boolean;
   /** A giant fell and its celebration hasn't been shown yet (its id). */
   celebrate: string | null;
 }
