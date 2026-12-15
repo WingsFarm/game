@@ -149,3 +149,23 @@ describe('notification planning', () => {
     expect(notifAskDue(t)).toBe(false);
   });
 });
+
+describe('expedition notifications', () => {
+  it('the first crew back, within the horizon', async () => {
+    const exp = await import('./expeditions');
+    const now = at(15, 10);
+    const s = game(now, 0, 1);
+    const spy = (await import('vitest')).vi.spyOn(exp, 'expeditionReturns').mockReturnValue([
+      { at: 5 * 3600, dest: 'Far Hills' },
+      { at: 2 * 3600, dest: 'Misty Pines' },
+    ]);
+    try {
+      const e = planNotifications(s, now).find((p) => p.type === 'expedition');
+      expect(e?.at).toBe(now + 2 * HOUR);
+      expect(e?.body).toContain('Misty Pines');
+      expect(e?.screen).toBe('region');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});

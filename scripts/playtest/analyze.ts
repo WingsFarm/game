@@ -57,7 +57,7 @@ const mean = (xs: number[]) => (xs.length ? sum(xs) / xs.length : 0);
 export const MILESTONE_ORDER = [
   'tutorialDone', 'firstCoin', 'worker1', 'worker2', 'worker3', 'worker4', 'worker5', 'worker6', 'plot2', 'plot3', 'plot4', 'plot5', 'plot6',
   'sawmill', 'bench1', 'bench2', 'bench3', 'bench4', 'first_board', 'first_stool', 'first_chair', 'first_table', 'first_rockingChair',
-  'village2', 'village3', 'village4', 'village5', ...GIANTS.map((g) => `giant_${g.id}`), 'firstShopPurchase',
+  'mapUnlock', 'firstExpedition', 'expLevel2', 'expLevel3', 'expLevel4', 'expLevel5', 'expLevel6', 'village2', 'village3', 'village4', 'village5', ...GIANTS.map((g) => `giant_${g.id}`), 'firstShopPurchase',
 ];
 
 export function analyze(results: Record<string, RunResult[]>, opts: { runs: number; days: number; override?: unknown }) {
@@ -204,17 +204,43 @@ export function analyze(results: Record<string, RunResult[]>, opts: { runs: numb
 
     // Offline vs active.
     const offlineCoins = runs.map((r) => r.offline.coins);
-    const activeCoins = runs.map((r) => r.activeCoins + (r.coins.sources.orders ?? 0) + (r.coins.sources.birds ?? 0) + (r.coins.sources.bush ?? 0));
+    const activeCoins = runs.map((r) => r.activeCoins + (r.coins.sources.orders ?? 0) + (r.coins.sources.birds ?? 0) + (r.coins.sources.bush ?? 0) + (r.coins.sources.expedition ?? 0));
     const offline = {
       offlineShare: stats(runs.map((r, i) => offlineCoins[i] / Math.max(1, offlineCoins[i] + activeCoins[i]))),
       offlinePerHour: stats(runs.map((r) => r.offline.coins / Math.max(1, r.offline.seconds / H))),
       activePerHour: stats(runs.map((r, i) => activeCoins[i] / Math.max(1, (r.hourly.at(-1)?.a ?? 1) / H))),
-      totalEarned: stats(runs.map((r) => r.final.earned + (r.coins.sources.orders ?? 0) + (r.coins.sources.birds ?? 0) + (r.coins.sources.bush ?? 0))),
+      totalEarned: stats(runs.map((r) => r.final.earned + (r.coins.sources.orders ?? 0) + (r.coins.sources.birds ?? 0) + (r.coins.sources.bush ?? 0) + (r.coins.sources.expedition ?? 0))),
+    };
+
+    // Expeditions: unlock time, trips and reward value per day (days counted from the unlock).
+    const perDay = (r: RunResult, f: (t: RunResult['expeditions']['trips'][number]) => number) => {
+      const from = r.milestones.mapUnlock?.t;
+      return from === undefined ? null : sum(r.expeditions.trips.map(f)) / Math.max(0.5, opts.days - from / D);
+    };
+    const tripStat = (f: (t: RunResult['expeditions']['trips'][number]) => number) => stats(runs.map((r) => perDay(r, f)).filter((x): x is number => x !== null));
+    const expeditions = {
+      unlocked: milestones.mapUnlock,
+      tripsPerDay: tripStat(() => 1),
+      coinsPerDay: tripStat((t) => t.coins),
+      logValuePerDay: tripStat((t) => t.logValue),
+      diamondsPerDay: tripStat((t) => t.diamonds),
+      scrapsPerDay: tripStat((t) => t.scraps),
+      gearPerDay: tripStat((t) => t.gear.length),
+      itemsPerDay: tripStat((t) => t.items),
+      /** Trip coins + kept logs, as a share of everything earned. */
+      shareOfEarned: stats(runs.map((r) => sum(r.expeditions.trips.map((t) => t.coins + t.logValue)) / Math.max(1, Object.entries(r.coins.sources).reduce((a, [k, v]) => a + (k === 'birdsSeen' ? 0 : v), 0)))),
+      level: stats(runs.map((r) => r.expeditions.level)),
+      collection: stats(runs.map((r) => r.expeditions.items)),
+      byDest: Object.fromEntries([...new Set(runs.flatMap((r) => r.expeditions.trips.map((t) => t.dest)))].map((d) => {
+        const ts = runs.flatMap((r) => r.expeditions.trips.filter((t) => t.dest === d));
+        const wh = sum(ts.map((t) => t.hours * t.workers));
+        return [d, { perRun: ts.length / n, coinsPerWorkerHour: sum(ts.map((t) => t.coins + t.logValue)) / wh, diamondsPerWorkerHour: sum(ts.map((t) => t.diamonds)) / wh }];
+      })),
     };
 
     // Diamonds vs shop prices.
-    const perDay = runs.map((r) => r.final.diamonds + sum(Object.values(r.diamonds.sinks))) .map((x) => x / opts.days);
-    const diamondsPerDay = stats(perDay);
+    const diamondsEach = runs.map((r) => r.final.diamonds + sum(Object.values(r.diamonds.sinks))) .map((x) => x / opts.days);
+    const diamondsPerDay = stats(diamondsEach);
     const fresh = createInitialState(0);
     const shopPrices = GLOBAL_UPGRADES.filter((u) => !u.placeholder).map((u) => {
       const cost = globalUpgradeCost(fresh, u.id);
@@ -267,6 +293,7 @@ export function analyze(results: Record<string, RunResult[]>, opts: { runs: numb
       upgrades: { purchases, neverBought, affordableIgnored, effect, shopNever },
       orders,
       offline,
+      expeditions,
       diamonds: { perDay: diamondsPerDay, sources: dSources, sinks: dSinks, shopPrices, curve: diamondCurve, firstShopPurchase: milestones.firstShopPurchase },
       integrity: {
         saveDiffRuns: runs.filter((r) => r.saveDiffs.length).length / n,

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { crewTotal } from '../core/crew';
 import { onGameEvent } from '../core/events';
 import { GameState } from '../core/types';
 import { audio, readAudioSettings } from '../platform/audio/AudioService';
@@ -23,7 +24,7 @@ export class SoundDirector {
     audio.install();
     audio.apply(readAudioSettings(state.meta.settings));
     this.coins = state.coins;
-    this.workers = state.workers.length;
+    this.workers = crewTotal(state);
     this.levels = this.levelSum();
     this.trips = state.truck.trips;
     this.off = onGameEvent((name) => {
@@ -50,7 +51,7 @@ export class SoundDirector {
     // Music: the Village has its own tune; everywhere else the calm base loop.
     setMusic(this.game.scene.isActive('city') ? 'village' : 'base');
 
-    const workers = s.workers.length;
+    const workers = crewTotal(s);
     const levels = this.levelSum();
     if (workers > this.workers) playSfx('hire');
     else if (levels > this.levels) playSfx('purchase');

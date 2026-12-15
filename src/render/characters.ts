@@ -3,7 +3,9 @@ import { GENERALIST_TOOL, HAIR_COLORS, HAIR_STYLES, HAT_COLORS, HATS, HatId, Ram
 import { USE_PLACEHOLDERS } from '../config/art';
 import { assetUrl } from '../config/assets';
 import { GEAR_BY_ID } from '../config/gear';
-import { WorkerLook, WorkerState } from '../core/types';
+import { COSMETICS } from '../config/collection';
+import { wearsCosmetic } from '../core/collection';
+import { GameState, WorkerLook, WorkerState } from '../core/types';
 
 /**
  * Modular characters (the owner and every worker) from the chars kit (tools/aseprite/chars_assets.lua).
@@ -68,6 +70,13 @@ export const OWNER_SPEC: CharSpec = {
   hat: 'felt',
   tool: 'axe',
 };
+
+/** The owner as dressed now: the Collection Book's hat when worn. */
+export function ownerSpec(state: GameState): CharSpec {
+  if (!wearsCosmetic(state, 'collectorHat')) return OWNER_SPEC;
+  const c = COSMETICS.collectorHat;
+  return { ...OWNER_SPEC, hatWood: c.hat, hatRamp: c.band };
+}
 
 /**
  * A worker's spec: its look and the tool of its role, dressed in its worn gear (config/gear.ts looks):

@@ -2,7 +2,9 @@ import { formatNum } from '../core/format';
 import { anchor } from '../render/anchors';
 import Phaser from 'phaser';
 import { SCREEN } from '../config/screens';
+import { collectionBadge, collectionOpen } from '../core/collection';
 import { WorkerState } from '../core/types';
+import { bookIcon } from '../render/collectionArt';
 import { createText } from '../render/text';
 import { makeButton } from '../render/ui/Button';
 import { icon, nine, PAPER_TEXT, useArt } from '../render/ui/skin';
@@ -72,7 +74,7 @@ export abstract class CardListScene<Tab extends string> extends ScreenScene {
 
   protected refresh() {
     if (this.modalScroll !== null) this.cameras.main.scrollY = this.modalScroll;
-    const key = `${this.tab}|${this.listKey()}`;
+    const key = `${this.tab}|${collectionBadge(this.ctx.state)}|${this.listKey()}`;
     // Never rebuild under a finger: a tap must land on the button it started on.
     if (key === this.key || this.input.activePointer.isDown) return;
     this.key = key;
@@ -96,6 +98,14 @@ export abstract class CardListScene<Tab extends string> extends ScreenScene {
     this.add2(this.art ? nine(this, X, 6, CW, 46, 'ui_panel_popup') : this.add.rectangle(X, 6, CW, 46, COLORS.uiChip).setOrigin(0, 0));
     if (this.art) this.add2(icon(this, X + 18, 20, 'icon_diamond'));
     this.add2(createText(this, X + 32, 20, this.headerTitle(), this.art ? PAPER_TEXT.title : '#ffffff').setOrigin(0, 0.5));
+    // The Collection Book.
+    if (collectionOpen(this.ctx.state)) {
+      const b = makeButton(this, X + CW - 68, 10, 60, 19, '   Book', () => this.goTo('collection'), { style: 'secondary', textSize: 8 });
+      b.objects.forEach((o) => this.add2(o));
+      this.add2(bookIcon(this, X + CW - 57, 19).setScale(0.5));
+      const n = collectionBadge(this.ctx.state);
+      if (n) this.badge(X + CW - 8, 12, n > 9 ? 9 : n);
+    }
     const tabs = this.tabs();
     const tw = Math.floor((CW - 16) / tabs.length);
     tabs.forEach((t, i) => {

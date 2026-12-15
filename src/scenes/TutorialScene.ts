@@ -13,6 +13,7 @@ import {
   ackTutorialStep, BUILD_STEPS, cartHasLogs, currentTutorialStep, hasStation, skipTutorial, takeHint, TUTORIAL_STEPS, TUTORIAL_TIPS, tutorialActive, tutorialPrice,
   TutorialView, updateTutorial,
 } from '../core/tutorial';
+import { ackExpTutorial, ExpTutorialStep, expTutorialNow, skipExpTutorial, TUTORIAL_DEST } from '../core/expeditions';
 import { GameContext, getContext } from '../GameContext';
 import { anchor, anchorRect, Rect } from '../render/anchors';
 import { CHAR_ORIGIN_Y, charTexture, OWNER_SPEC, useChars } from '../render/characters';
@@ -152,6 +153,22 @@ function guideFor(id: string, ctx: GameContext, v: TutorialView): Guide {
   }
 }
 
+/** The guided first expedition (core/expeditions.ts EXP_TUTORIAL). */
+function expeditionGuide(step: ExpTutorialStep, onMap: boolean): Guide {
+  switch (step) {
+    case 'map':
+      return { target: 'nav:region', text: 'The Map is open! Your workers can explore the land. Tap Map.' };
+    case 'dest':
+      return { target: `region:dest:${TUTORIAL_DEST}`, text: 'Sunny Meadow is just 2 minutes away: a good first trip. Tap it!' };
+    case 'send':
+      return { target: 'region:send', text: 'These are the things they may find. Send one worker!' };
+    case 'wait':
+      return { target: 'view', text: 'Off they go! Away workers don\'t work in town, but they come home even while the game is closed. Back in 2 minutes!', passive: true, ok: 'Got it' };
+    default:
+      return onMap ? { target: 'region:open', text: 'They are back, and the bag is full. Tap Open!' } : { target: 'nav:region', text: 'Your crew is back from the Sunny Meadow! Tap Map.' };
+  }
+}
+
 /** Later features, the first time they matter: where to point and what the owner says. */
 function tipGuide(id: string, v: TutorialView): Guide | null {
   const tip = (target: string, text: string): Guide => ({ target, text, ok: 'Got it' });
@@ -167,6 +184,8 @@ function tipGuide(id: string, v: TutorialView): Guide | null {
       return { ...tip('view', 'A Giant Tree! Your crew chops it over time: felling it unlocks new trees.'), middle: true };
     case 'giantCrew':
       return { ...tip('crew:giant', 'One worker joined the Giant crew. Tap + to send more: felling it unlocks new trees and recipes.'), sheet: true };
+    case 'expeditions':
+      return tip('view', 'More workers bring more loot. Far places pay the most per hour: send a crew before you go to sleep!');
     case 'tasks':
       return tip('tasks:bubble', 'A task is done! Tap the trophy to claim its diamonds.');
     default:
@@ -239,6 +258,8 @@ export class TutorialScene extends Phaser.Scene {
   private confirmObjs: Phaser.GameObjects.GameObject[] = [];
   private lastStep = -1;
   private tip: Tip | null = null;
+  /** Step of the guided first expedition on screen. */
+  private expStep: ExpTutorialStep | null = null;
   /** Bird / bush tips waiting for the overlay (they come as events). */
   private pendingTips: Tip[] = [];
   /** No new tip before this (scene time). */
@@ -309,7 +330,7 @@ export class TutorialScene extends Phaser.Scene {
     const getView = this.registry.get('tutorialView') as (() => TutorialView) | undefined;
     if (!getView || this.scene.isActive('Settings')) return this.hideAll();
     const v = getView();
-    if (!tutorialActive(s)) return this.updateTips(v);
+    if (!tutorialActive(s)) return this.updateExpedition(v) || this.updateTips(v);
     this.tip = null;
     this.tipFree = this.time.now + 4000;
     this.pendingTips = [];
@@ -340,6 +361,40 @@ export class TutorialScene extends Phaser.Scene {
     return target ? anchorRect(target) : null;
   }
 
+  // --- Guided first expedition --------------------------------------------------------------------
+
+  /** Popup open on the Map screen, and the destination whose card it is. */
+  private regionView() {
+    const get = this.registry.get('regionView') as (() => { popup: string | null; dest: string | null }) | null | undefined;
+    return get?.() ?? { popup: null, dest: null };
+  }
+
+  /** Show its current step; false when there's nothing to show (tips may). Waits for a quiet screen. */
+  private updateExpedition(v: TutorialView): boolean {
+    const s = this.ctx.state;
+    const onMap = v.screen === 'region';
+    const { popup, dest } = this.regionView();
+    const busy = !!v.sheet || !!this.registry.get('hudPopup') || !!s.giant.celebrate || !!s.bush?.frenzy || this.scene.isActive('NotifAsk') || (onMap && popup !== null && dest !== TUTORIAL_DEST);
+    if (busy || this.tip) return false;
+    const step = expTutorialNow(s, onMap, dest);
+    if (!step) {
+      if (this.expStep) this.closeConfirm();
+      this.expStep = null;
+      return false;
+    }
+    if (step !== this.expStep) {
+      this.expStep = step;
+      this.ctx.save();
+    }
+    // Keep the tips away for a moment after it.
+    this.tipFree = this.time.now + 1500;
+    const g = expeditionGuide(step, onMap);
+    const rect = this.rectOf(g.target);
+    if (rect) this.show(`expedition:${step}`, g, rect);
+    else this.hideAll();
+    return true;
+  }
+
   // --- One-time tips -----------------------------------------------------------------------------
 
   private updateTips(v: TutorialView) {
@@ -357,7 +412,7 @@ export class TutorialScene extends Phaser.Scene {
       else return this.show(`tip:${this.tip.id}`, this.tip.guide, rect);
     }
     // Only over a quiet screen: no sheet (except a sheet tip on its own sheet), no HUD popup.
-    const popup = !!this.registry.get('hudPopup');
+    const popup = !!this.registry.get('hudPopup') || this.regionView().popup !== null;
     const quiet = !v.sheet && !popup;
     const sheetTip = (id: string) => !popup && !!v.sheet && SHEET_TIPS[id] === v.sheet;
     if (quiet) {
@@ -465,7 +520,8 @@ export class TutorialScene extends Phaser.Scene {
 
   private onOk() {
     if (this.tip) return this.closeTip();
-    ackTutorialStep(this.ctx.state, Date.now());
+    if (this.expStep) ackExpTutorial(this.ctx.state);
+    else ackTutorialStep(this.ctx.state, Date.now());
     this.ctx.save();
   }
 
@@ -513,12 +569,13 @@ export class TutorialScene extends Phaser.Scene {
     const cx = (W - cw) / 2;
     const cy = SCREEN.height / 2 - ch / 2;
     const bg = this.art ? nine(this, cx, cy, cw, ch, 'ui_panel_popup') : this.add.rectangle(cx, cy, cw, ch, COLORS.uiChip).setOrigin(0, 0);
-    const title = createText(this, W / 2, cy + 18, 'Skip the tutorial?', this.art ? PAPER_TEXT.title : '#ffffff').setOrigin(0.5, 0.5);
-    const sub = createText(this, W / 2, cy + 34, 'Restart it any time in Settings.', this.art ? PAPER_TEXT.body : COLORS.muted, 8).setOrigin(0.5, 0.5);
+    const title = createText(this, W / 2, cy + 18, this.expStep ? 'Skip the first trip?' : 'Skip the tutorial?', this.art ? PAPER_TEXT.title : '#ffffff').setOrigin(0.5, 0.5);
+    const sub = createText(this, W / 2, cy + 34, this.expStep ? 'The Map stays open.' : 'Restart it any time in Settings.', this.art ? PAPER_TEXT.body : COLORS.muted, 8).setOrigin(0.5, 0.5);
     const no = makeButton(this, cx + 14, cy + ch - 30, 104, 22, 'Keep going', () => this.closeConfirm(), { style: 'secondary' });
     const yes = makeButton(this, cx + cw - 118, cy + ch - 30, 104, 22, 'Skip', () => {
       this.closeConfirm();
-      skipTutorial(this.ctx.state);
+      if (this.expStep) skipExpTutorial(this.ctx.state);
+      else skipTutorial(this.ctx.state);
       this.ctx.save();
     });
     this.confirmObjs = [bg, title, sub, ...no.objects, ...yes.objects];

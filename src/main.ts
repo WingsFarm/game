@@ -9,7 +9,8 @@ import { startAnalytics } from './platform/analytics';
 import { gameBox, setupMobile } from './platform/mobile';
 import { registerSW } from 'virtual:pwa-register';
 import { BootScene } from './scenes/BootScene';
-import { CityScene, RegionScene } from './scenes/CityScene';
+import { CityScene } from './scenes/CityScene';
+import { RegionScene } from './scenes/RegionScene';
 import { HudScene } from './scenes/HudScene';
 import { MapScene } from './scenes/MapScene';
 import { NightScene } from './scenes/NightScene';
@@ -18,6 +19,7 @@ import { ProcessorScene } from './scenes/ProcessorScene';
 import { WarehouseScene } from './scenes/WarehouseScene';
 import { ShopScene } from './scenes/ShopScene';
 import { TasksScene } from './scenes/TasksScene';
+import { CollectionScene } from './scenes/CollectionScene';
 import { TutorialScene } from './scenes/TutorialScene';
 import { BushFrenzyScene } from './scenes/BushFrenzyScene';
 import { HouseScene } from './scenes/HouseScene';
@@ -106,7 +108,7 @@ const game = new Phaser.Game({
     preBoot: (g) => g.registry.set('saves', saves),
   },
   // Hud draws above whichever screen scene is running; the first-time tutorial overlay is above everything.
-  scene: [BootScene, new MapScene(), new CityScene(), new RegionScene(), ...buildingScenes, new ShopScene(), new TasksScene(), new HouseScene(), new GiantScene(), HudScene, NightScene, FxScene, new BushFrenzyScene(), SettingsScene, NotifAskScene, new TutorialScene()],
+  scene: [BootScene, new MapScene(), new CityScene(), new RegionScene(), ...buildingScenes, new ShopScene(), new TasksScene(), new CollectionScene(), new HouseScene(), new GiantScene(), HudScene, NightScene, FxScene, new BushFrenzyScene(), SettingsScene, NotifAskScene, new TutorialScene()],
 });
 
 const rezoom = () => game.scale.setZoom(zoomForWindow());

@@ -13,6 +13,7 @@ const LIMIT_TOASTS: Record<string, string> = {
 import { RESOURCE_BY_ID, RESOURCE_GROUPS } from '../config/resources';
 import { ROLES } from '../config/roles';
 import { BUILDING_ORDER, NAV, RES, SCREEN, WORLDS } from '../config/screens';
+import { checkMapUnlock, expeditionBadge } from '../core/expeditions';
 import { BottleneckMeter, suggestedUpgrade, upgradePlace } from '../core/advice';
 import { STATION_TYPES } from '../config/stations';
 import { UPGRADE_BY_ID, UPGRADES } from '../config/upgrades';
@@ -22,6 +23,7 @@ import { onGameEvent } from '../core/events';
 import { dateKey, shopBadge } from '../core/meta';
 import { claimable, refreshMissions } from '../core/missions';
 import { refreshDaily } from '../core/daily';
+import { updateCollection } from '../core/collection';
 import { multText } from '../core/market';
 import { GEAR_BY_ID } from '../config/gear';
 import { elementUpgrades } from '../core/elementUpgrades';
@@ -48,6 +50,7 @@ import { recipeUnlock } from '../core/unlocks';
 import { GameState, PlotState } from '../core/types';
 import { GameContext, getContext } from '../GameContext';
 import { createText, UIText } from '../render/text';
+import { makeAlertDot } from '../render/ui/alertDot';
 import { Button, makeButton } from '../render/ui/Button';
 import { icon, nine, PAPER_TEXT, panel, useArt } from '../render/ui/skin';
 import { currentRecipeRow, recipeListRow, recipeRow, roleRow, Row, sectionRow, stationOffRow, sellSectionRow, truckSellRow, stationUpgradeRow, textRow, treeListRow, upgradeRow, workerTaskRow, workersSummaryRow } from '../render/ui/rows';
@@ -140,6 +143,8 @@ export class HudScene extends Phaser.Scene {
   private titleBar!: { objects: Phaser.GameObjects.GameObject[]; title: UIText; base: Button };
   /** Red dot on the City tab; pointer above it during the tutorial. */
   private cityBadge!: Phaser.GameObjects.Container;
+  /** Red dot on the Map tab while an expedition's loot waits to be opened. */
+  private mapBadge!: Phaser.GameObjects.Container;
   private tutorialArrow!: Phaser.GameObjects.Container;
   private explainShown = false;
   private sheet: { spec: SheetSpec; key: string; container: Phaser.GameObjects.Container; rows: Row[]; top: number; scroll: SheetScroll | null } | null = null;
@@ -183,6 +188,8 @@ export class HudScene extends Phaser.Scene {
     this.buildTitleBar();
     this.buildCityBadge();
     this.buildShopBadge();
+    const mapTab = this.navButtons.region.bg;
+    this.mapBadge = makeAlertDot(this, mapTab.x + mapTab.displayWidth - 9, mapTab.y + 7, 50);
     this.tasksBubble = new TasksBubble(this, () => this.goTo('tasks'));
     // First-time tutorial (TutorialScene): its tap targets up here, and what's open.
     for (const [id, b] of Object.entries(this.navButtons)) anchor(`nav:${id}`, b.bg);
@@ -240,6 +247,12 @@ export class HudScene extends Phaser.Scene {
         const r = RECIPE_BY_ID[(UPGRADE_BY_ID[String(data.id)].effect as { recipe: string }).recipe];
         this.toast(`New recipe: ${r?.name ?? 'unlocked'}`, 'recipe', (n) => `${n} new recipes unlocked`);
       }
+      if (name === 'collection_started') this.toast(`Your Collection Book: ${data.entries} ${Number(data.entries) === 1 ? 'entry' : 'entries'} so far, ${data.reward}`);
+      if (name === 'collection_discovered' && !data.backfill) this.toast(`New in the Collection Book: ${data.name}  ${data.reward}`, 'collection', (n) => `${n} new entries in the Collection Book`);
+      if (name === 'collection_page_completed') this.toast(`${data.title} page complete! Claim its reward in the Collection Book`);
+      if (name === 'map_unlocked') this.toast('The Map is open: send workers on expeditions!');
+      if (name === 'expedition_returned') this.toast(`Your crew is back from the ${data.name}!${this.screenId === 'region' ? '' : ' See the Map'}`);
+      if (name === 'expedition_level_up') this.toast(`Expedition Level ${data.level}!`);
       if (name === 'limit_hit') this.toast(LIMIT_TOASTS[String(data.limit)] ?? 'Something is full');
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, offEvents);
@@ -299,7 +312,7 @@ export class HudScene extends Phaser.Scene {
     this.dots.setVisible(WORLDS.includes(this.screenId) && !this.sheet && !this.popup);
     // Building screens belong to Base.
     // Buildings and the House sit on the Base street: Base stays lit.
-    const tab = this.inBuilding() || this.screenId === 'house' ? 'map' : this.screenId;
+    const tab = this.inBuilding() || this.screenId === 'house' || this.screenId === 'collection' ? 'map' : this.screenId;
     for (const n of NAV) this.navButtons[n.id].setStyle(n.id === tab ? 'active' : 'secondary');
     this.navButtons.workers.setStyle(this.sheet?.spec.kind === 'workers' ? 'active' : 'secondary');
     this.navButtons.shop.setStyle(this.screenId === 'shop' ? 'active' : 'secondary');
@@ -309,6 +322,9 @@ export class HudScene extends Phaser.Scene {
       refreshMissions(state, dateKey(new Date()));
       // New day: market prices and the Big Order.
       refreshDaily(state, Date.now());
+      // Collection Book: anything made or obtained for the first time.
+      updateCollection(state);
+      checkMapUnlock(state);
       this.maybeAskNotifications(state);
     }
     this.updateLockedTabs(state);
@@ -334,6 +350,9 @@ export class HudScene extends Phaser.Scene {
   /** Offer notifications once, at a calm moment after the first offline return / Giant progress. */
   private maybeAskNotifications(state: GameState) {
     if (!notifAskDue(state) || !notifications.supported || this.popup || this.sheet || tutorialActive(state) || this.scene.isActive('NotifAsk')) return;
+    // Not over a card or a loot reveal on the Map screen.
+    const region = this.registry.get('regionView') as (() => { popup: string | null }) | null | undefined;
+    if (region?.().popup) return;
     // Already decided at the system level (reinstall, browser setting): nothing to ask.
     if (notifications.permission !== 'prompt') return notifAsked(state, notifications.permission === 'granted' ? 'granted' : 'denied');
     this.scene.launch('NotifAsk');
@@ -346,7 +365,7 @@ export class HudScene extends Phaser.Scene {
   private goTo(id: string) {
     // Any tab or screen change closes the open sheet (also tapping the tab you're on).
     this.closeSheet();
-    if (id === 'region' && !mapUnlocked(this.ctx.state)) return this.toast(`Map unlocks at village level ${BALANCE.city.mapUnlockLevel}`);
+    if (id === 'region' && !mapUnlocked(this.ctx.state)) return this.toast(`Map: village level ${BALANCE.city.mapUnlockLevel}, or fell the ${GIANTS.find((g) => g.id === BALANCE.expeditions.unlockGiant)?.name ?? 'Giant Tree'}`);
     if (id === 'shop' && !this.scene.get('shop')) return this.toast('Shop coming soon');
     if (id === 'city') cityOpened(this.ctx.state);
     if (id === this.screenId) return;
@@ -703,10 +722,11 @@ export class HudScene extends Phaser.Scene {
   /** City badge, tutorial pointer to the City tab, and the "how orders work" popup after the first delivery. */
   private updateTutorial(state: GameState) {
     this.cityBadge.setVisible(this.screenId !== 'city' && cityBadge(state));
+    this.mapBadge.setVisible(this.screenId !== 'region' && expeditionBadge(state));
     this.shopBadge.setVisible(this.screenId !== 'shop' && !!this.scene.get('shop') && shopBadge(state, dateKey(new Date())));
     // Tasks bubble: hidden on the Tasks screen and under a sheet; the claimable count twice a second.
     // Not on Tasks (it's there) nor the Shop (it would sit on the first row's buy button).
-    this.tasksBubble.setVisible(this.screenId !== 'tasks' && this.screenId !== 'shop' && !this.sheet && !this.popup);
+    this.tasksBubble.setVisible(this.screenId !== 'tasks' && this.screenId !== 'shop' && this.screenId !== 'collection' && !this.sheet && !this.popup);
     if (this.time.now >= this.nextClaimCheck) {
       this.nextClaimCheck = this.time.now + 500;
       this.tasksBubble.setCount(Object.values(claimable(state)).reduce((a, n) => a + n, 0));

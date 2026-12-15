@@ -342,7 +342,7 @@ async function main() {
   await visit('tasks(from shop)', () => tapAnchor('tasks:bubble'));
   await visit('map(for tasks)', () => tapAnchor('nav:map'));
   await visit('tasks', () => tapAnchor('tasks:bubble'));
-  // Locked until Village level ${mapUnlockLevel}: a toast, no screen change (expected).
+  // Locked until Village level 2 or the Giant Oak (BALANCE.city.mapUnlockLevel): a toast, no screen change (expected).
   const region = await visit('region(locked)', () => tapAnchor('nav:region'));
   if (region.screen !== 'region') R.issues = R.issues.filter((i) => !(i.kind === 'tap-no-response' && i.what.startsWith('region(locked)')));
   await visit('map(final)', () => tapAnchor('nav:map'));

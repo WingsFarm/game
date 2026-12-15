@@ -15,6 +15,7 @@ import { weatherNow } from '../core/systems/weatherSystem';
 import { createText } from '../render/text';
 import { Button, makeButton } from '../render/ui/Button';
 import { USE_PLACEHOLDERS } from '../config/art';
+import { crewTotal } from '../core/crew';
 import { HOUSE_ATLAS, nine, PAPER_TEXT, useArt, useHouseArt } from '../render/ui/skin';
 import { makeAlertDot } from '../render/ui/alertDot';
 import { GiftUI } from './house/GiftUI';
@@ -303,8 +304,20 @@ export class HouseScene extends ScreenScene {
     if (this.ui.isOpen) return;
     const s = this.ctx.state;
     if (i < s.workers.length && i < s.house.beds) return this.showWorker(s.workers[i].id);
+    if (i < crewTotal(s) && i < s.house.beds) return this.showAway();
     if (i < s.house.beds) return this.showOffer('Free bed', 'Hire a worker to sleep here.', 'hireWorker');
     if (i === s.house.beds && !bedsMaxed(s)) return this.showOffer('Add a bed', 'One more bed: room for one more worker.', 'addBed');
+  }
+
+  /** The bed of a worker who is out on an expedition. */
+  private showAway() {
+    const ui = this.ui;
+    ui.open(() => {
+      const p = ui.panel(240, 92);
+      ui.text(p.cx, p.y + 18, 'Taken bed', 'title');
+      ui.text(p.cx, p.y + 38, 'Away on an expedition (see the Map).', 'body');
+      ui.button(p.cx - 48, p.y + p.h - 32, 96, 'Close', () => ui.close(), 'secondary');
+    });
   }
 
   /** Buy a coin upgrade (hire / bed) from a bed tap. */

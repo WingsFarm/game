@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { CHAR_ANIMS, CHAR_ORIGIN_Y, CharAction, charAnimKey, charTexture, OWNER_SPEC, useChars } from '../characters';
+import { CHAR_ANIMS, CHAR_ORIGIN_Y, CharAction, charAnimKey, CharSpec, charTexture, OWNER_SPEC, ownerSpec, useChars } from '../characters';
+import { getContext } from '../../GameContext';
 
 /** One unhurried axe swing, seconds; the axe lands at HIT_AT of it. Fast tapping shortens it (MIN_SWING). */
 export const SWING_SECONDS = 1;
@@ -34,6 +35,7 @@ interface Swing {
 export class OwnerView {
   readonly sprite: Phaser.GameObjects.Sprite | null;
   private tex = '';
+  private spec: CharSpec = OWNER_SPEC;
   private x: number;
   private y: number;
   private face = 1;
@@ -66,7 +68,8 @@ export class OwnerView {
       this.sprite = null;
       return;
     }
-    this.tex = charTexture(scene, OWNER_SPEC);
+    this.spec = ownerSpec(getContext(scene).state);
+    this.tex = charTexture(scene, this.spec);
     this.sprite = scene.add.sprite(x, y, this.tex, 0).setOrigin(0.5, CHAR_ORIGIN_Y).setScale(scale).setDepth(depth);
     this.play('idle');
   }
@@ -153,7 +156,7 @@ export class OwnerView {
   /** Water a sapling / stump for `seconds`: the can tipped forward. Returns where the water pours from. */
   water(x: number, y: number, face: number, seconds = 0.9): { x: number; y: number } {
     if (this.sprite && this.swingT < 0) {
-      if (!this.canTex) this.canTex = charTexture(this.sprite.scene, { ...OWNER_SPEC, tool: 'can' });
+      if (!this.canTex) this.canTex = charTexture(this.sprite.scene, { ...this.spec, tool: 'can' });
       this.sprite.anims.stop();
       this.sprite.setTexture(this.canTex, WATER_FRAME);
       this.action = 'work';

@@ -1,4 +1,5 @@
 import { formatNum } from '../../core/format';
+import { awayCount } from '../../core/crew';
 import Phaser from 'phaser';
 import { RecipeDef, recipesFor } from '../../config/recipes';
 import { RESOURCE_BY_ID, RESOURCES, ResourceKind } from '../../config/resources';
@@ -219,7 +220,7 @@ export function workersSummaryRow(scene: Phaser.Scene, y: number, w: number, adv
     height: H,
     objects: [counts, idleText, hints, suggest],
     update(state) {
-      counts.setText(`Workers ${state.workers.length}  ·  Beds ${state.house.beds}  ·  `);
+      counts.setText(`Workers ${state.workers.length}${awayCount(state) ? ` (+${awayCount(state)} away)` : ''}  ·  Beds ${state.house.beds}  ·  `);
       const idle = idleWorkers(state);
       idleText.setX(counts.x + counts.width).setText(`Idle ${idle}`).setColor(idle > 0 ? COLORS.bad : COLORS.good);
       const a = advice(state);

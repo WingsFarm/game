@@ -25,6 +25,7 @@ import { onTap } from '../render/ui/input';
 import { GIANT_ATLAS, useGiantArt } from '../render/ui/skin';
 import { icon as kitIcon, kitImage, MAP_ATLAS, nine, PAPER_TEXT, PROPS_ATLAS, UI_DENSITY, useArt, useMapArt, useProps } from '../render/ui/skin';
 import { BigOrderCard, MarketCard } from '../render/views/DailyCards';
+import { BookButton } from '../render/views/BookButton';
 import { ProgressBar } from '../render/views/ProgressBar';
 import { WorkerSpot } from '../render/views/WorkerView';
 import { BUILDING_LOOK, COLORS, ICON_COLORS, STATION_ART, STATUS_ICONS, TREE_VISUALS } from '../render/visuals';
@@ -33,6 +34,7 @@ import { BushView } from '../render/views/BonusBush';
 import { crispScale } from '../render/resolution';
 import { currentGiant, giantPlayable } from '../core/giant';
 import { anchor } from '../render/anchors';
+import { ExpeditionStreet } from '../render/views/ExpeditionStreet';
 
 interface MapIcons {
   idle: Phaser.GameObjects.Container;
@@ -130,6 +132,7 @@ export class MapScene extends ScreenScene {
   private skylineLit: Phaser.GameObjects.Image | null = null;
   private marketCard!: MarketCard;
   private bigCard!: BigOrderCard;
+  private book!: BookButton;
   /** Little sky window behind the day card's sun / moon. */
   private dayWindow: Phaser.GameObjects.Rectangle | null = null;
 
@@ -165,6 +168,8 @@ export class MapScene extends ScreenScene {
   private light: Daylight = { night: 0, warm: 0, dusk: false };
   /** The owner strolling the street (home at night). */
   private owner: OwnerView | null = null;
+  /** Expedition crews leaving and coming home, and the backpack waiting to be opened. */
+  private expeditions!: ExpeditionStreet;
 
   constructor() {
     super('map');
@@ -208,6 +213,7 @@ export class MapScene extends ScreenScene {
     this.flash = this.add.rectangle(0, this.viewTop(), SCREEN.width, SCREEN.view.h, 0xf4f0ff).setOrigin(0, 0).setDepth(9.5).setAlpha(0);
     this.buildCards();
     this.bonusBush = new BushView(this, this.ctx, 'map', 212, MAP_GROUND_Y + 6, 1.5);
+    this.expeditions = new ExpeditionStreet(this, ROAD_Y, this.workerScale, () => this.goTo('region'));
     const home = this.blds[HOME_ID];
     this.owner = new OwnerView(this, 120 + Math.random() * 120, ROAD_Y + 1, this.workerScale, 5.1).stroll(home.x + home.w + 6, SCREEN.width - 34);
   }
@@ -570,6 +576,8 @@ export class MapScene extends ScreenScene {
     // What's new today: market prices beside the day card, the Big Order under both.
     this.marketCard = new MarketCard(this, 142, top + 6, W - 148, () => this.goTo('warehouse'));
     this.bigCard = new BigOrderCard(this, 6, top + 33, W - 12, () => this.goTo('city'));
+    // The Collection Book, in the sky on the left (the Tasks bubble starts on the right).
+    this.book = new BookButton(this, 24, top + 92, 11, () => this.goTo('collection'));
     // Order card on the soil under the town (tap -> City); the warehouse ETA under it.
     const cy = G + 70;
     const card = art ? nine(this, 10, cy - 22, W - 20, 64, 'ui_panel_popup') : this.add.rectangle(10, cy - 22, W - 20, 64, COLORS.uiChip).setOrigin(0, 0);
@@ -627,8 +635,10 @@ export class MapScene extends ScreenScene {
   protected refresh() {
     const { state } = this.ctx;
     this.bonusBush.update();
+    this.expeditions.update(state);
     this.marketCard.update(state);
     this.bigCard.update(state);
+    this.book.update(state);
     const now = this.time.now;
     const dt = Math.min(0.1, this.game.loop.delta / 1000);
     this.light = daylight(state.day);

@@ -214,6 +214,10 @@ export interface MetaState {
   /** Rewarded ads watched today (daily cap). */
   ads: { date: string; watched: number };
   settings: Record<string, string | number | boolean>;
+  /** Expedition progress kept across runs (core/expeditions.ts). Absent until the Map unlocks. */
+  expedition?: ExpeditionMeta;
+  /** Collection Book (core/collection.ts). Absent until the first-time tutorial is over. */
+  collection?: CollectionState;
   /** Local notifications (core/notifications.ts). Absent until first used. */
   notifs?: {
     /** The in-game "want a heads-up?" offer was answered. */
@@ -225,6 +229,13 @@ export interface MetaState {
     /** Shown in the last two days (daily cap and gap). */
     sent: NotifRecord[];
   };
+}
+
+export interface CollectionState {
+  /** '<page>:<entry>' -> 0 = found, not stamped in yet (the player hasn't looked); 1 = stamped. */
+  found: Record<string, 0 | 1>;
+  /** Pages whose reward was claimed (their permanent bonuses count). */
+  claimed: string[];
 }
 
 /** A notification by category and time (ms since epoch). */
@@ -437,4 +448,61 @@ export interface GameState {
    */
   econ?: number;
   tutorial: { step: TutorialStep; goal?: EarlyGoal };
+  /** Expeditions out / back (core/expeditions.ts). Absent until the first one. */
+  expeditions?: ExpeditionState;
+}
+
+/** Expedition Level, upgrades, collection and the guided first trip (meta: never resets). */
+export interface ExpeditionMeta {
+  level: number;
+  xp: number;
+  /** Expedition upgrade id -> level (config/expeditions.ts EXPEDITION_UPGRADES). */
+  upgrades: Record<string, number>;
+  /** Collection item id -> copies found. */
+  collection: Record<string, number>;
+  /** Trips finished (opened). */
+  done: number;
+  /** Guided first expedition (core/expeditions.ts EXP_TUTORIAL): step index, -1 = done or skipped. */
+  tutorial: number;
+  /** map_unlocked was reported. */
+  unlockedSent?: boolean;
+  /** Destinations the player has seen unlocked (the map marks new ones). */
+  seen: string[];
+}
+
+/** What one trip brought back (rolled when it returns, granted when opened). */
+export interface ExpeditionLoot {
+  coins: number;
+  diamonds: number;
+  scraps: number;
+  gifts: number;
+  saplings: number;
+  logs: Record<string, number>;
+  /** Gear items found (ids); a duplicate turns into scraps when opened. */
+  gear: string[];
+  collection: string[];
+  xp: number;
+}
+
+/** One expedition out (or back and waiting to be opened). */
+export interface ExpeditionRun {
+  id: number;
+  dest: string;
+  /** The workers on the trip: taken out of state.workers while away, put back on return. */
+  crew: WorkerState[];
+  /** Role each crew member had (restored on return). */
+  roles: (string | null)[];
+  /** Trip length and seconds left (counts down live and while the game is closed). */
+  duration: number;
+  left: number;
+  /** Coins one worker earns per hour on this trip, fixed at send time. */
+  coinsPerWorkerHour: number;
+  /** Rolled on return; present = back, waiting for the player to open it. */
+  loot?: ExpeditionLoot;
+}
+
+/** Expeditions of this run. */
+export interface ExpeditionState {
+  runs: ExpeditionRun[];
+  nextId: number;
 }

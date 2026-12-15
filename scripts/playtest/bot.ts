@@ -47,6 +47,9 @@ import { GIANTS } from '../../src/config/giantTrees';
 import { GLOBAL_UPGRADES } from '../../src/config/globalUpgrades';
 import { MILESTONES } from '../../src/config/missions';
 import { GameState } from '../../src/core/types';
+import { crewTotal } from '../../src/core/crew';
+import { expMeta } from '../../src/core/expeditions';
+import { BotOptions, buyExpeditionUpgrades, openTrips, sendBeforeLeaving, sendGuided, TripLog, watchMap } from '../sim/expeditionBot';
 
 
 // --- Personas --------------------------------------------------------------------------------
@@ -114,6 +117,8 @@ export interface RunResult {
   orders: { offered: number; delivered: number; expired: number; declined: number; lockedItems: { t: number; res: string }[]; deliveredBeforeDeadline: number };
   offline: { coins: number; seconds: number; reports: number };
   activeCoins: number;
+  /** Every trip opened, and the Expedition Level at the end. */
+  expeditions: { trips: TripLog[]; level: number; items: number };
   daily: { day: number; earned: number; offline: number; diamondsEarned: number; diamondsSpent: number; workers: number; plots: number; level: number; giants: number }[];
   badNumbers: { at: Stamp; path: string; value: string }[];
   saveDiffs: { at: Stamp; paths: string[] }[];
@@ -158,6 +163,9 @@ const T0 = new Date(2026, 11, 14, 0, 0, 0).getTime();
 
 // --- The bot ---------------------------------------------------------------------------------
 
+/** playtest --no-trips: nobody goes on expeditions (the baseline to compare their value with). */
+const NO_TRIPS = process.env.PLAYTEST_NO_TRIPS === '1';
+
 export async function playRun(personaId: PersonaId, run: number, days: number, dt = 0.25): Promise<RunResult> {
   const P = PERSONAS[personaId];
   const seed = (run + 1) * 7919 + personaId.length * 104729;
@@ -176,7 +184,7 @@ export async function playRun(personaId: PersonaId, run: number, days: number, d
     hourly: [], bottleneckByHour: {}, stationStatus: {}, workerSeconds: { awake: 0, idle: 0 },
     coins: { sources: {}, sinks: {}, residual: 0 }, diamonds: { sources: {}, sinks: {} },
     orders: { offered: 0, delivered: 0, expired: 0, declined: 0, lockedItems: [], deliveredBeforeDeadline: 0 },
-    offline: { coins: 0, seconds: 0, reports: 0 }, activeCoins: 0, daily: [], badNumbers: [], saveDiffs: [], upgradeEffect: {},
+    offline: { coins: 0, seconds: 0, reports: 0 }, activeCoins: 0, expeditions: { trips: [], level: 1, items: 0 }, daily: [], badNumbers: [], saveDiffs: [], upgradeEffect: {},
     final: { coins: 0, earned: 0, diamonds: 0, workers: 0, plots: 0, level: 0, giantIndex: 0, product: null, stations: [] },
     tutorial: { done: false, seconds: 0, activeSeconds: 0 }, errors: [],
   };
@@ -210,6 +218,13 @@ export async function playRun(personaId: PersonaId, run: number, days: number, d
       case 'order_declined':
         R.orders.declined++;
         break;
+      case 'map_unlocked':
+        mark('mapUnlock');
+        log('map', `Map unlocked (${d.via})`);
+        break;
+      case 'expedition_level_up':
+        mark(`expLevel${d.level}`);
+        break;
       case 'city_level_up':
         log('village', `Village level ${d.level}`);
         break;
@@ -233,7 +248,7 @@ export async function playRun(personaId: PersonaId, run: number, days: number, d
   let giantFrom = { t: 0, a: 0 };
   function checkMilestones() {
     if (s.stats.earned > 0) mark('firstCoin');
-    for (let n = 1; n <= 8; n++) if (s.workers.length >= n) mark(`worker${n}`);
+    for (let n = 1; n <= 8; n++) if (crewTotal(s) >= n) mark(`worker${n}`);
     for (let n = 2; n <= 8; n++) if (s.plots.length >= n) mark(`plot${n}`);
     if (stationsIn(s, 'sawmill').length >= 1) mark('sawmill');
     for (let n = 1; n <= 6; n++) if (stationsIn(s, 'workshop').length >= n) mark(`bench${n}`);
@@ -539,6 +554,29 @@ export async function playRun(personaId: PersonaId, run: number, days: number, d
     for (const m of MILESTONES) if (milestoneReady(s, m)) claimMilestone(s, m.id);
   }
 
+  // --- Expeditions ------------------------------------------------------------------------------
+  // Optimizers send half the crew, the others a third (always at least one worker).
+  const trips: BotOptions = { crewShare: P.manages ? 0.5 : 0.34, spendsDiamonds: P.spendsDiamonds, coinShare: P.buy === 'roi' ? 0.25 : 1 };
+  /** Open what came back, buy upgrades, and do the guided first trip. */
+  function expeditions() {
+    watchMap(s);
+    if (NO_TRIPS) return;
+    for (const t of openTrips(s, Math.round(clock))) {
+      R.expeditions.trips.push(t);
+      add(R.coins.sources, 'expedition', t.coins);
+      mark('firstExpedition');
+    }
+    if (tutorialActive(s)) return;
+    sendGuided(s);
+    for (const u of buyExpeditionUpgrades(s, trips)) {
+      add(R.purchases, `exp:${u.id}`, 1);
+      if (u.currency === 'coins') add(R.coins.sinks, `exp:${u.id}`, u.cost);
+      log('exp', u.id, u.cost);
+    }
+    R.expeditions.level = expMeta(s).level;
+    R.expeditions.items = Object.keys(expMeta(s).collection).length;
+  }
+
   // --- Tutorial ---------------------------------------------------------------------------------
   let screen = 'map';
   function driveTutorial() {
@@ -656,7 +694,7 @@ export async function playRun(personaId: PersonaId, run: number, days: number, d
     // Soft-lock: nothing to sell, no coins for anything, nobody working, no tree growing.
     const sellable = RESOURCES.some((r) => stockOf(s, r.id) >= 1);
     const growing = s.plots.some((p) => p.stage !== GROWN || p.logs > 0) || s.plots.some((p) => p.stage === GROWN);
-    if (!sellable && s.workers.length === 0 && !growing && s.coins < 1) R.softlocks.push({ at: stamp(), what: 'no coins, stock, workers or trees' });
+    if (!sellable && crewTotal(s) === 0 && !growing && s.coins < 1) R.softlocks.push({ at: stamp(), what: 'no coins, stock, workers or trees' });
   }
 
   // --- Birds & bushes (the real timers and rolls, while playing) ---------------------------------
@@ -714,7 +752,7 @@ export async function playRun(personaId: PersonaId, run: number, days: number, d
   }
 
   let sessionStart = 0;
-  async function playSession(minutes: number, first: boolean) {
+  async function playSession(minutes: number, first: boolean, away: number) {
     sessionStart = clock;
     // The views start a fresh earnings sampler when the game opens (after offline income is in).
     sampler = new EarningsSampler();
@@ -755,6 +793,7 @@ export async function playRun(personaId: PersonaId, run: number, days: number, d
           if (P.spendsDiamonds) spendDiamondsAll();
         }
         if (P.sellsByHand && sec % 60 === 0) sellFullShelves();
+        if (sec % 5 === 0) expeditions();
         if (sec % 120 === 0) claimEverything();
       }
       // Worker idle share (awake workers only).
@@ -775,6 +814,7 @@ export async function playRun(personaId: PersonaId, run: number, days: number, d
       setOfflineLayout();
       layoutKey = '';
     }
+    if (!tutorialActive(s) && !NO_TRIPS) sendBeforeLeaving(s, away, trips);
     await checkSave();
   }
 
@@ -795,7 +835,7 @@ export async function playRun(personaId: PersonaId, run: number, days: number, d
     while (clock >= nextHour) {
       R.hourly.push({
         t: Math.round(clock), a: Math.round(active), coins: Math.round(s.coins), earned: Math.round(s.stats.earned), diamonds: s.meta.diamonds,
-        diamondsEarned: s.meta.lifetime.diamondsEarned, diamondsSpent: s.meta.lifetime.diamondsSpent, workers: s.workers.length, plots: s.plots.length, level: s.city.level,
+        diamondsEarned: s.meta.lifetime.diamondsEarned, diamondsSpent: s.meta.lifetime.diamondsSpent, workers: crewTotal(s), plots: s.plots.length, level: s.city.level,
         nextMilestoneCost: Number.isFinite(nextMilestoneCost()) ? Math.round(nextMilestoneCost()) : -1, chainPerMin: Math.round(chainIncomePerSecond(s) * 60),
       });
       nextHour += 3600;
@@ -824,7 +864,9 @@ export async function playRun(personaId: PersonaId, run: number, days: number, d
           pacing();
         } else clock = start;
         hourly();
-        await playSession(len, lastEnd < 0);
+        // The player knows roughly when they'll be back: the next session, or tomorrow's first.
+        const next = P.sessions[k + 1]?.[0] ?? 24 + P.sessions[0][0];
+        await playSession(len, lastEnd < 0, (next - hour) * 3600);
         hourly();
         lastEnd = clock;
       }
@@ -832,7 +874,7 @@ export async function playRun(personaId: PersonaId, run: number, days: number, d
       R.daily.push({
         day: day + 1, earned: Math.round(s.stats.earned - dayStart.earned), offline: Math.round(R.offline.coins - dayStart.offline),
         diamondsEarned: s.meta.lifetime.diamondsEarned - dayStart.dEarned, diamondsSpent: s.meta.lifetime.diamondsSpent - dayStart.dSpent,
-        workers: s.workers.length, plots: s.plots.length, level: s.city.level, giants: s.giant.felled.length,
+        workers: crewTotal(s), plots: s.plots.length, level: s.city.level, giants: s.giant.felled.length,
       });
       dayStart.earned = s.stats.earned;
       dayStart.offline = R.offline.coins;
@@ -866,7 +908,7 @@ export async function playRun(personaId: PersonaId, run: number, days: number, d
   }
 
   R.final = {
-    coins: Math.round(s.coins), earned: Math.round(s.stats.earned), diamonds: s.meta.diamonds, workers: s.workers.length, plots: s.plots.length, level: s.city.level,
+    coins: Math.round(s.coins), earned: Math.round(s.stats.earned), diamonds: s.meta.diamonds, workers: crewTotal(s), plots: s.plots.length, level: s.city.level,
     giantIndex: s.giant.index, product: bestProduct(), stations: s.stations.map((x) => `${x.building}:${x.recipe ?? '-'}:L${x.level}`),
   };
   void currentGiant;

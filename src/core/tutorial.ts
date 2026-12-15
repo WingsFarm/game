@@ -316,6 +316,8 @@ export const TUTORIAL_TIPS: TipDef[] = [
   { id: 'giant', when: (_s, v) => v.screen === 'giant' },
   // Shown on the Workers sheet (the one tip allowed over a sheet: TutorialScene SHEET_TIPS).
   { id: 'giantCrew', when: (s, v) => v.sheet === 'workers' && (s.roles.giant ?? 0) > 0 },
+  // After the guided first trip (core/expeditions.ts): why to pick the far places.
+  { id: 'expeditions', when: (s, v) => v.screen === 'region' && (s.meta.expedition?.done ?? 0) > 0 },
   { id: 'tasks', when: (s) => [...s.meta.missions.daily.tasks, ...s.meta.missions.weekly.tasks].some((t) => t.done && !t.claimed) },
 ];
 

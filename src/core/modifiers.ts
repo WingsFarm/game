@@ -1,10 +1,11 @@
 import { GLOBAL_UPGRADE_BY_ID, GLOBAL_UPGRADES, ModifierId } from '../config/globalUpgrades';
 import { BALANCE } from '../config/balance';
+import { PAGE_BY_ID, PageId } from '../config/collection';
 import { emitGameEvent } from './events';
 import { GameState } from './types';
 
 /**
- * The one place global (diamond) upgrades turn into numbers. Game logic asks getModifier /
+ * The one place global (diamond) upgrades and Collection Book bonuses turn into numbers. Game logic asks getModifier /
  * modMult instead of reading upgrade levels, so effects never become scattered special cases.
  * Pure: a headless balance simulator can set state.meta.global levels and get the same effects.
  */
@@ -15,6 +16,11 @@ export function getModifier(state: GameState, id: ModifierId): number {
     if (level <= 0) continue;
     if (u.modifier === id) total += level * u.perLevel;
     for (const a of u.also ?? []) if (a.modifier === id) total += level * a.perLevel;
+  }
+  // Complete pages of the Collection Book.
+  for (const page of state.meta.collection?.claimed ?? []) {
+    const p = PAGE_BY_ID[page as PageId];
+    if (p?.modifier === id) total += BALANCE.collection.pages[p.id].bonus;
   }
   return total;
 }

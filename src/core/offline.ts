@@ -28,6 +28,7 @@ import { allowedTasks } from './systems/taskSystem';
 import { plannedTree } from './systems/treeSystem';
 import { autoSellable, truckTakes } from './systems/truckSystem';
 import { GameState } from './types';
+import { updateExpeditions } from './expeditions';
 
 /**
  * Offline progress: a throughput model, not a replay of every worker.
@@ -575,6 +576,10 @@ export function simulateOffline(state: GameState, seconds: number, from?: number
         ledger.giantDamage += dps * dt;
       }
     }
+    // A crew back from an expedition works from then on (until then it was missing here).
+    const home = state.workers.length;
+    updateExpeditions(state, dt);
+    if (state.workers.length !== home) rates = offlineRates(state);
   }
   // Whole units stay on the shelves; a fraction of a new unit goes with the night sale.
   for (const res of new Set([...Object.keys(pool), ...Object.keys(stock0)])) {
@@ -610,6 +615,7 @@ export function overnightDue(state: GameState, away: number, today: string): boo
  */
 export function applyOfflineProgress(state: GameState, away: number, now = Date.now()): OfflineReport | null {
   if (!(away >= BALANCE.offline.minSeconds)) {
+    updateExpeditions(state, away);
     tickBig(state, away);
     return null;
   }
@@ -628,6 +634,8 @@ export function applyOfflineProgress(state: GameState, away: number, now = Date.
   const bigUnits = addToBig(state, ledger.order);
   const bigDone = !!big && !state.city.big;
   tickBig(state, away);
+  // Expeditions run on real time: what's past the offline cap counts for them too.
+  updateExpeditions(state, away - seconds);
 
   // World clocks: days pass, weather moves on, a sales boost runs out. Order deadlines only run live.
   const D = BALANCE.day;

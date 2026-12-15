@@ -1,5 +1,6 @@
 import { BALANCE } from '../config/balance';
 import { GEAR, GEAR_BY_ID, GearDef, GearSlot, GearStat, Rarity, RARITIES, rarityRank, SLOT_BY_ID, SLOTS } from '../config/gear';
+import { awayWorkers, crewTotal } from './crew';
 import { emitGameEvent } from './events';
 import { spendDiamonds } from './modifiers';
 import { GameState, WorkerState } from './types';
@@ -59,8 +60,8 @@ export function bonusLines(s: GameState, w: WorkerState, short = true): string[]
 
 // --- Equip -------------------------------------------------------------------------------------------
 
-/** Who wears an item (one copy each), or null. */
-export const wearer = (s: GameState, id: string) => s.workers.find((w) => w.gear && Object.values(w.gear).includes(id)) ?? null;
+/** Who wears an item (one copy each; workers on an expedition count), or null. */
+export const wearer = (s: GameState, id: string) => [...s.workers, ...awayWorkers(s)].find((w) => w.gear && Object.values(w.gear).includes(id)) ?? null;
 
 /** Owned items for a slot, best first. */
 export const ownedFor = (s: GameState, slot: GearSlot) =>
@@ -272,5 +273,5 @@ export function grantFreeGift(s: GameState, n = 1) {
 // --- Beds ------------------------------------------------------------------------------------------
 
 /** A free bed for a new hire. */
-export const hasFreeBed = (s: GameState) => s.workers.length < s.house.beds;
+export const hasFreeBed = (s: GameState) => crewTotal(s) < s.house.beds;
 export const bedsMaxed = (s: GameState) => s.house.beds >= BALANCE.house.maxBeds;

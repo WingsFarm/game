@@ -7,7 +7,8 @@ import { GameEventData, onGameEvent } from '../core/events';
 const TRACKED = new Set(['order_offered', 'order_delivered', 'order_expired', 'order_declined', 'city_level_up', 'orders_refreshed_ad',
   'diamonds_earned', 'diamonds_spent', 'shop_upgrade_bought', 'time_warp_used', 'mission_completed', 'mission_claimed', 'tutorial_step_start', 'tutorial_step_complete', 'tutorial_skipped', 'tutorial_completed', 'tutorial_restarted', 'tutorial_tip_shown', 'daily_reward_claimed', 'purchase_attempt',
   'gift_opened', 'item_equipped', 'auto_equip_used', 'item_upgraded', 'giant_damage_session', 'giant_felled', 'giant_unlock_viewed', 'crew_assigned',
-  'bush_spawned', 'bush_frenzy', 'bush_missed', 'bush_frenzy_doubled', 'sell_manual', 'market_demand_sold', 'big_order_started', 'big_order_completed', 'big_order_expired', 'notif_permission', 'notif_scheduled', 'notif_opened']);
+  'map_unlocked', 'expedition_started', 'expedition_completed', 'expedition_level_up', 'expedition_upgrade_bought', 'expedition_tutorial_step', 'expedition_tutorial_done', 'expedition_tutorial_skipped',
+  'bush_spawned', 'bush_frenzy', 'bush_missed', 'bush_frenzy_doubled', 'sell_manual', 'collection_discovered', 'collection_page_completed', 'collection_page_claimed', 'market_demand_sold', 'big_order_started', 'big_order_completed', 'big_order_expired', 'notif_permission', 'notif_scheduled', 'notif_opened']);
 const log: { t: number; name: string; data: GameEventData }[] = [];
 
 /**

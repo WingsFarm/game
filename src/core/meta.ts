@@ -92,6 +92,9 @@ export function runWarp(s: GameState, hours: number): WarpResult {
   const keep = { day: { ...s.day }, weather: { ...s.weather }, boost: { ...s.boost } };
   const city = (s as unknown as { city?: unknown }).city;
   const cityKeep = city === undefined ? undefined : structuredClone(city);
+  // Expeditions run on real time: a warp neither brings a crew home nor (in a preview) reports one.
+  const trips = s.expeditions;
+  delete s.expeditions;
   // The Big Order neither runs nor collects during a warp (the whole city state is put back below).
   delete s.city.big;
   const coins0 = s.coins;
@@ -107,6 +110,7 @@ export function runWarp(s: GameState, hours: number): WarpResult {
     s.day.time = Math.min(keep.day.phase === 'day' ? keep.day.time : 0, BALANCE.day.length / 2);
     stepWorld(s, Math.min(step, seconds - t));
   }
+  if (trips) s.expeditions = trips;
   s.day = keep.day;
   s.weather = keep.weather;
   s.boost = keep.boost;

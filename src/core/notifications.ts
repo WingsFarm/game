@@ -2,6 +2,7 @@ import { BALANCE } from '../config/balance';
 import { NOTIF_CATEGORIES, NOTIF_MASTER_KEY, NotifInfo, notifKey, NotifType, NOTIF_TYPES } from '../config/notifications';
 import { RESOURCES, ResourceKind } from '../config/resources';
 import { counter } from './counters';
+import { expeditionReturns } from './expeditions';
 import { currentGiant, giantEta } from './giant';
 import { dailyStatus, dateKey } from './meta';
 import { offlineMaxSeconds, overnightBonusShare } from './modifiers';
@@ -162,6 +163,14 @@ function candidates(s: GameState, now: number): Candidate[] {
     }
   }
 
+  if (on('expedition')) {
+    // The first crew back (expeditions run on the wall clock, not capped like production).
+    const next = expeditionReturns(s)
+      .filter((r) => r.at >= 0 && r.at * 1000 < N().horizonHours * HOUR)
+      .sort((a, b) => a.at - b.at)[0];
+    if (next) out.push({ type: 'expedition', at: now + next.at * 1000, due: now + next.at * 1000, info: { dest: next.dest } });
+  }
+
   if (on('daily')) {
     // The next morning (dailyHour) when the daily reward or the Overnight Bonus is waiting.
     let t = nextAtHour(now + N().recentMinutes * 60 * 1000, N().dailyHour);
@@ -254,5 +263,5 @@ export function planNotifications(s: GameState, now: number): PlannedNotif[] {
   return plan;
 }
 
-/** Categories with a planner (Settings shows a toggle for each). 'expedition' joins once core/expeditions.ts exists. */
-export const NOTIF_LIVE: NotifType[] = NOTIF_TYPES.filter((t) => t !== 'expedition');
+/** Categories with a planner (Settings shows a toggle for each). */
+export const NOTIF_LIVE: NotifType[] = NOTIF_TYPES;

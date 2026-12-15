@@ -1,4 +1,5 @@
 import { BALANCE } from '../config/balance';
+import { crewTotal } from './crew';
 import { BUILDINGS } from '../config/buildings';
 import { RESOURCE_BY_ID } from '../config/resources';
 import { ROLE_BY_ID } from '../config/roles';
@@ -129,7 +130,7 @@ export function bottlenecks(state: GameState): Bottleneck[] {
     out.push({ id: 'stumps', text: roles ? 'Stumps waiting to be replanted: add a Planter?' : 'Stumps waiting to be replanted: hire a worker?', role: 'planter' });
   const idle = idleWorkers(state);
   if (idle > 0) out.push({ id: 'idle', text: `${idle} idle worker${idle > 1 ? 's' : ''} with nothing to do: give ${idle > 1 ? 'them' : 'it'} a busy role below` });
-  if (state.workers.length >= state.house.beds && state.house.beds < BALANCE.house.maxBeds) out.push({ id: 'noBed', text: 'Every bed is taken: add a Bed to hire more' });
+  if (crewTotal(state) >= state.house.beds && state.house.beds < BALANCE.house.maxBeds) out.push({ id: 'noBed', text: 'Every bed is taken: add a Bed to hire more' });
   return out;
 }
 
@@ -187,7 +188,7 @@ export function upgradeChange(state: GameState, def: UpgradeDef): UpgradeChange 
   const tree = mainTree(state);
   switch (e.type) {
     case 'addWorker':
-      return { what: 'Workers', cur: `${state.workers.length}`, next: `${state.workers.length + 1}` };
+      return { what: 'Workers', cur: `${crewTotal(state)}`, next: `${crewTotal(state) + 1}` };
     case 'addBed':
       return { what: 'Beds', cur: `${state.house.beds}`, next: `${state.house.beds + 1}` };
     case 'chopSpeed': {

@@ -1,3 +1,4 @@
+import { crewTotal } from '../core/crew';
 import { BALANCE } from './balance';
 import { BUILDINGS } from './buildings';
 import { GIANTS } from './giantTrees';
@@ -86,21 +87,21 @@ export const TASK_BY_ID: Record<string, TaskDef> = Object.fromEntries([...DAILY_
 export const MILESTONES: MilestoneDef[] = [
   { id: 'firstTree', name: 'Timber!', desc: 'Fell your first tree', size: 'small', target: 1, progress: fellCount, icon: 'icon_tree_pine' },
   { id: 'firstSale', name: 'Open for Business', desc: 'Sell your first item', size: 'small', target: 1, progress: (s) => s.stats.sold, icon: 'icon_coins' },
-  { id: 'hire1', name: 'First Hire', desc: 'Hire a worker', size: 'small', target: 1, progress: (s) => s.workers.length, icon: 'icon_worker' },
+  { id: 'hire1', name: 'First Hire', desc: 'Hire a worker', size: 'small', target: 1, progress: (s) => crewTotal(s), icon: 'icon_worker' },
   { id: 'firstSaw', name: 'Sawdust', desc: 'Build a saw in the Sawmill', size: 'small', target: 1, progress: (s) => stationsIn(s, 'sawmill').length, icon: 'icon_nav_sawmill' },
   { id: 'firstChair', name: 'Have a Seat', desc: 'Make your first chair', size: 'medium', target: 1, progress: (s) => (counter(s, 'made:chair') > 0 ? 1 : 0), icon: 'icon_chair', requires: madeFirstChair },
   { id: 'day3', name: 'Settling In', desc: 'Reach day 3', size: 'small', target: 3, progress: (s) => s.day.count, icon: 'icon_moon_clock' },
   { id: 'firstOrder', name: 'Neighbourly', desc: 'Deliver a Village order', size: 'medium', target: 1, progress: (s) => s.city.delivered, icon: 'icon_nav_city', requires: villageOpen },
   { id: 'sold100', name: 'Busy Truck', desc: 'Sell 100 items', size: 'small', target: 100, progress: (s) => s.stats.sold, icon: 'icon_coins' },
   { id: 'birds10', name: 'Bird Watcher', desc: 'Catch 10 birds', size: 'small', target: 10, progress: (s) => counter(s, 'birds'), icon: 'icon_bird' },
-  { id: 'workers5', name: 'Full Crew', desc: 'Hire 5 workers', size: 'medium', target: 5, progress: (s) => s.workers.length, icon: 'icon_worker' },
+  { id: 'workers5', name: 'Full Crew', desc: 'Hire 5 workers', size: 'medium', target: 5, progress: (s) => crewTotal(s), icon: 'icon_worker' },
   { id: 'earned5k', name: 'Nest Egg', desc: 'Earn 5,000 coins', size: 'medium', target: 5000, progress: (s) => s.stats.earned, icon: 'icon_coins' },
   { id: 'floor2', name: 'Moving Up', desc: 'Open workshop floor 2', size: 'medium', target: 2, progress: (s) => builtFloors(s, 'workshop'), icon: 'icon_nav_workshop', requires: madeFirstChair },
   { id: 'giantOak', name: 'Oak Feller', desc: `Fell the ${GIANTS[0].name}`, size: 'large', target: 1, progress: felled(GIANTS[0].id), icon: 'icon_giant', requires: madeFirstChair },
   { id: 'city3', name: 'Known in the Village', desc: 'Reach village level 3', size: 'medium', target: 3, progress: cityLevel, icon: 'icon_nav_city', requires: villageOpen },
   { id: 'orders25', name: 'Regular Supplier', desc: 'Deliver 25 Village orders', size: 'medium', target: 25, progress: (s) => s.city.delivered, icon: 'icon_nav_city', requires: villageOpen },
   { id: 'sold1000', name: 'Wholesaler', desc: 'Sell 1,000 items', size: 'medium', target: 1000, progress: (s) => s.stats.sold, icon: 'icon_coins' },
-  { id: 'workers10', name: 'Big Crew', desc: 'Hire 10 workers', size: 'large', target: 10, progress: (s) => s.workers.length, icon: 'icon_worker', requires: (s) => s.workers.length >= 5 },
+  { id: 'workers10', name: 'Big Crew', desc: 'Hire 10 workers', size: 'large', target: 10, progress: (s) => crewTotal(s), icon: 'icon_worker', requires: (s) => crewTotal(s) >= 5 },
   ...(workshopFloors >= 3
     ? [{ id: 'floor3', name: 'Top Floor', desc: 'Open workshop floor 3', size: 'large' as const, target: 3, progress: (s: GameState) => builtFloors(s, 'workshop'), icon: 'icon_nav_workshop', requires: (s: GameState) => builtFloors(s, 'workshop') >= 2 }]
     : []),

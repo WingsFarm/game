@@ -548,9 +548,9 @@ export const BALANCE = {
      * playing (~150 XP an hour of play), so level 2 comes around the end of the first day and each
      * level after takes `growth` times longer than the one before.
      */
-    levelXp: { base: 400, growth: 1.75 },
-    /** City level that unlocks the Map tab. */
-    mapUnlockLevel: 5,
+    levelXp: { base: 350, growth: 1.75 },
+    /** Village level that unlocks the Map tab (Expeditions), unless the first Giant Tree falls first (expeditions.unlockGiant). */
+    mapUnlockLevel: 2,
     /** Recipe unlocks that also need a City level (recipe id -> level). */
     recipeLevels: { table: 2, bench: 2, fence: 3, rockingChair: 3, roofKit: 4, bookshelf: 4, dresser: 5, cabinet: 5, picnicTable: 6 } as Record<string, number>,
     /** Guaranteed first order once the first chair is made (tutorial). No deadline. */
@@ -613,6 +613,55 @@ export const BALANCE = {
     bushTime: { cost: 150, costScale: 1.8, maxLevel: 3, perLevel: 1 },
     bushCoins: { cost: 120, costScale: 1.7, maxLevel: 10, perLevel: 0.2 },
     bushBloom: { cost: 200, costScale: 1.9, maxLevel: 5, perLevel: 0.1 },
+  },
+  /**
+   * Expeditions (config/expeditions.ts, core/expeditions.ts). The Map tab unlocks at Village level
+   * city.mapUnlockLevel OR when the Giant Tree `unlockGiant` falls, whichever comes first.
+   */
+  expeditions: {
+    unlockGiant: 'oak',
+    /** Expeditions out at once before the Second Camp upgrade. */
+    baseSlots: 1,
+    /** Most workers on one trip. */
+    maxWorkers: 5,
+    /**
+     * Coins per worker-hour = the worker's value to the town at send time (an equal share of the hourly
+     * income, or what the town loses without them if more) x the destination's coinRate, but never less than this many coins an hour (a crew that makes little still earns).
+     */
+    minCoinsPerWorkerHour: 40,
+    /** The worker share counts at least this many workers (one worker alone doesn't carry the whole chain). */
+    shareFloor: 3,
+    /** A worker the town loses a lot without is paid up to this many equal shares. */
+    maxShare: 1.5,
+    /** Every destination's coinRate x this (tuned with playtest vs playtest --no-trips). */
+    coinMult: 1,
+    /** Log loot x this per Expedition Level above 1 (keeps log drops useful later). */
+    logsPerLevel: 0.15,
+    /** XP to go from level L to L+1 = base x growth^(L-1). */
+    levelXp: { base: 20, growth: 1.6 },
+    /** Scraps for a rare sapling no plot can use (every tree already grown). */
+    spareSaplingScraps: 3,
+    /** Layout px a second a crew walks off (and back onto) the Base street, at the start and end of its trip. */
+    streetSpeed: 22,
+    upgrades: {
+      slots: { cost: 60, costScale: 3, maxLevel: 2, perLevel: 1 },
+      speed: { cost: 3000, costScale: 6, maxLevel: 5, perLevel: 0.06, costs: [3000, 25000, 200000, 1500000, 10000000] },
+      loot: { cost: 5000, costScale: 6, maxLevel: 5, perLevel: 0.15, costs: [5000, 40000, 300000, 2500000, 15000000] },
+      xp: { cost: 25, costScale: 2.5, maxLevel: 4, perLevel: 0.2 },
+    } as Record<'slots' | 'speed' | 'loot' | 'xp', { cost: number; costScale: number; maxLevel: number; perLevel: number; costs?: number[] }>,
+  },
+  /** Collection Book (config/collection.ts, core/collection.ts). */
+  collection: {
+    /** Per page: diamonds per new entry; diamonds and permanent bonus (a fraction) for the complete page. */
+    pages: {
+      furniture: { discovery: 1, diamonds: 25, bonus: 0.03 },
+      trees: { discovery: 2, diamonds: 15, bonus: 0.03 },
+      outfits: { discovery: 0, diamonds: 30, bonus: 0 },
+      finds: { discovery: 1, diamonds: 30, bonus: 0.05 },
+      giants: { discovery: 3, diamonds: 20, bonus: 0.05 },
+    },
+    /** Scraps per new outfit, by rarity. */
+    outfitScraps: { common: 2, rare: 5, epic: 10, legendary: 20 },
   },
   /** Today's market (core/market.ts, config/market.ts): new prices each local day. */
   market: {

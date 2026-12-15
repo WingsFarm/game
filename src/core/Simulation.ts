@@ -14,6 +14,7 @@ import { updateGoals } from './goals';
 import { autoCollectLogs } from './systems/logistics';
 import { GameState } from './types';
 import { updateTutorialWork } from './tutorial';
+import { updateExpeditions } from './expeditions';
 
 /** One step of game logic. Used by the live fixed-timestep loop, offline catch-up and the dev bot. */
 export function stepWorld(state: GameState, dt: number) {
@@ -29,6 +30,7 @@ export function stepWorld(state: GameState, dt: number) {
   updateBoost(state, dt);
   updateCity(state, dt);
   updateBigOrder(state, dt);
+  updateExpeditions(state, dt);
   updateGoals(state);
   updateLimits(state);
 }

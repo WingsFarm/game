@@ -7,6 +7,8 @@
  *   <out>/data/summary.json          aggregates (analyze.ts), also used by charts.html / REPORT.md
  *   <out>/charts.html                self-contained charts
  *
+ * --no-trips: the bots never send expeditions (a baseline for what expeditions are worth).
+ *
  * --override file.json: balance overrides in the admin panel's import format (flat "a.b.0": n or nested
  * like balance.ts), applied to every run through src/admin/overrides.ts importOverrides. To try a
  * proposal: --override proposal.json --out <somewhere else>.
@@ -62,6 +64,7 @@ async function main() {
   const out = arg('out', join('reports', `playtest-${today()}`));
   const override = applyOverride(arg('override', '') || undefined);
   mkdirSync(join(out, 'data'), { recursive: true });
+  if (process.argv.includes('--no-trips')) process.env.PLAYTEST_NO_TRIPS = '1'; // inherited by the workers
 
   // Longest runs first (active / diamond play the most), so the pool ends together.
   const queue: { persona: PersonaId; run: number; days: number }[] = [];
@@ -106,6 +109,16 @@ async function main() {
   (summary as { failures?: unknown[] }).failures = failures;
   writeFileSync(join(out, 'data', 'summary.json'), JSON.stringify(summary, null, 1));
   writeFileSync(join(out, 'charts.html'), chartsHtml(summary));
+  // Expeditions, per persona: when the Map opened and what trips bring in a day (medians).
+  type Med = { median: number | null };
+  type Exp = { unlocked: { reached: number; wall: Med; active: Med } } & Record<'tripsPerDay' | 'coinsPerDay' | 'logValuePerDay' | 'diamondsPerDay' | 'gearPerDay' | 'itemsPerDay' | 'shareOfEarned' | 'level' | 'collection', Med>;
+  const f = (x: Med, d = 1) => (x.median === null ? '-' : x.median.toFixed(d));
+  console.log('\nExpeditions (median per run; rewards per day since the unlock)');
+  for (const [p, v] of Object.entries(summary.personas)) {
+    const e = (v as { expeditions: Exp }).expeditions;
+    const at = e.unlocked.wall.median === null ? 'never' : `${(e.unlocked.wall.median / 3600).toFixed(1)} h (${(e.unlocked.active.median! / 60).toFixed(0)} min played), ${Math.round(e.unlocked.reached * 100)}% of runs`;
+    console.log(`  ${p.padEnd(8)} Map at ${at}\n           per day: ${f(e.tripsPerDay)} trips, ${f(e.coinsPerDay, 0)} coins, ${f(e.logValuePerDay, 0)} in logs, ${f(e.diamondsPerDay)} diamonds, ${f(e.gearPerDay)} outfits, ${f(e.itemsPerDay)} finds | ${((e.shareOfEarned.median ?? 0) * 100).toFixed(1)}% of all coins | Exp. Lv ${f(e.level, 0)}, collection ${f(e.collection, 0)}/12`);
+  }
   console.log(`done in ${Math.round((Date.now() - t0) / 1000)} s; ${failures.length} failed runs. Summary: ${join(out, 'data', 'summary.json')}`);
 }
 

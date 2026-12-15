@@ -29,7 +29,12 @@ export const xpToNext = (level: number) => Math.round(C.levelXp.base * Math.pow(
 /** 0..1 toward the next City level. */
 export const cityProgress = (state: GameState) => Math.min(1, state.city.xp / xpToNext(state.city.level));
 
-export const mapUnlocked = (state: GameState) => state.city.level >= C.mapUnlockLevel;
+/**
+ * The Map tab (Expeditions) is open: Village level BALANCE.city.mapUnlockLevel, or the Giant Tree
+ * BALANCE.expeditions.unlockGiant felled (this run or, after a prestige, any earlier one).
+ */
+export const mapUnlocked = (state: GameState) =>
+  state.city.level >= C.mapUnlockLevel || state.giant.felled.includes(BALANCE.expeditions.unlockGiant) || (state.meta.giantsFelled ?? 0) > 0;
 
 export function addXp(state: GameState, xp: number) {
   const city = state.city;

@@ -30,7 +30,7 @@ const SECTION_TAB: Record<string, Tab> = {
   cart: 'Cart', truck: 'Cart',
   worker: 'Workers', specialistBonus: 'Workers', taskWeights: 'Workers', house: 'Workers', gear: 'Workers',
   storage: 'Buildings', trayBatches: 'Buildings', trayUrgency: 'Buildings', dockCapacity: 'Buildings', stations: 'Buildings', recipes: 'Buildings', products: 'Buildings',
-  city: 'Village', missions: 'Village', market: 'Village', bigOrder: 'Village',
+  city: 'Village', missions: 'Village', market: 'Village', bigOrder: 'Village', collection: 'Shop',
   birds: 'Bird', bush: 'Bush', giant: 'Giant Trees', offline: 'Offline',
   shop: 'Shop', diamonds: 'Shop', gifts: 'Shop',
 };

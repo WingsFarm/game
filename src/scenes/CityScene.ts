@@ -505,23 +505,3 @@ export class CityScene extends ScreenScene {
     this.refreshBtn.setVisible(running);
   }
 }
-
-/** Placeholder Map screen (unlocks at City level BALANCE.city.mapUnlockLevel). */
-export class RegionScene extends ScreenScene {
-  constructor() {
-    super('region');
-  }
-
-  protected build() {
-    this.worldH = SCREEN.view.h;
-    this.add.rectangle(0, 0, W, SCREEN.view.h, 0x7fae6a).setOrigin(0, 0);
-    createText(this, W / 2, SCREEN.view.h / 2 - 10, 'The region map is coming soon', '#21101b').setOrigin(0.5, 0.5);
-    createText(this, W / 2, SCREEN.view.h / 2 + 8, `(unlocked at village level ${BALANCE.city.mapUnlockLevel})`, '#21101b', 8).setOrigin(0.5, 0.5);
-  }
-
-  protected refresh() {}
-
-  protected workerSpot(_w: WorkerState): WorkerSpot | null {
-    return null;
-  }
-}

@@ -21,6 +21,8 @@
 import { createInitialState } from '../../src/core/GameState';
 import { stepWorld } from '../../src/core/Simulation';
 import { applyOfflineProgress } from '../../src/core/offline';
+import { crewTotal } from '../../src/core/crew';
+import { BotOptions, buyExpeditionUpgrades, openTrips, sendBeforeLeaving, sendGuided, TripLog, watchMap } from './expeditionBot';
 import { tapPlot } from '../../src/core/actions';
 import { buyStationUpgrade, buyUpgrade, canBuy, getCost, hasRoom, isMaxed, isVisible, stationUpgradeCost, stationMaxed } from '../../src/core/systems/upgradeSystem';
 import { currentRecipe, setRecipe } from '../../src/core/systems/stationSystem';
@@ -31,6 +33,8 @@ import { canDeliver, deliverOrder } from '../../src/core/city';
 import { bigNeeds, bigProgress, deliverBig } from '../../src/core/bigOrder';
 import { focusRate, refreshDaily } from '../../src/core/daily';
 import { onGameEvent } from '../../src/core/events';
+import { claimPage, foundCount, needed, updateCollection } from '../../src/core/collection';
+import { PAGES } from '../../src/config/collection';
 import { marketMult } from '../../src/core/market';
 import { currentGiant, giantPlayable, tapGiant } from '../../src/core/giant';
 import { changeRole } from '../../src/core/GameState';
@@ -303,6 +307,8 @@ function sellFullShelves(s: GameState) {
 
 /** New day: market prices, Big Order. */
 const newDay = (s: GameState) => {
+  updateCollection(s);
+  for (const p of PAGES) claimPage(s, p.id);
   if (NO_DAILY) return;
   refreshDaily(s, T0 + clock * 1000);
   if (process.argv.includes('--no-big')) delete s.city.big;
@@ -376,7 +382,19 @@ function manage(s: GameState) {
 const earnedLog: number[] = [];
 let lastLevel = 1;
 let lastGiant = 0;
+/** Expeditions: half the crew goes out at the end of every session (--no-trips: never). */
+const TRIPS: BotOptions | null = process.argv.includes('--no-trips') ? null : { crewShare: 0.5, spendsDiamonds: true, coinShare: 0.25 };
+const trips: TripLog[] = [];
+function expeditions(s: GameState) {
+  if (watchMap(s)) log('unlocked the Map');
+  if (!TRIPS) return;
+  trips.push(...openTrips(s, clock));
+  sendGuided(s);
+  for (const u of buyExpeditionUpgrades(s, TRIPS)) log(`bought ${u.id} (${u.currency})`, u.cost);
+}
+
 function watch(s: GameState) {
+  expeditions(s);
   if (s.city.level > lastLevel) {
     lastLevel = s.city.level;
     log(`Village level ${s.city.level}`);
@@ -453,10 +471,11 @@ for (let day = 0; day < DAYS; day++) {
     playSession(s, day === 0 && i === 0 ? FIRST_SESSION : minutes);
     for (const r of Object.keys(s.reserve)) delete s.reserve[r];
     setOfflineLayout(s);
+    if (TRIPS) sendBeforeLeaving(s, ((SESSIONS[i + 1]?.[0] ?? 24 + SESSIONS[0][0]) - hour) * H - (day === 0 && i === 0 ? FIRST_SESSION : minutes) * 60, TRIPS);
     lastEnd = clock;
   });
   // Close the day at midnight (offline until then counts toward the next session's gap).
-  daily.push({ day: day + 1, earned: s.stats.earned - earnedDayStart, offline: offlineEarned - offlineDayStart, coins: s.coins, workers: s.workers.length, plots: s.plots.length, level: s.city.level });
+  daily.push({ day: day + 1, earned: s.stats.earned - earnedDayStart, offline: offlineEarned - offlineDayStart, coins: s.coins, workers: crewTotal(s), plots: s.plots.length, level: s.city.level });
   earnedDayStart = s.stats.earned;
   if (process.argv.includes('--orders')) console.log(`day ${day + 1} orders: delivered ${s.city.delivered}, board ${s.city.orders.map((o) => `${o.template}[${o.items.map((i) => `${i.res} ${Math.floor(stockOf(s, i.res))}/${i.qty}`).join(', ')}] ${Math.round(o.left)}s`).join(' | ')}`);
   if (process.argv.includes('--sold')) {
@@ -496,9 +515,16 @@ if (JSON_OUT) {
   console.log('\nPer day: earned, coins at midnight, workers, plots, Village level');
   for (const d of daily) console.log(`  day ${d.day}: earned ${formatNum(d.earned).padStart(6)} (offline ${formatNum(d.offline).padStart(6)})  bank ${formatNum(d.coins).padStart(6)}  workers ${d.workers}  plots ${d.plots}  village ${d.level}`);
   console.log(`  orders delivered ${s.city.delivered}`);
+  console.log(`  Collection Book: ${PAGES.map((p) => `${p.id} ${foundCount(s, p)}/${needed(p).length}`).join(', ')}`);
   if (!NO_DAILY) {
     console.log(`  Big Orders: posted ${big.posted}, filled ${big.completed} (avg ${(big.hours / Math.max(1, big.completed)).toFixed(1)}h), expired ${big.expired}${big.missed.length ? ` (${big.missed.join(', ')})` : ''}${s.city.big ? `, open at ${Math.round(bigProgress(s.city.big) * 100)}%` : ''}; paid ${formatNum(big.coins)} coins, ${big.xp} rep, ${big.diamonds} diamonds, ${big.gear} rare items`);
     console.log(`  sold in demand: ${Object.entries(big.demand).map(([k, v]) => `${k} ${v}`).join(', ') || '-'}`);
+  }
+  console.log('\nExpeditions per day: trips, coins + logs, diamonds, outfits, finds');
+  for (let d = 0; d < DAYS; d++) {
+    const ts = trips.filter((t) => Math.floor(t.t / 86400) === d);
+    const of = (f: (t: TripLog) => number) => ts.reduce((a, t) => a + f(t), 0);
+    console.log(`  day ${d + 1}: ${ts.length} trips (${ts.map((t) => `${t.dest}x${t.workers}`).join(' ')})  ${formatNum(of((t) => t.coins))} + ${formatNum(of((t) => t.logValue))}  ${of((t) => t.diamonds)} diamonds  ${of((t) => t.gear.length)} outfits  ${of((t) => t.items)} finds  Exp. Lv ${ts.at(-1)?.level ?? '-'}`);
   }
   console.log(`  best product now: ${bestProduct(s)}; stations ${s.stations.map((x) => `${x.type}:${x.recipe ?? '-'}`).join(' ')}; giant ${currentGiant(s).id} ${Math.round(s.giant.hp)} hp left`);
 }

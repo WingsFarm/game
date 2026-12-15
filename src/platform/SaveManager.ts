@@ -9,6 +9,7 @@ import { costAt } from '../core/systems/upgradeSystem';
 import { applyRoles, createInitialState, ECON_VERSION, newLook, SAVE_VERSION } from '../core/GameState';
 import { GameState, Phase } from '../core/types';
 import { addStock } from '../core/storage';
+import { crewTotal } from '../core/crew';
 import { StorageAdapter } from './StorageAdapter';
 
 const SAVE_KEY = 'idle-gatherer-save';
@@ -103,6 +104,8 @@ function migrate(saved: Partial<GameState>): GameState {
     reserve: { ...saved.reserve },
     autoSell: { ...saved.autoSell },
     tutorial: { ...fresh.tutorial, ...saved.tutorial },
+    // Expeditions out or back (their crews are off state.workers while away).
+    ...(saved.expeditions ? { expeditions: { runs: Array.isArray(saved.expeditions.runs) ? saved.expeditions.runs : [], nextId: saved.expeditions.nextId ?? 1 } } : {}),
     // Bonus Bush timers / frenzy (a reload must not roll a fresh, short first interval).
     ...(saved.bush ? { bush: { ...saved.bush } } : {}),
   };
@@ -169,7 +172,7 @@ function migrate(saved: Partial<GameState>): GameState {
   if (typeof free !== 'number') state.meta.gifts.free = free && typeof free === 'object' ? Object.values(free as Record<string, number>).reduce((a, b) => a + (b || 0), 0) : 0;
   state.meta.scraps = Number(state.meta.scraps) || 0;
   // Beds (house update): every existing worker keeps a bed.
-  state.house.beds = Math.max(state.house.beds, state.workers.length);
+  state.house.beds = Math.max(state.house.beds, crewTotal(state));
   return state;
 }
 
