@@ -202,7 +202,8 @@ export class BushFrenzy {
     // Elsewhere: point the player to it.
     // Only over the worlds and buildings (Shop / Tasks have their own header there).
     const away = !!b.at && !b.frenzy && b.at !== screen && !blocked && (WORLDS.includes(screen) || BUILDING_ORDER.includes(screen));
-    this.chip.setVisible(away);
+    // On Base the Big Order card takes the usual spot: one row lower.
+    this.chip.setVisible(away).setY(SCREEN.topBarH + (screen === 'map' && state.city.big ? 84 : 44));
     if (away) this.chipText.setText(`Golden bush in ${b.at === 'map' ? 'Base' : WORLD_LABELS[b.at!]}! ${Math.ceil(b.left)}s`);
   }
 

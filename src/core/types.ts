@@ -330,6 +330,39 @@ export interface CityState {
   delivered: number;
   /** Seconds played this run (stretch orders wait for the first hour). Absent in older saves. */
   played?: number;
+  /** Today's market prices (core/market.ts). Absent until the tutorial is done. */
+  market?: MarketState;
+  /** The running Big Order (core/bigOrder.ts), the local day the last one was posted, and its template. */
+  big?: BigOrderState;
+  bigDay?: string;
+  bigLast?: string;
+}
+
+/** One local day's market: sell price multipliers by product. */
+export interface MarketState {
+  day: string;
+  demand: { res: string; mult: number }[];
+  over: { res: string; mult: number } | null;
+  /** In-demand units sold and not reported yet (analytics), and when the last report went out (ms). */
+  sold: Record<string, number>;
+  sentAt: number;
+}
+
+export interface BigOrderState {
+  /** Template id (config/bigOrders.ts). */
+  template: string;
+  title: string;
+  items: { res: string; qty: number; got: number }[];
+  reward: number;
+  xp: number;
+  /** Diamonds, or a rare clothing item (gear id). */
+  diamonds?: number;
+  gear?: string;
+  /** Seconds to fill it, and left (real time, also while the game is closed). */
+  window: number;
+  left: number;
+  /** First delivery made: it collects finished goods by itself. */
+  started: boolean;
 }
 
 /** Tutorial: waitChair -> openCity -> deliver -> explain -> done (core/city.ts). */

@@ -6,6 +6,7 @@ import { PRODUCTS } from '../config/products';
 import { RecipeDef } from '../config/recipes';
 import { RESOURCE_BY_ID, RESOURCES, ResourceKind } from '../config/resources';
 import { TREES } from '../config/trees';
+import { addToBig, bigNeeds, heldForOrders, tickBig } from './bigOrder';
 import { updateBoost } from './birds';
 import { updateCity } from './city';
 import { count } from './counters';
@@ -13,9 +14,10 @@ import { emitGameEvent } from './events';
 import { gearMult } from './gear';
 import { crewDps, damageGiant, giantPlayable } from './giant';
 import { updateGoals } from './goals';
+import { inDemand, noteDemandSold, refreshMarket } from './market';
 import { dateKey } from './meta';
 import { critAverage, critChance, offlineEfficiency, offlineMaxSeconds, overnightBonusShare } from './modifiers';
-import { sellPrice } from './prices';
+import { normalPrice, sellPrice } from './prices';
 import { cartCapacity, cartLoadTime, chopMult, growthMult, roleMult, stationSpeed, truckLoad, workerSpeed } from './stats';
 import { kindCap, kindOf } from './storage';
 import { mapDoorX } from './street';
@@ -24,7 +26,7 @@ import { updateWeather } from './systems/weatherSystem';
 import { currentRecipe } from './systems/stationSystem';
 import { allowedTasks } from './systems/taskSystem';
 import { plannedTree } from './systems/treeSystem';
-import { autoSellable } from './systems/truckSystem';
+import { autoSellable, truckTakes } from './systems/truckSystem';
 import { GameState } from './types';
 
 /**
@@ -153,7 +155,8 @@ export function offlineRates(state: GameState): OfflineRates {
   const stations: StationRate[] = [];
   for (const st of state.stations) {
     if (st.off) continue;
-    const recipe = currentRecipe(state, st);
+    // What it's set to: a batch still in progress (perhaps of the recipe before) doesn't last the absence.
+    const recipe = currentRecipe(state, st.job ? { ...st, job: null } : st);
     if (!recipe) continue;
     const time = recipe.time / stationSpeed(state, st);
     // A worker re-picks a task after each batch: often the same station, sometimes after a walk.
@@ -274,10 +277,20 @@ export interface OfflineLedger {
   overflow: Bag;
   truckCoins: number;
   overflowCoins: number;
+  /** Night sales in coins per item (prices can change at midnight). */
+  overflowBy: Bag;
+  /** Taken by the started Big Order (core/bigOrder.ts). */
+  order: Bag;
+  /** Sold while in demand (analytics). */
+  demandSold: Bag;
+  /** Seconds run so far. */
+  time: number;
   giantDamage: number;
 }
 
-const emptyLedger = (): OfflineLedger => ({ produced: {}, consumed: {}, truck: {}, overflow: {}, truckCoins: 0, overflowCoins: 0, giantDamage: 0 });
+export const emptyLedger = (): OfflineLedger => ({
+  produced: {}, consumed: {}, truck: {}, overflow: {}, truckCoins: 0, overflowCoins: 0, overflowBy: {}, order: {}, demandSold: {}, time: 0, giantDamage: 0,
+});
 
 /** Batches per station id (for one chunk). */
 type Plan = Map<string, number>;
@@ -393,13 +406,24 @@ export function runChunk(state: GameState, rates: OfflineRates, pool: Bag, dt: n
   for (const [res, n] of Object.entries(consumed)) add(ledger.consumed, res, n);
   if (opts.estimate) return;
 
+  // The started Big Order takes what it needs first, while its window lasts.
+  const big = state.city.big?.started && ledger.time < state.city.big.left ? state.city.big : null;
+  ledger.time += dt;
+  const bigLeft = (res: string) => (big ? bigNeeds(big, res) - (ledger.order[res] ?? 0) : 0);
+  for (const { res } of big?.items ?? []) {
+    const n = Math.min(bigLeft(res), Math.floor((pool[res] ?? 0) + 1e-9) - heldForOrders(state, res));
+    if (n <= 0) continue;
+    pool[res] -= n;
+    add(ledger.order, res, n);
+  }
+
   // Truck: auto-sell items go as they would online, trip by trip (furniture load + bulk load).
   const trips = dt / BALANCE.truck.interval;
   let room = truckLoad(state) * trips;
   for (const p of PRODUCTS) {
     if (room <= 0) break;
     const n = Math.min(room, Math.max(0, pool[p.id] ?? 0));
-    if (n <= 0 || !autoSellable(state, p.id)) continue;
+    if (n <= 0 || bigLeft(p.id) > 0 || !truckTakes(state, p.id)) continue;
     sellUnits(state, pool, ledger, p.id, n, 'truck');
     room -= n;
   }
@@ -438,12 +462,15 @@ const kindTotal = (pool: Bag, kind: ResourceKind) => RESOURCES.reduce((n, r) => 
 function sellUnits(state: GameState, pool: Bag, ledger: OfflineLedger, res: string, n: number, how: 'truck' | 'overflow') {
   if (n <= 0) return;
   pool[res] = (pool[res] ?? 0) - n;
+  if (inDemand(state, res)) add(ledger.demandSold, res, n);
   if (how === 'truck') {
     add(ledger.truck, res, n);
     ledger.truckCoins += n * sellPrice(state, res);
   } else {
     add(ledger.overflow, res, n);
-    ledger.overflowCoins += n * sellPrice(state, res) * offlineEfficiency(state);
+    const coins = n * sellPrice(state, res) * offlineEfficiency(state);
+    ledger.overflowCoins += coins;
+    add(ledger.overflowBy, res, coins);
   }
 }
 
@@ -455,7 +482,7 @@ export function chainIncomePerSecond(state: GameState, rates = offlineRates(stat
   let coins = 0;
   for (const [res, n] of Object.entries(ledger.produced)) {
     const net = n - (ledger.consumed[res] ?? 0);
-    if (net > 0) coins += net * sellPrice(state, res);
+    if (net > 0) coins += net * normalPrice(state, res);
   }
   return coins / seconds;
 }
@@ -491,6 +518,8 @@ export interface OfflineReport {
   sold: number;
   /** Damage the crew dealt to Giant Trees while away (0 if none). */
   giantDamage: number;
+  /** The Big Order that was running: units it took, and whether it was filled (paid on top of `coins`) or ran out. */
+  bigOrder: { title: string; units: number; result: 'open' | 'done' | 'expired' } | null;
   /** The rewarded ad doubled the coins. */
   doubled?: boolean;
 }
@@ -501,8 +530,9 @@ export const awaySeconds = (savedAt: number, now: number) => (Number.isFinite(sa
 /**
  * Fast-forward `seconds` of production (already capped) on the state: chunks of BALANCE.offline.chunk.
  * Updates stock, coins, stats, counters and the Giant; returns the ledger.
+ * `from` (ms) = when the absence began: market prices change at each midnight passed (omitted: they hold).
  */
-export function simulateOffline(state: GameState, seconds: number): OfflineLedger {
+export function simulateOffline(state: GameState, seconds: number, from?: number): OfflineLedger {
   const ledger = emptyLedger();
   const rates = offlineRates(state);
   const pool: Bag = { ...state.stock };
@@ -510,7 +540,12 @@ export function simulateOffline(state: GameState, seconds: number): OfflineLedge
   const chunk = BALANCE.offline.chunk;
   for (let t = 0; t < seconds; t += chunk) {
     const dt = Math.min(chunk, seconds - t);
+    const day = from === undefined ? undefined : dateKey(new Date(from + t * 1000));
+    if (day && day !== state.city.market?.day) refreshMarket(state, day, from! + t * 1000);
     runChunk(state, rates, pool, dt, ledger);
+    // Booked under the day it was sold on.
+    for (const [res, n] of Object.entries(ledger.demandSold)) noteDemandSold(state, res, n);
+    ledger.demandSold = {};
     // Giant Tree: the crew's damage; a giant that falls is replaced by the next (rates follow it).
     if (state.giant.boost > 0) state.giant.boost = Math.max(0, state.giant.boost - dt);
     if (giantPlayable(state)) {
@@ -555,7 +590,10 @@ export function overnightDue(state: GameState, away: number, today: string): boo
  * Returns null when the absence is too short to bother.
  */
 export function applyOfflineProgress(state: GameState, away: number, now = Date.now()): OfflineReport | null {
-  if (!(away >= BALANCE.offline.minSeconds)) return null;
+  if (!(away >= BALANCE.offline.minSeconds)) {
+    tickBig(state, away);
+    return null;
+  }
   const maxSeconds = offlineMaxSeconds(state);
   const seconds = Math.min(away, maxSeconds);
   const today = dateKey(new Date(now));
@@ -564,7 +602,13 @@ export function applyOfflineProgress(state: GameState, away: number, now = Date.
   const bonusCoins = bonusShare > 0 ? Math.round(estimatedDailyIncome(state) * bonusShare) : 0;
   const stock0 = { ...state.stock };
 
-  const ledger = simulateOffline(state, seconds);
+  const ledger = simulateOffline(state, seconds, now - away * 1000);
+  refreshMarket(state, today, now);
+  // The Big Order: what it collected, then its clock (real time, past the offline cap too).
+  const big = state.city.big;
+  const bigUnits = addToBig(state, ledger.order);
+  const bigDone = !!big && !state.city.big;
+  tickBig(state, away);
 
   // World clocks: days pass, weather moves on, orders age, a sales boost runs out.
   const D = BALANCE.day;
@@ -606,7 +650,7 @@ export function applyOfflineProgress(state: GameState, away: number, now = Date.
   }
   const overflowItems: OfflineReport['overflow']['items'] = {};
   const eff = offlineEfficiency(state);
-  for (const [res, n] of Object.entries(ledger.overflow)) overflowItems[res] = { units: n, coins: n * sellPrice(state, res) * eff };
+  for (const [res, n] of Object.entries(ledger.overflow)) overflowItems[res] = { units: n, coins: ledger.overflowBy[res] ?? 0 };
   if (ledger.giantDamage > 0) emitGameEvent('giant_damage_session', { damage: Math.round(ledger.giantDamage), source: 'offline' });
   emitGameEvent('offline_progress', { seconds: Math.round(seconds), coins: truckCoins + overflowCoins + bonusCoins, capped: away > maxSeconds ? 1 : 0 });
   return {
@@ -623,6 +667,7 @@ export function applyOfflineProgress(state: GameState, away: number, now = Date.
     coins: truckCoins + overflowCoins + bonusCoins,
     sold,
     giantDamage: ledger.giantDamage,
+    bigOrder: big ? { title: big.title, units: bigUnits, result: bigDone ? 'done' : state.city.big ? 'open' : 'expired' } : null,
   };
 }
 

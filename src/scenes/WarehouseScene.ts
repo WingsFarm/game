@@ -9,11 +9,15 @@ import { SCREEN } from '../config/screens';
 import { formatClock, kindCap, kindStock, stockOf, StockSampler, storedResources, timeToFull } from '../core/storage';
 import { autoSellOn, sellPrice, setAutoSell } from '../core/prices';
 import { truckProgress } from '../core/systems/truckSystem';
+import { MARKET_KINDS } from '../config/market';
+import { bigWants } from '../core/bigOrder';
+import { marketMult, multText } from '../core/market';
 import { Phase, WorkerState } from '../core/types';
 import { createText, UIText } from '../render/text';
 import { onTap } from '../render/ui/input';
 import { icon, nine, PAPER_TEXT, resizeNine, useArt, useProps } from '../render/ui/skin';
 import { buildingSky, gableRoof, propImage, propTile } from '../render/views/BuildingShell';
+import { MarketPrices } from '../render/views/DailyCards';
 import { ProgressBar } from '../render/views/ProgressBar';
 import { WorkerSpot } from '../render/views/WorkerView';
 import { BUILDING_LOOK, COLORS, INTERIOR_COLORS, KIND_ICONS, RESOURCE_ICONS, TRUCK_LOOK, WAREHOUSE_ART } from '../render/visuals';
@@ -61,6 +65,7 @@ export class WarehouseScene extends ScreenScene {
   private truckStatus!: UIText;
   private truckBar!: ProgressBar;
   private truckBarY = 0;
+  private marketPrices!: MarketPrices;
   private eta!: UIText;
   /** Paper chip behind the status line so it reads over sky and wall alike. */
   private etaBg?: Phaser.GameObjects.NineSlice;
@@ -265,7 +270,14 @@ export class WarehouseScene extends ScreenScene {
     this.truckBar = new ProgressBar(this, boardW - 28, 3, 'work');
     this.truckBarY = boardY + 6;
     this.truckBar.update(cx, this.truckBarY, 0, true, 4);
-    createText(this, WAREHOUSE.dropX + 60, bayTop + 14, 'Drop-off', COLORS.muted, 8).setOrigin(0.5, 0).setDepth(2);
+    // Today's market on a board over the drop-off.
+    const mw = 156;
+    const mx = SCREEN.width - INTERIOR.margin - 12 - mw;
+    if (useArt(this)) nine(this, mx, bayTop + 10, mw, 34, 'ui_slot').setDepth(3);
+    else this.add.rectangle(mx, bayTop + 10, mw, 34, 0xf3e2bd).setOrigin(0, 0).setDepth(3);
+    createText(this, mx + mw / 2, bayTop + 18, "Today's market", PAPER_TEXT.title, 8).setOrigin(0.5, 0.5).setDepth(4);
+    this.marketPrices = new MarketPrices(this, mx + 8, bayTop + 33, 4);
+    createText(this, WAREHOUSE.dropX + 60, bayTop + 50, 'Drop-off', COLORS.muted, 8).setOrigin(0.5, 0).setDepth(2);
   }
 
   // --- Tooltips ----------------------------------------------------------------------------------
@@ -303,6 +315,9 @@ export class WarehouseScene extends ScreenScene {
     const lines = [res.name, `${n} here  ${trend}`, `${label}: ${total} / ${cap} shared`];
     const price = sellPrice(state, res.id);
     lines.push(`Truck pays ${formatNum(price, 1)}c each`);
+    const mult = marketMult(state, res.id);
+    if (mult !== 1) lines.push(`${MARKET_KINDS[mult > 1 ? 'demand' : 'over'].label} today: ${multText(mult)}`);
+    if (bigWants(state, res.id)) lines.push('Goes to the Big Order first');
     if (state.reserve[res.id]) lines.push('Kept for a Village order');
     else lines.push(autoSellOn(state, res.id) ? 'Auto-sell ON (tap: keep)' : 'Kept (tap: auto-sell)');
     this.time.delayedCall(0, () => this.showTooltip(lines, x, y));
@@ -333,11 +348,14 @@ export class WarehouseScene extends ScreenScene {
       c.count.setText(`${n} / ${cap}`).setColor(full ? TEXT_FULL : PAPER_TEXT.title);
       c.bar.update(c.x + 84 + (c.w - 94) / 2, c.y + 1 + TAG_H / 2, n / cap, true, 4, n >= cap * 0.9 ? 'warn' : 'grow');
       for (const chip of c.chips) {
-        chip.text.setText(String(stockOf(state, chip.res.id)));
+        const mult = marketMult(state, chip.res.id);
+        chip.text.setText(String(stockOf(state, chip.res.id))).setColor(mult > 1 ? MARKET_KINDS.demand.paper : mult < 1 ? MARKET_KINDS.over.paper : PAPER_TEXT.title);
         // Padlock: the truck leaves it (auto-sell off, or held for a Village order).
         (chip.lock as unknown as Phaser.GameObjects.Components.Visible | null)?.setVisible(!!state.reserve[chip.res.id] || !autoSellOn(state, chip.res.id));
       }
     }
+
+    this.marketPrices.update(state);
 
     // Pinned to the top-left of the view while the hall scrolls.
     const viewTop = Math.round(this.cameras.main.worldView.y);

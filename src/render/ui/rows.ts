@@ -11,6 +11,8 @@ import { currentRecipe } from '../../core/systems/stationSystem';
 import { sellableNow } from '../../core/systems/truckSystem';
 import { anchor } from '../anchors';
 import { autoSellOn, basePrice, isFurniture, sellPrice } from '../../core/prices';
+import { MARKET_KINDS } from '../../config/market';
+import { marketMult, multText } from '../../core/market';
 import { stockOf } from '../../core/storage';
 import { isRecipeLocked, isTreeLocked, recipeCityLevel, recipeInputsMissing, recipeNeedsCity, recipeUnlock, treeUnlock } from '../../core/unlocks';
 import { plannedTree } from '../../core/systems/treeSystem';
@@ -480,8 +482,12 @@ export function truckSellRow(scene: Phaser.Scene, y: number, w: number, res: str
       sellBtn.setEnabled(sellableNow(state, res) > 0);
       have.setX(textX + name.width + 6).setText(`x${Math.floor(stockOf(state, res))}`);
       const held = state.reserve[res];
+      const mult = marketMult(state, res);
+      const kind = mult > 1 ? 'demand' : mult < 1 ? 'over' : null;
+      const tag = kind ? ` · ${MARKET_KINDS[kind].label} ${multText(mult)}` : '';
       const note = held ? 'kept for a Village order' : isFurniture(res) ? '' : 'spare only';
-      price.setText(`${fmtPrice(sellPrice(state, res))}c each${note ? ` · ${note}` : ''}`);
+      price.setText(`${fmtPrice(sellPrice(state, res))}c each${tag}${note ? ` · ${note}` : ''}`);
+      price.setColor(kind ? MARKET_KINDS[kind].dark : '#f2c94c');
       toggle.set(autoSellOn(state, res));
     },
   };

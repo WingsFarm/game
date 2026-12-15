@@ -2,6 +2,7 @@ import { BALANCE } from '../config/balance';
 import { PRODUCT_BY_ID } from '../config/products';
 import { RECIPES } from '../config/recipes';
 import { RESOURCE_BY_ID } from '../config/resources';
+import { marketMult } from './market';
 import { modMult } from './modifiers';
 import { truckPriceMult } from './stats';
 import { GameState } from './types';
@@ -39,8 +40,11 @@ const WORTH: Record<string, number> = (() => {
   return out;
 })();
 
-/** Per unit right now, with the truck price upgrades and income modifiers (golden birds not included). */
-export const sellPrice = (state: GameState, res: string) => basePrice(res) * truckPriceMult(state) * modMult(state, 'income');
+/** Per unit on a normal market day, with the truck price upgrades and income modifiers (golden birds not included). */
+export const normalPrice = (state: GameState, res: string) => basePrice(res) * truckPriceMult(state) * modMult(state, 'income');
+
+/** Per unit right now: today's market (core/market.ts) on top. */
+export const sellPrice = (state: GameState, res: string) => normalPrice(state, res) * marketMult(state, res);
 
 /** Furniture rides in the truck's main load; everything else in its bulk load (BALANCE.truck.rawLoad). */
 export const isFurniture = (res: string) => RESOURCE_BY_ID[res]?.kind === 'product';

@@ -601,6 +601,43 @@ export const BALANCE = {
     bushCoins: { cost: 120, costScale: 1.7, maxLevel: 10, perLevel: 0.2 },
     bushBloom: { cost: 200, costScale: 1.9, maxLevel: 5, perLevel: 0.1 },
   },
+  /** Today's market (core/market.ts, config/market.ts): new prices each local day. */
+  market: {
+    /** Products in demand per day (min, max) and their sell price multiplier (rolled, one decimal). */
+    demandCount: [1, 2] as [number, number],
+    demandMult: [1.5, 2] as [number, number],
+    /** The oversupplied product's multiplier. */
+    overMult: 0.7,
+    /** Seconds between market_demand_sold reports (sales in between are summed). */
+    reportEvery: 60,
+  },
+  /** The daily Big Order (core/daily.ts rolls it, core/bigOrder.ts runs it; templates in config/bigOrders.ts). */
+  bigOrder: {
+    /** Seconds of play in this run before the first one. */
+    after: 1800,
+    /**
+     * It asks for `load` of the player's daily output. A day's output = this many hours of the whole
+     * crew working toward it: the offline cap (8 h), less the time part of the crew is on expeditions.
+     */
+    outputHours: 6,
+    load: [0.5, 0.8] as [number, number],
+    /** Window (hours, live + offline): the hours of work it takes x slack, within these limits. */
+    windowHours: [6, 12] as [number, number],
+    slack: 2.5,
+    /** Smaller than this isn't a Big Order (another template is tried). */
+    minUnits: 5,
+    /** Coins: what the truck would pay for the goods, or for the best product made in the same hours if that's more, x this.
+     *  Both at the offline pace; a crew on an order earns less from live play, so below ~4 chasing orders loses money
+     *  (npm run sim:progress against --no-big). */
+    rewardMult: [4.5, 5.5] as [number, number],
+    /** Goods worth less than this share of the best product (per hour of work) are ordered only if there's nothing better. */
+    worthShare: 0.4,
+    /** Reputation per hour of work asked for (short orders pay ~150 an hour of play). */
+    xpPerHour: 20,
+    /** Plus diamonds, or with this chance a rare clothing item the player doesn't own yet. */
+    diamonds: [4, 8] as [number, number],
+    gearChance: 0.3,
+  },
   /**
    * Local notifications (core/notifications.ts plans them when the app goes to the background; the
    * platform layer schedules them). Hours are local clock hours.
@@ -623,6 +660,8 @@ export const BALANCE = {
     fullSlack: 0.5,
     /** "About to fall": this many minutes before the crew fells the Giant Tree. */
     giantLeadMinutes: 10,
+    /** "Last call": this many hours before an unfilled Big Order runs out. */
+    bigOrderLeadHours: 1.5,
     /** Daily reward / Overnight Bonus reminder at this local hour. */
     dailyHour: 9,
     /** When two compete for the same slot, the earlier in this list wins. */

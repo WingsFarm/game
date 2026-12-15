@@ -5,7 +5,7 @@ import { counter } from './counters';
 import { currentGiant, giantEta } from './giant';
 import { dailyStatus, dateKey } from './meta';
 import { offlineMaxSeconds, overnightBonusShare } from './modifiers';
-import { OfflineLedger, offlineRates, runChunk } from './offline';
+import { emptyLedger, offlineRates, runChunk } from './offline';
 import { kindCap } from './storage';
 import { GameState, NotifRecord } from './types';
 
@@ -39,6 +39,8 @@ interface Candidate {
   type: NotifType;
   at: number;
   due: number;
+  /** No use after this (dropped if the rules push it later). */
+  until?: number;
   info: NotifInfo;
 }
 
@@ -86,8 +88,8 @@ export function notifAsked(s: GameState, answer: 'granted' | 'denied' | 'later')
 
 const SHELF_NAMES: Record<ResourceKind, string> = { log: 'Logs', material: 'Materials', part: 'Parts', product: 'Products' };
 
-/** First shelf to fill and first order to become deliverable, looking ahead with the offline model. */
-export function lookAhead(s: GameState, seconds: number): { full?: { t: number; kind: ResourceKind }; order?: { t: number; index: number } } {
+/** First shelf to fill, first order to become deliverable and the started Big Order filling up, looking ahead with the offline model. */
+export function lookAhead(s: GameState, seconds: number): { full?: { t: number; kind: ResourceKind }; order?: { t: number; index: number }; big?: { t: number } } {
   const step = N().planStep;
   const rates = offlineRates(s);
   const pool: Record<string, number> = { ...s.stock };
@@ -99,8 +101,9 @@ export function lookAhead(s: GameState, seconds: number): { full?: { t: number; 
   const fullAtStart = new Set(kinds.filter(isFull));
   const orders = s.city.orders.map((_, i) => i).filter((i) => s.city.orders[i].items.length > 0 && !ready(i));
   const out: ReturnType<typeof lookAhead> = {};
-  const ledger: OfflineLedger = { produced: {}, consumed: {}, truck: {}, overflow: {}, truckCoins: 0, overflowCoins: 0, giantDamage: 0 };
-  for (let t = 0; t < seconds && (!out.full || !out.order); ) {
+  const ledger = emptyLedger();
+  const big = s.city.big;
+  for (let t = 0; t < seconds && (!out.full || !out.order || (big?.started && !out.big)); ) {
     const dt = Math.min(step, seconds - t);
     runChunk(s, rates, pool, dt, ledger);
     t += dt;
@@ -112,6 +115,7 @@ export function lookAhead(s: GameState, seconds: number): { full?: { t: number; 
       const index = orders.find(ready);
       if (index !== undefined) out.order = { t, index };
     }
+    if (big?.started && !out.big && big.items.every((i) => i.got + (ledger.order[i.res] ?? 0) >= i.qty)) out.big = { t };
   }
   return out;
 }
@@ -135,10 +139,18 @@ function candidates(s: GameState, now: number): Candidate[] {
       const due = now + ahead.full.t * 1000;
       out.push({ type: 'warehouse', at: due, due, info: { shelf: SHELF_NAMES[ahead.full.kind] } });
     }
-    if (on('orders') && ahead.order) {
+    // One of these at a time: the Big Order (filled, or its last call) before a Village order.
+    const big = s.city.big;
+    const last = big && !ahead.big ? big.left * 1000 - N().bigOrderLeadHours * HOUR : -1;
+    if (on('orders') && big && ahead.big) {
+      const due = now + ahead.big.t * 1000;
+      out.push({ type: 'orders', at: due, due, info: { customer: big.title, big: true } });
+    } else if (on('orders') && big && last > 0) {
+      out.push({ type: 'orders', at: now + last, due: now + last, until: now + big.left * 1000 - HOUR / 4, info: { customer: big.title, big: true, expiring: true } });
+    } else if (on('orders') && ahead.order) {
       const o = s.city.orders[ahead.order.index];
       const due = now + ahead.order.t * 1000;
-      out.push({ type: 'orders', at: due, due, info: { customer: o.customer, big: !!o.stretch } });
+      out.push({ type: 'orders', at: due, due, info: { customer: o.customer } });
     }
   }
 
@@ -194,13 +206,13 @@ const startOfNextDay = (t: number) => {
 export function placeNotifs(cands: Candidate[], now: number, sent: NotifRecord[]): (Candidate & { at: number })[] {
   const { maxPerDay, minGapHours, recentMinutes, horizonHours, priority } = N();
   const gap = minGapHours * HOUR;
-  const end = now + horizonHours * HOUR;
   const placed: Candidate[] = [];
   const rank = (c: Candidate) => {
     const i = priority.indexOf(c.type);
     return i < 0 ? priority.length : i;
   };
   for (const c of [...cands].sort((a, b) => rank(a) - rank(b) || a.at - b.at)) {
+    const end = Math.min(now + horizonHours * HOUR, c.until ?? Infinity);
     let t = Math.max(c.at, now + recentMinutes * 60 * 1000);
     let ok = false;
     for (let i = 0; i < 20 && t <= end; i++) {

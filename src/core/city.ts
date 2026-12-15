@@ -3,6 +3,7 @@ import { ORDER_TEMPLATES, OrderTemplate, TUTORIAL_TEMPLATE } from '../config/ord
 import { PRODUCT_BY_ID } from '../config/products';
 import { RECIPE_BY_ID, RECIPES } from '../config/recipes';
 import { TREES } from '../config/trees';
+import { canDeliverBig } from './bigOrder';
 import { emitGameEvent } from './events';
 import { buildingSpeedMult, chopMult, growthMult, orderSlots, stationSpeed } from './stats';
 import { kindCap, kindOf, pendingOf, stockOf, storedResources } from './storage';
@@ -30,7 +31,7 @@ export const cityProgress = (state: GameState) => Math.min(1, state.city.xp / xp
 
 export const mapUnlocked = (state: GameState) => state.city.level >= C.mapUnlockLevel;
 
-function addXp(state: GameState, xp: number) {
+export function addXp(state: GameState, xp: number) {
   const city = state.city;
   city.xp += xp;
   while (city.xp >= xpToNext(city.level)) {
@@ -45,7 +46,7 @@ function addXp(state: GameState, xp: number) {
 const isLog = (res: string) => Object.values(TREES).some((t) => t.log === res);
 
 /** Unlocked recipes for `res` whose station type is built. */
-const builtMakers = (state: GameState, res: string) => {
+export const builtMakers = (state: GameState, res: string) => {
   const built = new Set(state.stations.map((s) => s.type));
   return RECIPES.filter((r) => res in r.output && !isRecipeLocked(state, r) && built.has(r.station));
 };
@@ -295,8 +296,8 @@ export function urgentOrder(state: GameState): OrderState | null {
   return [...orders].sort((a, b) => (a.deadline ? a.left : Infinity) - (b.deadline ? b.left : Infinity))[0];
 }
 
-/** Nav badge: an order can be delivered, or a new one arrived since the City screen was opened. */
-export const cityBadge = (state: GameState) => state.city.unseen || state.city.orders.some((o) => canDeliver(state, o));
+/** Nav badge: an order can be delivered (or the Big Order started), or a new one arrived since the City screen was opened. */
+export const cityBadge = (state: GameState) => state.city.unseen || (!state.city.big?.started && canDeliverBig(state)) || state.city.orders.some((o) => canDeliver(state, o));
 
 /**
  * The City screen was opened: clears the badge's "new" part and advances the tutorial. Opened before

@@ -14,6 +14,9 @@ import { cityBadge, cityOpened, finishTutorial, mapUnlocked } from '../core/city
 import { onGameEvent } from '../core/events';
 import { dateKey, shopBadge } from '../core/meta';
 import { claimable, refreshMissions } from '../core/missions';
+import { refreshDaily } from '../core/daily';
+import { multText } from '../core/market';
+import { GEAR_BY_ID } from '../config/gear';
 import { elementUpgrades } from '../core/elementUpgrades';
 import { TasksBubble } from '../render/ui/TasksBubble';
 import { tutorialActive, TutorialView } from '../core/tutorial';
@@ -219,6 +222,9 @@ export class HudScene extends Phaser.Scene {
     const onElementUpgrades = (building: string, element: string) => this.toggleSheet({ kind: 'upgrades', building, element });
     // Level-up toast.
     const offEvents = onGameEvent((name, data) => {
+      if (name === 'big_order_posted') this.toast(`Big Order in the Village: ${data.title}!`);
+      if (name === 'big_order_completed') this.toast(`${data.title} filled! +${formatBig(Number(data.reward))} coins, +${data.xp} rep${data.gear ? `, ${GEAR_BY_ID[String(data.gear)]?.name}` : `, +${data.diamonds} diamonds`}`);
+      if (name === 'big_order_expired') this.toast(`Out of time: the ${data.title} went ahead without us`);
       if (name === 'giant_felled') this.toast(`TIMBER! The ${GIANTS[Number(data.index)]?.name ?? 'giant'} fell: new trees and recipes unlocked`);
       if (name === 'city_level_up') this.toast(`Village level ${data.level}! The village grows: bigger orders, new unlocks`);
       if (name === 'mission_completed' && data.type !== 'milestone') this.toast(`Task done: ${TASK_BY_ID[String(data.id)]?.text(this.missionTarget(String(data.id))) ?? 'claim it in Tasks'}`);
@@ -287,6 +293,8 @@ export class HudScene extends Phaser.Scene {
     if (this.time.now >= this.nextMissionCheck) {
       this.nextMissionCheck = this.time.now + 1000;
       refreshMissions(state, dateKey(new Date()));
+      // New day: market prices and the Big Order.
+      refreshDaily(state, Date.now());
       this.maybeAskNotifications(state);
     }
     this.updateLockedTabs(state);
@@ -832,6 +840,7 @@ export class HudScene extends Phaser.Scene {
         const left = Math.ceil(BALANCE.truck.interval - s.truck.timer);
         return `SELL: the truck takes it all now. AUTO: it takes it every trip (${left}s), offline too: up to ${truckLoad(s)} furniture + ${BALANCE.truck.rawLoad} other goods, "spare only" = what no station needs.`;
       }, 40));
+      if (state.city.market) add(textRow(this, y, marketLine));
       scrollFrom = y;
       maxH = fullH;
       const goods = storedResources(state);
@@ -1076,6 +1085,13 @@ export class HudScene extends Phaser.Scene {
 }
 
 /** The "While you were away" card, line by line: time, shelves, truck, overflow, Giant, bonus, total. */
+/** "Today: Stool +80%, Table -30%" (the Warehouse sell list). */
+function marketLine(s: GameState): string {
+  const m = s.city.market;
+  const list = [...(m?.demand ?? []), ...(m?.over ? [m.over] : [])].map((d) => `${RESOURCE_BY_ID[d.res]?.name ?? d.res} ${multText(d.mult)}`);
+  return list.length ? `Today's market: ${list.join(', ')}` : "Today's market: normal prices";
+}
+
 function offlineLines(r: OfflineReport): { text: string; tone?: 'gain' }[] {
   const out: { text: string; tone?: 'gain' }[] = [];
   const name = (res: string) => RESOURCE_BY_ID[res]?.name ?? res;
@@ -1093,6 +1109,12 @@ function offlineLines(r: OfflineReport): { text: string; tone?: 'gain' }[] {
     if (over.length > 3) out.push({ text: `+${over.length - 3} more items: +${formatBig(over.slice(3).reduce((a, [, v]) => a + v.coins, 0))}` });
   }
   if (r.giantDamage > 0) out.push({ text: `Giant Tree: crew dealt ${formatBig(r.giantDamage)} damage` });
+  if (r.bigOrder) {
+    const { title, units, result } = r.bigOrder;
+    if (result === 'done') out.push({ text: `Big Order filled: ${title}! Paid on top`, tone: 'gain' });
+    else if (result === 'expired') out.push({ text: `Big Order ran out of time: ${title}` });
+    else if (units > 0) out.push({ text: `Big Order: ${units} more packed for the ${title}` });
+  }
   if (r.bonus) out.push({ text: `Overnight Bonus (${Math.round(r.bonus.share * 100)}% of a day): +${formatBig(r.bonus.coins)}`, tone: 'gain' });
   out.push({ text: `Total +${formatBig(r.coins)} coins`, tone: 'gain' });
   return out;

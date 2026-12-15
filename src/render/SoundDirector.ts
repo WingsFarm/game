@@ -27,7 +27,7 @@ export class SoundDirector {
     this.levels = this.levelSum();
     this.trips = state.truck.trips;
     this.off = onGameEvent((name) => {
-      if (name === 'order_delivered') playSfx('delivered');
+      if (name === 'order_delivered' || name === 'big_order_completed') playSfx('delivered');
       else if (name === 'mission_claimed') playSfx('mission');
       else if (name === 'giant_felled') playSfx('giantFall');
       else if (name === 'city_level_up') playSfx('mission');

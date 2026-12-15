@@ -5,7 +5,7 @@ import { bottlenecks } from '../core/advice';
 import { EarningsSampler } from '../core/birds';
 import { spawnBush } from '../core/bush';
 import { currentGiant, damageGiant, giantPlayable, nextGiant } from '../core/giant';
-import { applyOfflineProgress, chainIncomePerSecond, OfflineLedger, offlineRates, runChunk } from '../core/offline';
+import { applyOfflineProgress, chainIncomePerSecond, emptyLedger, offlineRates, runChunk } from '../core/offline';
 import { getCost, isMaxed } from '../core/systems/upgradeSystem';
 import { GameContext } from '../GameContext';
 import { withoutAnalytics } from '../platform/analytics';
@@ -30,7 +30,7 @@ const SECTION_TAB: Record<string, Tab> = {
   cart: 'Cart', truck: 'Cart',
   worker: 'Workers', specialistBonus: 'Workers', taskWeights: 'Workers', house: 'Workers', gear: 'Workers',
   storage: 'Buildings', trayBatches: 'Buildings', trayUrgency: 'Buildings', dockCapacity: 'Buildings', stations: 'Buildings', recipes: 'Buildings', products: 'Buildings',
-  city: 'Village', missions: 'Village',
+  city: 'Village', missions: 'Village', market: 'Village', bigOrder: 'Village',
   birds: 'Bird', bush: 'Bush', giant: 'Giant Trees', offline: 'Offline',
   shop: 'Shop', diamonds: 'Shop', gifts: 'Shop',
 };
@@ -331,7 +331,7 @@ class AdminPanel {
     const income = sold > 0 ? sold : model;
     // An hour of the offline model (no shelf caps): what each step really makes, against what it could
     // make (forest: what grows; stations: full speed). Steps: 0 = forest, then the chain depth.
-    const ledger: OfflineLedger = { produced: {}, consumed: {}, truck: {}, overflow: {}, truckCoins: 0, overflowCoins: 0, giantDamage: 0 };
+    const ledger = emptyLedger();
     runChunk(s, rates, {}, 3600, ledger, { estimate: true });
     const stages: { step: number; name: string; actual: number; cap: number }[] = [];
     for (const [res, max] of Object.entries(rates.logsMax)) stages.push({ step: 0, name: `Forest: ${RESOURCE_BY_ID[res]?.name ?? res}`, actual: (ledger.produced[res] ?? 0) / 60, cap: max * 60 });

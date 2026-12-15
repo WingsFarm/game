@@ -16,7 +16,7 @@
  *
  * Flags: --days N (default 7), --quiet (summary only), --json (events + days), --before (economy numbers
  * from before the 2026-12-15 pass), --sold (sales and upgrade levels per day), --orders (order board per
- * day), --verbose-offline (each offline report). Runs are random (orders, crits): compare a few.
+ * day), --no-daily (without market prices and Big Orders, to compare), --no-big (market prices only), --verbose-offline (each offline report). Runs are random (orders, crits): compare a few.
  */
 import { createInitialState } from '../../src/core/GameState';
 import { stepWorld } from '../../src/core/Simulation';
@@ -28,6 +28,10 @@ import { sell } from '../../src/core/systems/truckSystem';
 import { basePrice } from '../../src/core/prices';
 import { addStock, kindCap, kindStock, stockOf } from '../../src/core/storage';
 import { canDeliver, deliverOrder } from '../../src/core/city';
+import { bigNeeds, bigProgress, deliverBig } from '../../src/core/bigOrder';
+import { focusRate, refreshDaily } from '../../src/core/daily';
+import { onGameEvent } from '../../src/core/events';
+import { marketMult } from '../../src/core/market';
 import { currentGiant, giantPlayable, tapGiant } from '../../src/core/giant';
 import { changeRole } from '../../src/core/GameState';
 import { crewSlots } from '../../src/core/stats';
@@ -49,6 +53,7 @@ const arg = (name: string, def: number) => {
 const DAYS = arg('days', 7);
 const QUIET = process.argv.includes('--quiet');
 const JSON_OUT = process.argv.includes('--json');
+const NO_DAILY = process.argv.includes('--no-daily');
 
 const H = 3600;
 const DT = 0.25;
@@ -150,7 +155,8 @@ function bestProduct(s: GameState): string | null {
     if (r.station !== 'bench' || isRecipeLocked(s, r)) continue;
     const res = Object.keys(r.output)[0];
     if (!isProduct(res) || !producible(s, res) || !layoutFor(s, res)) continue;
-    const v = basePrice(res) / Math.max(0.5, logsPer(s, res));
+    // Like a player, follows today's market.
+    const v = (basePrice(res) * marketMult(s, res)) / Math.max(0.5, logsPer(s, res));
     if (v > score) [best, score] = [res, v];
   }
   return best;
@@ -222,7 +228,7 @@ function layoutFor(s: GameState, product: string): Map<string, string> | null {
 }
 
 function setOfflineLayout(s: GameState) {
-  const p = bestProduct(s);
+  const p = bigFocus(s) ?? bestProduct(s);
   const lay = p ? layoutFor(s, p) : null;
   if (!lay) return;
   for (const [id, r] of lay) setRecipe(s, id, r);
@@ -295,8 +301,49 @@ function sellFullShelves(s: GameState) {
   }
 }
 
+/** New day: market prices, Big Order. */
+const newDay = (s: GameState) => {
+  if (NO_DAILY) return;
+  refreshDaily(s, T0 + clock * 1000);
+  if (process.argv.includes('--no-big')) delete s.city.big;
+};
+
+/** Big Orders and in-demand sales, for the report. */
+const big = { posted: 0, completed: 0, expired: 0, coins: 0, hours: 0, diamonds: 0, gear: 0, xp: 0, missed: [] as string[], demand: {} as Record<string, number> };
+onGameEvent((name, d) => {
+  if (name === 'market_demand_sold') big.demand[String(d.product)] = (big.demand[String(d.product)] ?? 0) + Number(d.qty);
+  if (name === 'big_order_posted') {
+    big.posted++;
+    const o = s.city.big!;
+    log(`Big Order ${o.template}: ${o.items.map((i) => `${i.qty} ${i.res} (${(focusRate(s, i.res) * H).toFixed(1)}/h)`).join(' + ')}, ${o.window / H}h, ${formatNum(o.reward)}`);
+  }
+  if (name === 'big_order_completed') {
+    big.completed++;
+    big.coins += Number(d.reward);
+    big.hours += Number(d.hoursTaken);
+    big.diamonds += Number(d.diamonds);
+    big.xp += Number(d.xp);
+    if (d.gear) big.gear++;
+    log(`Big Order ${d.template} filled in ${d.hoursTaken}h for +${formatNum(Number(d.reward))}`);
+  }
+  if (name === 'big_order_expired') {
+    big.expired++;
+    big.missed.push(`${d.template} ${d.progress}%`);
+    log(`Big Order ${d.template} expired at ${d.progress}%`);
+  }
+});
+
+/** The Big Order's next unfinished item (most of it missing first). */
+function bigFocus(s: GameState): string | null {
+  const o = s.city.big;
+  const open = (o?.items ?? []).filter((i) => i.got < i.qty && producible(s, i.res) && layoutFor(s, i.res));
+  return open.sort((a, b) => a.got / a.qty - b.got / b.qty)[0]?.res ?? null;
+}
+
 let crewWanted = 0;
 function manage(s: GameState) {
+  newDay(s);
+  deliverBig(s);
   for (const o of [...s.city.orders]) if (canDeliver(s, o)) deliverOrder(s, o.id);
   // Orders first (they pay 1.5-3x and bring reputation), then the best product.
   const focus: { res: string; weight: number }[] = [];
@@ -309,6 +356,8 @@ function manage(s: GameState) {
       if (short > 0 && producible(s, it.res)) focus.push({ res: it.res, weight: 3 });
     }
   }
+  const b = bigFocus(s);
+  if (b) focus.push({ res: b, weight: 2 });
   const p = bestProduct(s);
   if (p) {
     focus.push({ res: p, weight: 1 });
@@ -447,5 +496,9 @@ if (JSON_OUT) {
   console.log('\nPer day: earned, coins at midnight, workers, plots, Village level');
   for (const d of daily) console.log(`  day ${d.day}: earned ${formatNum(d.earned).padStart(6)} (offline ${formatNum(d.offline).padStart(6)})  bank ${formatNum(d.coins).padStart(6)}  workers ${d.workers}  plots ${d.plots}  village ${d.level}`);
   console.log(`  orders delivered ${s.city.delivered}`);
+  if (!NO_DAILY) {
+    console.log(`  Big Orders: posted ${big.posted}, filled ${big.completed} (avg ${(big.hours / Math.max(1, big.completed)).toFixed(1)}h), expired ${big.expired}${big.missed.length ? ` (${big.missed.join(', ')})` : ''}${s.city.big ? `, open at ${Math.round(bigProgress(s.city.big) * 100)}%` : ''}; paid ${formatNum(big.coins)} coins, ${big.xp} rep, ${big.diamonds} diamonds, ${big.gear} rare items`);
+    console.log(`  sold in demand: ${Object.entries(big.demand).map(([k, v]) => `${k} ${v}`).join(', ') || '-'}`);
+  }
   console.log(`  best product now: ${bestProduct(s)}; stations ${s.stations.map((x) => `${x.type}:${x.recipe ?? '-'}`).join(' ')}; giant ${currentGiant(s).id} ${Math.round(s.giant.hp)} hp left`);
 }

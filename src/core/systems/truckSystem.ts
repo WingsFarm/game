@@ -1,5 +1,7 @@
 import { BALANCE } from '../../config/balance';
+import { bigWants } from '../bigOrder';
 import { boostMult } from '../birds';
+import { marketMult, noteDemandSold } from '../market';
 import { PRODUCTS } from '../../config/products';
 import { RESOURCES, ResourceKind } from '../../config/resources';
 import { autoSellOn, basePrice } from '../prices';
@@ -49,9 +51,13 @@ export function updateTruck(state: GameState, dt: number) {
 
 /**
  * The truck takes this item on its own (online and offline): auto-sell on, not held for a Village
- * order, and not the first chair while it waits for the first order (core/city.ts startTutorial).
+ * order or the started Big Order, and not the first chair while it waits for the first order (core/city.ts startTutorial).
  */
 export const autoSellable = (state: GameState, res: string) =>
+  !bigWants(state, res) && truckTakes(state, res);
+
+/** The same without the Big Order's claim (offline, where the order can fill up along the way). */
+export const truckTakes = (state: GameState, res: string) =>
   !state.reserve[res] && autoSellOn(state, res) && !(res === BALANCE.city.tutorialOrder.res && state.tutorial.step === 'waitChair');
 
 /**
@@ -93,15 +99,18 @@ export function sellNow(state: GameState, items: string[]): number {
 export const sellCategory = (state: GameState, kind: ResourceKind) =>
   sellNow(state, RESOURCES.filter((r) => r.kind === kind).map((r) => r.id));
 
-/** Selling: coins and stats for n units at a base price (times any golden-bird boost). */
+/** Selling: coins and stats for n units at a base price (times today's market and any golden-bird boost). */
 export function sell(state: GameState, price: number, n: number, res?: string): number {
-  const coins = Math.round(price * truckPriceMult(state) * boostMult(state) * modMult(state, 'income') * n);
+  const coins = Math.round(price * truckPriceMult(state) * boostMult(state) * modMult(state, 'income') * (res ? marketMult(state, res) : 1) * n);
   state.coins += coins;
   state.stats.sold += n;
   state.stats.earned += coins;
   count(state, 'sold', n);
   count(state, 'earned', coins);
-  if (res) count(state, `sold:${res}`, n);
+  if (res) {
+    count(state, `sold:${res}`, n);
+    noteDemandSold(state, res, n);
+  }
   return coins;
 }
 

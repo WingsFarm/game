@@ -92,6 +92,8 @@ export function runWarp(s: GameState, hours: number): WarpResult {
   const keep = { day: { ...s.day }, weather: { ...s.weather }, boost: { ...s.boost } };
   const city = (s as unknown as { city?: unknown }).city;
   const cityKeep = city === undefined ? undefined : structuredClone(city);
+  // The Big Order neither runs nor collects during a warp (the whole city state is put back below).
+  delete s.city.big;
   const coins0 = s.coins;
   const sold0 = s.stats.sold;
   const stock0 = { ...s.stock };

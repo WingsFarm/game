@@ -8,6 +8,8 @@ import { RESOURCE_BY_ID } from '../config/resources';
 import { SCREEN } from '../config/screens';
 import { orderPayout } from '../core/city';
 import { canDeliver, cityOpened, cityProgress, declineOrder, deliverOrder, refreshOrders, xpToNext } from '../core/city';
+import { bigPayout, bigProgress, canDeliverBig, deliverBig } from '../core/bigOrder';
+import { GEAR_BY_ID } from '../config/gear';
 import { orderSlots } from '../core/stats';
 import { formatClock, stockOf } from '../core/storage';
 import { GameState, OrderState, WorkerState } from '../core/types';
@@ -16,6 +18,7 @@ import { createText, UIText } from '../render/text';
 import { Button, makeButton } from '../render/ui/Button';
 import { icon, nine, PAPER_TEXT, useArt, useProps } from '../render/ui/skin';
 import { propImage, propTile } from '../render/views/BuildingShell';
+import { resIcon, timeLeft } from '../render/views/DailyCards';
 import { ProgressBar } from '../render/views/ProgressBar';
 import { WorkerSpot } from '../render/views/WorkerView';
 import { COLORS, FOREST_ART, KIND_ICONS, RESOURCE_ICONS, VILLAGE_ART } from '../render/visuals';
@@ -27,6 +30,8 @@ const W = SCREEN.width;
 const DESIGN_STREET_Y = 172;
 const CARD_H = 62;
 const CARD_GAP = 6; // even: keeps the board on whole render pixels
+/** The Big Order's note, above the other orders. */
+const BIG_H = 100;
 const CARD_X = 16;
 const CARD_W = W - 2 * CARD_X;
 /** Notice board: header strip above the cards, frame around them. */
@@ -56,6 +61,9 @@ const VILLAGE_LOTS: { x: number; back?: boolean; stages: [number, string][] }[] 
 ];
 /** What the place is called at a City level. */
 export const villageName = (level: number) => (level <= 2 ? 'Hamlet' : level <= 4 ? 'Village' : 'Market Town');
+
+/** Which Big Order is on the board ('' = none). */
+const bigKey = (s: GameState) => (s.city.big ? `${s.city.bigDay}:${s.city.big.template}` : '');
 
 interface Card {
   orderId: number;
@@ -90,6 +98,9 @@ export class CityScene extends ScreenScene {
   private boardY = DESIGN_STREET_Y + 14;
   private cardY = DESIGN_STREET_Y + 44;
   private slots = 0;
+  /** The Big Order the board was laid out for (its window + title), '' = none, and its live parts. */
+  private bigKey = '';
+  private big: { items: UIText[]; timer: UIText; bar: ProgressBar; deliver: Button; hint: UIText } | null = null;
   /** Villagers walking the street (front: on the cobbles; back: the lane behind the front row). */
   private crowd!: VillageCrowd;
 
@@ -116,6 +127,7 @@ export class CityScene extends ScreenScene {
     if (useProps(this)) this.crowd.populate(this.ctx.state.city.level);
     this.buildHeader();
     this.buildBoard();
+    this.buildBig();
   }
 
   create() {
@@ -130,15 +142,17 @@ export class CityScene extends ScreenScene {
    */
   private layout() {
     this.slots = orderSlots(this.ctx.state);
+    this.bigKey = bigKey(this.ctx.state);
+    const bigH = this.bigKey ? BIG_H + CARD_GAP : 0;
     const viewH = SCREEN.view.h;
-    const boardH = BOARD_HEAD + this.slots * (CARD_H + CARD_GAP) + BOARD_PAD;
+    const boardH = BOARD_HEAD + bigH + this.slots * (CARD_H + CARD_GAP) + BOARD_PAD;
     this.worldH = Math.max(viewH, DESIGN_STREET_Y + 14 + boardH + 8);
     const boardY = this.worldH - 8 - boardH;
     // Even, so tiles start on a whole render pixel (RES 1.5) and don't bleed at their seams.
     this.streetY = Math.max(DESIGN_STREET_Y, Math.min(boardY - 14, Math.floor((viewH * STREET_SHARE) / 2) * 2));
     this.backY = this.streetY - 20;
     this.boardY = boardY;
-    this.cardY = boardY + BOARD_HEAD;
+    this.cardY = boardY + BOARD_HEAD + bigH;
   }
 
   protected workerSpot(_w: WorkerState): WorkerSpot | null {
@@ -344,6 +358,68 @@ export class CityScene extends ScreenScene {
     return { orderId: o.id, objects, items, timer, deliver };
   }
 
+  /**
+   * The Big Order: a larger note in a gold frame, with what's delivered so far per item, a progress bar,
+   * the reward (paid when it's complete) and Deliver (whatever is in stock; then it collects by itself).
+   */
+  private buildBig() {
+    this.big = null;
+    const o = this.ctx.state.city.big;
+    if (!o) return;
+    const y = this.boardY + BOARD_HEAD;
+    const ink = this.art ? PAPER_TEXT : { title: '#ffffff', body: COLORS.muted, highlight: '#f2c94c' };
+    this.add.rectangle(CARD_X - 2, y - 2, CARD_W + 4, BIG_H + 4, 0xefc65a).setOrigin(0, 0).setStrokeStyle(1, 0x21101b);
+    if (this.art) nine(this, CARD_X, y, CARD_W, BIG_H, 'ui_panel_popup');
+    else this.add.rectangle(CARD_X, y, CARD_W, BIG_H, COLORS.uiChip).setOrigin(0, 0);
+    const tag = this.add.rectangle(CARD_X + 10, y + 8, 10, 13, 0xefc65a).setOrigin(0, 0).setStrokeStyle(1, 0x21101b);
+    const tagText = createText(this, CARD_X + 14, y + 14, 'BIG ORDER', '#2b1d22', 8).setOrigin(0, 0.5);
+    tag.setSize(tagText.width + 8, 13);
+    createText(this, CARD_X + 24 + tagText.width, y + 14, o.title, ink.title).setOrigin(0, 0.5);
+    const timer = createText(this, CARD_X + CARD_W - 10, y + 14, '', ink.body, 8).setOrigin(1, 0.5);
+    const items = o.items.map((it, i) => {
+      const x = CARD_X + 18 + i * 112;
+      resIcon(this, x, y + 34, it.res);
+      return createText(this, x + 12, y + 34, '', ink.title, 8).setOrigin(0, 0.5);
+    });
+    const bar = new ProgressBar(this, CARD_W - 24, 4, 'grow');
+    // Reward: coins + reputation + diamonds or a rare item.
+    if (this.art) icon(this, CARD_X + 18, y + 66, 'icon_coins');
+    else this.add.circle(CARD_X + 18, y + 66, 4, COLORS.coin);
+    const coins = createText(this, CARD_X + 30, y + 66, `${formatNum(bigPayout(this.ctx.state, o))}  +${o.xp} rep`, ink.highlight, 8).setOrigin(0, 0.5);
+    const gx = coins.x + coins.width + 14;
+    if (o.gear) createText(this, gx - 8, y + 66, `+ ${GEAR_BY_ID[o.gear]?.name ?? 'rare item'}`, '#3b6a90', 8).setOrigin(0, 0.5);
+    else if (o.diamonds) {
+      if (this.art) icon(this, gx, y + 66, 'icon_diamond');
+      else this.add.rectangle(gx, y + 66, 6, 6, 0x4f9de0).setAngle(45);
+      createText(this, gx + 10, y + 66, `+${o.diamonds}`, ink.highlight, 8).setOrigin(0, 0.5);
+    }
+    const hint = createText(this, CARD_X + 12, y + 85, '', ink.body, 8).setOrigin(0, 0.5);
+    const deliver = makeButton(this, CARD_X + CARD_W - 88, y + 68, 78, 24, 'Deliver', () => this.deliverBig(), { style: 'primary' });
+    this.big = { items, timer, bar, deliver, hint };
+  }
+
+  private deliverBig() {
+    const n = deliverBig(this.ctx.state);
+    if (n <= 0) return;
+    this.ctx.save();
+    const y = this.boardY + BOARD_HEAD + 46;
+    const pop = createText(this, W / 2, y, `+${n} delivered`, '#3e6e34').setOrigin(0.5, 0.5).setDepth(20);
+    this.tweens.add({ targets: pop, y: y - 26, alpha: 0, duration: 1200, ease: 'Quad.easeOut', onComplete: () => pop.destroy() });
+  }
+
+  private refreshBig(state: GameState) {
+    const o = state.city.big;
+    if (!o || !this.big) return;
+    o.items.forEach((it, i) => {
+      this.big!.items[i].setText(`${it.got}/${it.qty} ${RESOURCE_BY_ID[it.res]?.name ?? it.res}`);
+      this.big!.items[i].setColor(it.got >= it.qty ? '#3e6e34' : this.art ? PAPER_TEXT.title : '#ffffff');
+    });
+    this.big.timer.setText(timeLeft(o)).setColor(o.left < 3600 ? '#b3261e' : this.art ? PAPER_TEXT.body : COLORS.muted);
+    this.big.bar.update(W / 2, this.boardY + BOARD_HEAD + 48, bigProgress(o), true, 1, 'grow');
+    this.big.hint.setText(o.started ? 'New goods go here first' : 'Deliver bit by bit, paid when full');
+    this.big.deliver.setEnabled(canDeliverBig(state));
+  }
+
   // --- Actions --------------------------------------------------------------------------------
 
   private deliver(id: number) {
@@ -380,8 +456,8 @@ export class CityScene extends ScreenScene {
   protected refresh() {
     const { state } = this.ctx;
     const city = state.city;
-    if (orderSlots(state) !== this.slots) {
-      this.scene.restart(); // the board grew: lay the screen out again
+    if (orderSlots(state) !== this.slots || bigKey(state) !== this.bigKey) {
+      this.scene.restart(); // the board grew, or the Big Order came or went: lay the screen out again
       return;
     }
     if (city.unseen) cityOpened(state); // orders arriving while the screen is open are seen
@@ -391,6 +467,7 @@ export class CityScene extends ScreenScene {
       this.rebuildCards(state);
     }
 
+    this.refreshBig(state);
     if (city.level !== this.streetLevel) this.buildVillage(city.level);
     this.levelText.setText(`${villageName(city.level)}  Lv ${city.level}`);
     this.xpText.setText(`${city.xp}/${xpToNext(city.level)} rep`);

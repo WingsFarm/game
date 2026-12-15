@@ -1,5 +1,6 @@
 import { BALANCE } from '../config/balance';
 import { updateBoost } from './birds';
+import { updateBigOrder } from './bigOrder';
 import { updateCity } from './city';
 import { updateDay } from './systems/daySystem';
 import { updateWeather } from './systems/weatherSystem';
@@ -26,6 +27,7 @@ export function stepWorld(state: GameState, dt: number) {
   updateGiant(state, dt);
   updateBoost(state, dt);
   updateCity(state, dt);
+  updateBigOrder(state, dt);
   updateGoals(state);
 }
 

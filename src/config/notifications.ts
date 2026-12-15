@@ -15,9 +15,10 @@ export interface NotifInfo {
   shelf?: string;
   /** giant: its name. */
   giant?: string;
-  /** orders: who ordered. big = a stretch order. */
+  /** orders: who ordered, or the Big Order's title: filled, or about to run out (expiring). */
   customer?: string;
   big?: boolean;
+  expiring?: boolean;
   /** expedition: where the crew went. */
   dest?: string;
   /** daily: what's waiting. */
@@ -62,8 +63,13 @@ export const NOTIF_CATEGORIES: Record<NotifType, NotifCategory> = {
     label: 'Village orders',
     screen: 'city',
     id: 3,
-    title: (i) => (i.big ? 'Big order ready!' : 'Order ready!'),
-    body: (i) => `We have everything for ${i.customer ?? 'the village'}'s order. Let's go deliver it!`,
+    title: (i) => (i.expiring ? 'Big Order: last call!' : i.big ? 'Big Order filled!' : 'Order ready!'),
+    body: (i) =>
+      i.expiring
+        ? `The ${i.customer} still needs a few things from us, and time is running out!`
+        : i.big
+          ? `Everything for the ${i.customer} is packed. Come collect our pay!`
+          : `We have everything for ${i.customer ?? 'the village'}'s order. Let's go deliver it!`,
   },
   expedition: {
     type: 'expedition',

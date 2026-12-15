@@ -24,6 +24,7 @@ import { createText, UIText } from '../render/text';
 import { onTap } from '../render/ui/input';
 import { GIANT_ATLAS, useGiantArt } from '../render/ui/skin';
 import { icon as kitIcon, kitImage, MAP_ATLAS, nine, PAPER_TEXT, PROPS_ATLAS, UI_DENSITY, useArt, useMapArt, useProps } from '../render/ui/skin';
+import { BigOrderCard, MarketCard } from '../render/views/DailyCards';
 import { ProgressBar } from '../render/views/ProgressBar';
 import { WorkerSpot } from '../render/views/WorkerView';
 import { BUILDING_LOOK, COLORS, ICON_COLORS, STATION_ART, STATUS_ICONS, TREE_VISUALS } from '../render/visuals';
@@ -127,6 +128,8 @@ export class MapScene extends ScreenScene {
   /** Distant village skyline and its night windows. */
   private skyline: Phaser.GameObjects.Image | null = null;
   private skylineLit: Phaser.GameObjects.Image | null = null;
+  private marketCard!: MarketCard;
+  private bigCard!: BigOrderCard;
   /** Little sky window behind the day card's sun / moon. */
   private dayWindow: Phaser.GameObjects.Rectangle | null = null;
 
@@ -564,6 +567,9 @@ export class MapScene extends ScreenScene {
     }
     this.dayLabel = createText(this, 32, top + 17, '', art ? PAPER_TEXT.title : '#ffffff').setOrigin(0, 0.5).setDepth(11);
     this.dayBar = new ProgressBar(this, 46, 4, 'chop');
+    // What's new today: market prices beside the day card, the Big Order under both.
+    this.marketCard = new MarketCard(this, 142, top + 6, W - 148, () => this.goTo('warehouse'));
+    this.bigCard = new BigOrderCard(this, 6, top + 33, W - 12, () => this.goTo('city'));
     // Order card on the soil under the town (tap -> City); the warehouse ETA under it.
     const cy = G + 70;
     const card = art ? nine(this, 10, cy - 22, W - 20, 64, 'ui_panel_popup') : this.add.rectangle(10, cy - 22, W - 20, 64, COLORS.uiChip).setOrigin(0, 0);
@@ -621,6 +627,8 @@ export class MapScene extends ScreenScene {
   protected refresh() {
     const { state } = this.ctx;
     this.bonusBush.update();
+    this.marketCard.update(state);
+    this.bigCard.update(state);
     const now = this.time.now;
     const dt = Math.min(0.1, this.game.loop.delta / 1000);
     this.light = daylight(state.day);
