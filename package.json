@@ -17,12 +17,15 @@
     "deploy": "npm run build && wrangler deploy",
     "test": "vitest run",
     "sim:progress": "rolldown scripts/sim/progressSim.ts --platform node --format cjs --file node_modules/.cache/sim/progressSim.cjs && node node_modules/.cache/sim/progressSim.cjs",
-    "sim:offline": "rolldown scripts/sim/offlineSim.ts --platform node --format cjs --file node_modules/.cache/sim/offlineSim.cjs && node node_modules/.cache/sim/offlineSim.cjs"
+    "sim:offline": "rolldown scripts/sim/offlineSim.ts --platform node --format cjs --file node_modules/.cache/sim/offlineSim.cjs && node node_modules/.cache/sim/offlineSim.cjs",
+    "playtest": "rolldown scripts/playtest/playtest.ts --platform node --format cjs --file node_modules/.cache/playtest/playtest.cjs && node node_modules/.cache/playtest/playtest.cjs",
+    "playtest:visual": "node scripts/playtest/visual.mjs"
   },
   "dependencies": {
     "phaser": "^4.3.0"
   },
   "devDependencies": {
+    "playwright-core": "^1.66.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "vite-plugin-pwa": "^2.0.0",
