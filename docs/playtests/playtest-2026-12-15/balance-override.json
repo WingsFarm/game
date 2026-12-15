@@ -1,0 +1,11 @@
+{
+  "upgrades.hireWorker.costs.3": 25000,
+  "upgrades.hireWorker.costs.4": 150000,
+  "upgrades.addBed.costs.1": 8000,
+  "upgrades.addBed.costs.2": 60000,
+  "giant.hp.birch": 640000,
+  "giant.hp.cherry": 4000000,
+  "city.deadline.0": 300,
+  "city.deadline.1": 900,
+  "city.levelXp.base": 350
+}
