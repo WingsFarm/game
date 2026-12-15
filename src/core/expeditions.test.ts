@@ -129,6 +129,16 @@ describe('expeditions', () => {
     expect(perHour[2].xp).toBeGreaterThan(perHour[0].xp);
   });
 
+  it('small towns get a bonus on trip coins, counting workers who are away', () => {
+    const d = DESTINATION_BY_ID.misty;
+    const per = (n: number) => coinsPerWorkerHour(game(n), d, 1, 1000);
+    expect(per(3)).toBe(per(5) * 2);
+    expect(per(4)).toBe(per(5) * 1.5);
+    const s = game(5);
+    sendExpedition(s, 'misty', 3);
+    expect(coinsPerWorkerHour(s, d, 1, 1000)).toBe(per(5));
+  });
+
   it('more workers = bigger loot', () => {
     const s = game(5);
     const d = DESTINATION_BY_ID.fox;

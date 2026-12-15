@@ -133,14 +133,16 @@ function workerValue(s: GameState, workers: number): number {
   return Math.min(share * E.maxShare, Math.max(share, (income - without) / crew.size));
 }
 
+/** Small-town bonus on trip coins (BALANCE.expeditions.smallTown). */
+export const smallTownMult = (s: GameState) => E.smallTown.find(([n]) => crewTotal(s) <= n)?.[1] ?? 1;
+
 /**
  * Coins each worker of a crew earns per hour on a trip to `d`: their value to the town x the
- * destination's coinRate x Big Backpacks. Farther = higher rate; below 1 before upgrades, so coins
- * alone never beat keeping the crew at work: the loot makes a trip worth it.
+ * destination's coinRate x the small-town bonus x Big Backpacks. Farther = higher rate.
  */
 export function coinsPerWorkerHour(s: GameState, d: DestinationDef, workers: number, value = workerValue(s, workers)): number {
   if (d.coinRate <= 0) return 0;
-  return Math.round(Math.max(E.minCoinsPerWorkerHour, value) * d.coinRate * E.coinMult * lootMult(s));
+  return Math.round(Math.max(E.minCoinsPerWorkerHour, value) * d.coinRate * E.coinMult * smallTownMult(s) * lootMult(s));
 }
 
 /** Expected coins of a trip (UI preview). */

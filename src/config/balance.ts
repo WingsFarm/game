@@ -635,6 +635,11 @@ export const BALANCE = {
     maxShare: 1.5,
     /** Every destination's coinRate x this (tuned with playtest vs playtest --no-trips). */
     coinMult: 1,
+    /**
+     * Small-town bonus on trip coins: [up to this many workers (away ones included), multiplier]. The
+     * first row that fits applies; bigger towns get none. One of three workers carries much of the chain.
+     */
+    smallTown: [[3, 2], [4, 1.5]] as [number, number][],
     /** Log loot x this per Expedition Level above 1 (keeps log drops useful later). */
     logsPerLevel: 0.15,
     /** XP to go from level L to L+1 = base x growth^(L-1). */
